@@ -659,7 +659,7 @@ def _items(pl: Plan, db: PartsDB) -> tuple[list[box.Item], list[tuple[Part, str]
             long, w = (m.l, m.w) if m.l >= m.w or port else (m.w, m.l)
             if window and m.l < m.w and not port:
                 window = (window[1], window[0])
-            inside.append(box.Item(p.id, p.name + mark, (long, w, m.h), place, window, port, vent))  # type: ignore[arg-type]
+            inside.append(box.Item(p.id, p.name + mark, (long, w, m.h), place, window=window, port=port, vent=vent))  # type: ignore[arg-type]
 
     usb = pl.ctrl.s.usb_mm or (13, 8, None)
     put(pl.ctrl, port=usb[:2])

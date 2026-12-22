@@ -132,6 +132,32 @@ def test_nothing_overlaps_and_the_case_closes(one):
     assert c.mass_g == pytest.approx(weight, rel=0.12)
 
 
+def test_the_case_opens_where_it_must(made):
+    """Air for the air sensors, a window for the screen, and room for the USB plug at the height of its socket."""
+
+    def cuts(b):
+        c = again(b.spec, b.key, DB)[1]
+        return c, [o for add, o in case.body(c) if not add], [o for add, o in case.lid(c) if not add]
+
+    def slots(c, body):
+        return [o for o in body if o[3] - o[0] < 3 and o[4] - o[1] == pytest.approx(case.WALL) and o[5] - o[2] > 5]
+
+    for name in ("co2", "weather"):
+        c, body, _ = cuts(made[name])
+        assert len(slots(c, body)) >= 6, f"{name}: no air gets in"
+    c, body, lid = cuts(made["lock"])
+    assert not slots(c, body)
+    assert any(o[3] - o[0] > 40 and o[4] - o[1] > 40 for o in lid), "no opening for the keys"
+    for b in made.values():
+        c, body, _ = cuts(b)
+        for i in (i for i in c.items if i.port):
+            usb = getattr(DB.parts[i.part_id].specs, "usb_mm", None)
+            z = case.FLOOR + (usb[2] if usb else i.size[2] / 2)
+            assert any(o[0] == pytest.approx(-c.inner[0] / 2 - case.WALL) and o[1] < i.y < o[4] and o[2] < z < o[5] and o[5] >= z + i.port[1] / 2 - 0.1 for o in body), (
+                f"{b.name}: the plug can't reach the {i.label}"
+            )
+
+
 def test_everything_sits_inside_the_walls(one):
     _, c = again(one.spec, one.key, DB)
     for i in c.items:
