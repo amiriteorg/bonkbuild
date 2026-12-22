@@ -1,0 +1,48 @@
+"""One function for every front end: the local server and the in-browser engine both call handle()."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from .db import default_db
+from .export import files
+from .intake import parse_goal
+from .report import verdict
+from .schemas import RequirementsSpec, VerifiedBuild
+from .solver import rebuild, solve
+
+MAX_GOAL = 2000
+
+
+def _build(b: VerifiedBuild) -> dict[str, Any]:
+    return b.model_dump(mode="json", exclude={"spec"}) | {"verdict": verdict(b)}
+
+
+def handle(req: dict[str, Any]) -> dict[str, Any]:
+    """{"op": "solve", "goal": str | "spec": {...}, "exclude": [ids]}  or  {"op": "files", "spec", "key"}."""
+    if not isinstance(req, dict):
+        raise ValueError("send a JSON object")
+    db, op = default_db(), req.get("op")
+    if op == "solve":
+        if "spec" in req:
+            spec = RequirementsSpec.model_validate(req["spec"])
+        else:
+            goal = str(req.get("goal", "")).strip()
+            if not goal:
+                raise ValueError("Say what the machine should do.")
+            spec = parse_goal(goal[:MAX_GOAL])
+        exclude = [str(x) for x in req.get("exclude", [])]
+        builds = solve(spec, db, exclude=exclude)
+        return {"spec": spec.model_dump(mode="json"), "builds": [_build(b) for b in builds], "parts_known": len(db)}
+    if op == "files":
+        spec = RequirementsSpec.model_validate(req["spec"])
+        return {"files": files(rebuild(spec, list(req["key"]), db), db)}
+    raise ValueError(f"unknown op {op!r}")
+
+
+def handle_json(text: str) -> str:
+    try:
+        return json.dumps({"ok": True, **handle(json.loads(text))})
+    except (ValueError, KeyError, TypeError) as e:
+        return json.dumps({"ok": False, "error": str(e)})
