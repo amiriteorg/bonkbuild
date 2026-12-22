@@ -214,7 +214,8 @@ def canopy(b: Board, d: Direction, fc_top: float, rx: Part | None = None, materi
     ]
     two = "The mark is its own body for a second colour. In one colour, leave that body out: the recess then bridges and looks rougher."
     x.notes = [f"Print upside down in {material}: 0.2 mm layers, 3 walls, no supports.", *([two] if logo else []),
-               "The radio's antenna sticker goes inside the roof, away from the screws. The receiver's antenna leaves through the cable door."]  # fmt: skip
+               "The radio's antenna sticker goes inside the roof, away from the screws."
+               + (" The receiver's antenna leaves through the cable door." if rx else "")]  # fmt: skip
     return x
 
 
