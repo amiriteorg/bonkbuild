@@ -44,6 +44,7 @@ class Constraints(Strict):
     max_slope_deg: Annotated[float, Field(ge=0, le=45)] | None = None
     min_reach_mm: Annotated[float, Field(gt=0)] | None = None
     drive: Literal["wheels", "tracks"] | None = Field(None, description="rovers only")
+    can_print: bool = Field(False, description="The builder has a 3D printer, so parts no shop sells are allowed. Drones only so far.")
 
 
 class RequirementsSpec(Strict):
@@ -62,11 +63,11 @@ class RequirementsSpec(Strict):
 
 class Source(Strict):
     """Where a number came from. `page`: read on the page itself. `search`: read through a search index,
-    because the shop refuses scripted reads. `drawing`: read off a picture or a PDF drawing by eye.
+    because the shop refuses scripted reads. `drawing`: read off a picture or a drawing. `made`: our own drawing.
     Only `page` quotes can be re-checked by `bonkbuild parts verify`."""
 
     url: HttpUrl
-    method: Literal["page", "search", "drawing"]
+    method: Literal["page", "search", "drawing", "made"]
     quote: str
     fields: list[str]
 
@@ -159,6 +160,9 @@ class FrameSpecs(Strict):
     motor_mount: str
     fc_mount_mm: float
     battery_slot_mm: float | None = None
+    printed: bool = Field(False, description="drawn by bonkbuild/frame.py, not bought")
+    blocked: float = Field(0.0, description="share of each prop disc the frame itself covers, where we know it")
+    across_mm: float | None = Field(None, description="widest side, where hoops and props don't say it all")
 
 
 class MotorSpecs(Strict):

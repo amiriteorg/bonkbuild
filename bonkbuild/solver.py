@@ -9,6 +9,7 @@ from __future__ import annotations
 from math import ceil, floor
 from typing import Any
 
+from . import frame
 from .db import PartsDB, default_db
 from .draft import Draft, Made
 from .schemas import Part, Relaxation, RequirementsSpec, VerifiedBuild
@@ -38,9 +39,13 @@ def score(d: Draft) -> float:
     return round(w[0] * cost + w[1] * time + w[2] * size + w[3] * perf - CAUTION[d.spec.optimize] * cautions, 4)
 
 
-def search(spec: RequirementsSpec, db: PartsDB) -> list[Draft]:
+def search(spec: RequirementsSpec, db: PartsDB, *, invent: bool | None = None) -> list[Draft]:
+    """All machines from bought parts, and those on a printed frame too if `invent` or the request allows printing."""
     v = VEHICLES[spec.vehicle_type]
-    return [v.evaluate(spec, items, db) for items in v.candidates(spec, db)]
+    out = [v.evaluate(spec, items, db) for items in v.candidates(spec, db)]
+    if spec.vehicle_type == "multirotor" and (spec.constraints.can_print if invent is None else invent):
+        out += [v.evaluate(spec, items, db) for items in v.candidates(spec, db, invent=True)]
+    return out
 
 
 def finish(d: Draft, *, searched: int = 1) -> VerifiedBuild:
@@ -80,6 +85,7 @@ _NUMERIC = {  # requirement -> (round towards the generous side, sentence)
 _DROP = {
     "prop_guards_required": ("Fly without guaranteed prop guards", False),
     "position_hold": ("Give up documented position hold", False),
+    "can_print": ("Print the frame yourself", True),
     "drive": ("Take either wheels or tracks", None),
 }
 _WORDS = {"optical_flow": "optical flow", "tof": "range sensing", "gps": "GPS", "lidar": "lidar", "mocap": "motion capture",
@@ -162,6 +168,8 @@ def solve(spec: RequirementsSpec, db: PartsDB | None = None, *, exclude: list[st
     """Best build first, then different alternatives. If nothing fits, the nearest miss with what to change."""
     db = _without(db or default_db(), exclude)
     drafts = search(spec, db)
+    if not any(d.feasible for d in drafts):  # nothing to buy: would a printed frame do it?
+        drafts = search(spec, db, invent=True)
     if not drafts:
         return [VerifiedBuild(status="INFEASIBLE", name="No machine", vehicle_type=spec.vehicle_type, spec=spec,
                               summary="The parts list has nothing that pairs up for this kind of machine.")]  # fmt: skip
@@ -206,7 +214,8 @@ def _diverse(good: list[Draft], limit: int) -> list[Draft]:
 def rebuild(spec: RequirementsSpec, key: list[str], db: PartsDB | None = None, made: Made | None = None) -> VerifiedBuild:
     """Judge one exact set of parts, for example one the user picked, with the parts made for it if there are any."""
     db = db or default_db()
-    for items in VEHICLES[spec.vehicle_type].candidates(spec, db):
+    how = {"invent": True} if key and frame.by_id(key[0]) else {}
+    for items in VEHICLES[spec.vehicle_type].candidates(spec, db, **how):
         if [p.id for p, _ in items] == key:
             v = VEHICLES[spec.vehicle_type]
             return finish(v.evaluate(spec, items, db, made) if made else v.evaluate(spec, items, db))

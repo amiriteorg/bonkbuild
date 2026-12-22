@@ -167,6 +167,8 @@ def parse_goal(text: str) -> RequirementsSpec:
                 said.append("Outdoors, it holds position with GPS.")
         if "min_thrust_to_weight" not in c:
             said.append("It should have 2.2 times its weight in thrust, enough to recover from a bump.")
+    if vehicle == "multirotor" and re.search(r"3-?d[- ]?print|print(?:ed|able)? (?:my|the|a|own|your)|\bprinter\b|\binvent|custom frame|own frame", t):
+        c["can_print"] = True
     if vehicle == "rover" and (m := re.search(r"track(?:s|ed)\b|\btank\b|wheel(?:s|ed)\b", t)):
         c["drive"] = "wheels" if m[0].startswith("wheel") else "tracks"
     if vehicle == "fixed_wing" and "gps" not in loc:

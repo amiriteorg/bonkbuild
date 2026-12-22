@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from itertools import product
 from math import ceil, hypot, sqrt
 
-from .. import erc, mech
+from .. import erc, frame, mech
 from .. import physics as ph
 from ..db import PartsDB
 from ..draft import Draft, Made
@@ -38,8 +38,9 @@ def wants(spec: RequirementsSpec) -> dict[str, bool]:
     }
 
 
-def candidates(spec: RequirementsSpec, db: PartsDB) -> Iterator[list[tuple[Part, int]]]:
-    """Every combination that physically and electrically pairs up. Nothing is skipped for being unlikely."""
+def candidates(spec: RequirementsSpec, db: PartsDB, invent: bool = False) -> Iterator[list[tuple[Part, int]]]:
+    """Every combination that physically and electrically pairs up. Nothing is skipped for being unlikely.
+    With `invent`, only the ones on a frame we draw ourselves."""
     want = wants(spec)
     flows = [None, *(db.of("flow_sensor") if want["flow_sensor"] else [])]
     heads = [()] + ([(p,) for p in db.of("compass")] if want["compass"] else [])
@@ -47,7 +48,10 @@ def candidates(spec: RequirementsSpec, db: PartsDB) -> Iterator[list[tuple[Part,
     links = [(), *((p,) for p in db.of("radio")), *((p,) for p in db.of("receiver"))]
     links += [(a, b) for a in db.of("radio") for b in db.of("receiver")]
 
-    for fr, mo, pr, fc, ba in product(*(db.of(c) for c in ("frame", "motor", "prop", "fc", "battery"))):
+    drawn = {(pr.s.diameter_mm, mo.s.mount, w) for mo in db.of("motor") for pr in db.of("prop") for w in frame.WIDER
+             if 0 <= pr.s.diameter_mm - mo.s.thrust.test_prop_mm <= 5}  # fmt: skip
+    frames = [frame.part(*x) for x in sorted(drawn)] if invent else db.of("frame")
+    for fr, mo, pr, fc, ba in product(frames, *(db.of(c) for c in ("motor", "prop", "fc", "battery"))):
         if not pairs_up(fr, mo, pr, fc, ba):
             continue
         core = [(fr, 1), (mo, 4), (pr, 4), (fc, 1), (ba, 1)]
@@ -57,7 +61,7 @@ def candidates(spec: RequirementsSpec, db: PartsDB) -> Iterator[list[tuple[Part,
                 continue  # it already has one
             yield core + [(p, 1) for p in extra]
 
-    for pf in db.of("platform"):
+    for pf in [] if invent else db.of("platform"):
         addons = [a for a in db.of("addon") if pf.id in a.s.platforms]
         sets = [()] + [(a,) for a in addons]
         packs = [b for b in db.of("battery") if fits_platform(pf, b)] if pf.s.needs_battery else [None]
@@ -112,9 +116,14 @@ def _custom(d: Draft, db: PartsDB) -> Draft:
     if fr.s.battery_slot_mm:
         d.check("battery_slot", "mechanical", "Battery in slot", "PASS",
                 f"{mech.dims(ba).w:g} mm wide pack, {fr.s.battery_slot_mm:g} mm slot.")  # fmt: skip
+    if fr.s.printed:
+        ok = c.can_print
+        d.check("made_frame", "mechanical", "Frame", "WARN" if ok else "FAIL",
+                "Drawn for these props and motors. Print it in PETG. Nobody has flown one yet." if ok else "No shop sells it. You would have to print it.",
+                requirement="can_print")  # fmt: skip
     d.solids = layout(fr, mo, pr, fc, ba, gear, c.payload_mass_g, d.made)
     wash = _clearances(d, fr, pr)
-    d.check_footprint(fr.s.wheelbase_mm / sqrt(2) + pr.s.diameter_mm + (2 * ph.DUCT_WALL_MM if fr.s.ducted else 0))
+    d.check_footprint(fr.s.across_mm or fr.s.wheelbase_mm / sqrt(2) + pr.s.diameter_mm + (2 * ph.DUCT_WALL_MM if fr.s.ducted else 0))
     if c.prop_guards_required:
         ok = fr.s.ducted
         d.check("guards", "mechanical", "Prop guards", "PASS" if ok else "FAIL",
@@ -282,6 +291,7 @@ def layout(fr: Part, mo: Part, pr: Part, fc: Part, ba: Part, gear: list[Part], p
     a = fr.s.wheelbase_mm / 2 / sqrt(2)
     prop, h = pr.s.diameter_mm, 13.0
     duct_d = prop + 2 * ph.DUCT_WALL_MM
+    up = frame.LOW + frame.FLOOR if fr.s.printed else 0.0  # the printed floor lies under the motors
     s: list[Solid] = []
     for x, y, _ in MOTORS:
         at = (x * a, y * a)
@@ -289,9 +299,9 @@ def layout(fr: Part, mo: Part, pr: Part, fc: Part, ba: Part, gear: list[Part], p
                        mass_g=(fr.mass_g or 0) * 0.2, collides=False))  # fmt: skip
         md = mech.dims(mo)
         s.append(Solid(part_id=mo.id, label="Motor", shape="cylinder", size=(md.l, md.w, md.h - 5),
-                       pos=(*at, (md.h - 5) / 2), mass_g=mo.mass_g or 0))  # fmt: skip
+                       pos=(*at, up + (md.h - 5) / 2), mass_g=mo.mass_g or 0))  # fmt: skip
         s.append(Solid(part_id=pr.id, label="Prop", shape="cylinder", size=(prop, prop, 1.5),
-                       pos=(*at, md.h - 5 + 1.5), mass_g=pr.mass_g or 0, collides=False))  # fmt: skip
+                       pos=(*at, up + md.h - 5 + 1.5), mass_g=pr.mass_g or 0, collides=False))  # fmt: skip
     plate = 2 * a - 6
     s.append(Solid(part_id=fr.id, label="Frame", shape="box", size=(plate, 10, 2), pos=(0, 0, 1),
                    mass_g=(fr.mass_g or 0) * 0.2, collides=False))  # fmt: skip
@@ -355,7 +365,7 @@ def _clearances(d: Draft, fr: Part, pr: Part) -> float:
             "PASS" if worst >= 2 else "WARN" if worst > 0.5 else "FAIL",
             f"Closest is the {name[0].lower() + name[1:]}, {worst:.0f} mm away.", value=round(worst, 1), limit=2, unit="mm")  # fmt: skip
     bodies = [s for s in d.solids if (s.collides or s.part_id in shells) and s.label != "Motor"]
-    wash = sum(mech.blocked_share(bodies, p.pos[:2], r) for p in props) / 4
+    wash = sum(mech.blocked_share(bodies, p.pos[:2], r) for p in props) / 4 + fr.s.blocked
     d.physics["wash_blocked_pct"] = round(wash * 100, 1)
     d.check("wash", "mechanical", "Airflow", "PASS" if wash <= 0.1 else "WARN" if wash <= 0.25 else "FAIL",
             f"Parts cover {wash:.0%} of the prop discs seen from above. The thrust figures include the loss.",

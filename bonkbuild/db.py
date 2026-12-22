@@ -8,6 +8,7 @@ from pathlib import Path
 
 import yaml
 
+from . import frame
 from .schemas import Part
 
 
@@ -45,6 +46,8 @@ class PartsDB:
         return [p for p in self.parts.values() if not self.complete(p)]
 
     def __getitem__(self, part_id: str) -> Part:
+        if part_id not in self.parts and (made := frame.by_id(part_id)):
+            return made
         return self.parts[part_id]
 
     def __len__(self) -> int:
