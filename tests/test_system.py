@@ -318,6 +318,9 @@ def test_a_battery_that_sleeps_lasts_longer(made):
 SAID = [
     ("Water my tomato plants on the balcony when the soil is dry. Battery, and it should last a month.", {"soil": 1, "pump": 1}, [("soil", "below", 35, "pump")]),
     ("A CO2 monitor for my classroom that shows the value on a screen and lights up red above 1200 ppm", {"co2": 1, "screen": 1, "lights": 1}, [("co2", "above", 1200, "lights")]),
+    ("Tell me when the CO2 in my classroom goes over 1200 ppm with a red light", {"co2": 1, "lights": 1}, [("co2", "above", 1200, "lights")]),
+    ("Beep when PM2.5 is over 40", {"dust": 1, "buzzer": 1}, [("dust", "above", 40, "buzzer")]),
+    ("Beep when the CO2 is high", {"co2": 1, "buzzer": 1}, [("co2", "above", 1000, "buzzer")]),
     ("Feed my cat at 7:00 and 18:30 every day", {"servo": 1}, [("clock", "on", 7, "servo"), ("clock", "on", 18.5, "servo")]),
     ("Turn on a fan when it gets hotter than 80 F", {"fan": 1, "temperature": 1}, [("temperature", "above", 26.7, "fan")]),
     ("A pan-tilt mount with two servos and a joystick", {"servo": 2, "joystick": 1}, [("joystick", "sets", None, "servo")]),

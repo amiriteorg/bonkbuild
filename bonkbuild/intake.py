@@ -330,6 +330,7 @@ def _threshold(k: str, cond: str) -> tuple[str, float | None, bool]:
     """above or below, the number, and whether the user gave it."""
     way = "above" if re.search(OVER, cond) else "below" if re.search(UNDER, cond) else next((w for rx, (f, w) in FEELS.items() if f == k and re.search(rx,
         cond)), USUAL.get(k, "above"))
+    cond = re.sub(r"\bco ?2\b|\bpm ?(?:2[.,]5|10|1)\b", "", cond)  # the number in a name isn't the limit
     if m := re.search(r"(-?\d+(?:[.,]\d+)?) ?(°? ?f\b|fahrenheit|cm\b|mm\b|g\b|%|°|c\b|ppm|lux|lx|m\b|kg)?", cond):
         v, u = _f(m[1]), (m[2] or "").replace("°", "").strip()
         if k in ("temperature", "hot", "probe") and u.startswith("f"):
