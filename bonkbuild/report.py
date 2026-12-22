@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from .db import PartsDB, default_db
 from .schemas import VerifiedBuild
+from .steps import steps
 from .vehicles.multirotor import FW_NAMES
 
 MARK = {"PASS": "OK", "WARN": "Check", "FAIL": "Fails", "UNKNOWN": "Not known"}
@@ -29,7 +30,7 @@ def verdict(b: VerifiedBuild) -> str:
     return f"No set of parts we know meets all of this. The closest one misses on {why}."
 
 
-def markdown(b: VerifiedBuild) -> str:
+def markdown(b: VerifiedBuild, db: PartsDB | None = None) -> str:
     p = b.physics
     out = [f"# {b.name}", "", verdict(b), ""]
     if b.relaxations:
@@ -60,6 +61,11 @@ def markdown(b: VerifiedBuild) -> str:
     guesses = [(x.name, k, v) for x in b.bom if not x.shared for k, v in x.assumed.items()]
     if guesses:
         out += ["", "## Numbers we had to fill in", ""] + [f"- {n}, {k.removeprefix('specs.').replace('_', ' ')}: {v}" for n, k, v in guesses]
+    if order := steps(b, db):
+        out += ["", "## Build order", ""]
+        for i, s in enumerate(order):
+            wires = f" Wires: {', '.join(dict.fromkeys(n.net for n in s.wires))}." if s.wires else ""
+            out.append(f"{i + 1}. **{s.title}.** {s.text}{wires}")
     if b.nets:
         out += ["", "## Wiring", "", "| Net | From | To | Note |", "|---|---|---|---|"]
         out += [f"| {n.net} | {_cell(part_name(b, n.from_part))}, {n.from_pin} | {_cell(part_name(b, n.to_part))}, {n.to_pin} | {n.note} |"

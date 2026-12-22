@@ -28,7 +28,7 @@ def files(b: VerifiedBuild, db: PartsDB | None = None) -> dict[str, str]:
     db = db or default_db()
     out = {
         "verified_build.json": b.model_dump_json(indent=2),
-        "report.md": markdown(b),
+        "report.md": markdown(b, db),
         "bom.csv": bom_csv(b),
         "wiring.csv": wiring_csv(b),
         "wiring.svg": wiring_svg(b, db),
