@@ -61,12 +61,15 @@ bonkbuild build "Water my tomato plants when the soil is dry. Battery, and it sh
 bonkbuild build "A CO2 monitor with a screen that lights up red above 1200 ppm" -o co2
 ```
 
-Anything that isn't a vehicle or an arm becomes a system: what it must do, and rules for what happens by itself. Bonkbuild knows 39 functions so far, from soil moisture and weight to pumps, locks, steppers and long range radio. It picks the controller, the power supply, the converters and the motor drivers around them, gives every wire a pin, and checks voltages, currents, addresses, pins and battery life. You get two more things:
+Anything that isn't a vehicle or an arm becomes a system: what it must do, and rules for what happens by itself. Bonkbuild knows 51 functions so far, from soil moisture, gas and fingerprints to cameras, music, pumps, locks and steppers. It picks the controller, the power supply or the solar panel, the converters and the motor drivers around them, gives every wire a pin, and checks voltages, currents, addresses, pins and battery life. A rule can have more than one condition: "but only at night", "unless the window is open". You get a few more things:
 
 | File | |
 |---|---|
 | `firmware.yaml`, `secrets.example.yaml` | A complete [ESPHome](https://esphome.io) program with your rules in it. They run on the controller, without a server |
 | `case.stl`, `lid.stl` | A printable case with a place for every board and openings for screens, plugs and cables |
+| `mount_….stl`, `hinge.stl` | With motors: a bracket for each one, and a hinge for a lid or a flap |
+
+Say how heavy the thing is that a motor lifts and how far it sits from the shaft, and the motor is picked to match.
 
 If a part isn't in the list, add your own on the page: its voltage, current, size and how it connects. The circuit is checked with your numbers, and the result says that they are yours. [docs/GAPS.md](docs/GAPS.md) lists what systems can't do.
 
@@ -111,7 +114,11 @@ export BONKBUILD_MODEL=anthropic:claude-sonnet-5-5   # the default; anything Pyd
 bonkbuild build "..." --llm
 ```
 
-Prompts are in [`bonkbuild/prompts`](bonkbuild/prompts), the code in [`bonkbuild/agents.py`](bonkbuild/agents.py). The tests run them against stand-in models. They have not been run against a live model yet.
+It also works without a key, with a model on your own computer: `BONKBUILD_MODEL=ollama:qwen3:8b` and `OLLAMA_BASE_URL=http://127.0.0.1:11434/v1`.
+
+Code checks what a model answers. Amounts that aren't in your goal are taken out, function names that don't exist are sent back, and if nothing usable comes, the built-in reader takes over and the result says so.
+
+Prompts are in [`bonkbuild/prompts`](bonkbuild/prompts), the code in [`bonkbuild/agents.py`](bonkbuild/agents.py). The tests run them against stand-in models. By hand we ran all four against one live model, qwen3:8b. It is small and slips often, so read what it understood. The default model hasn't been tried.
 
 ## Adding a part
 

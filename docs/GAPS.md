@@ -11,7 +11,7 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 
 ## Parts
 
-- The database is small: about 140 parts for drones, rovers, planes, arms and small systems. "Best" means best of those.
+- The database is small: about 160 parts for drones, rovers, planes, arms and small systems. "Best" means best of those.
 - Some shops block automated reading. Those numbers were read through a search engine and say so. `bonkbuild parts verify` can't check them and counts them as skipped.
 - Prices and stock are from the day in each file. Shipping, tax, chargers and tools are not included, and neither is having the board made.
 
@@ -27,15 +27,21 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 
 ## Systems
 
-- No cameras, microphones, music, e-paper, memory cards, card or fingerprint readers, gas or pH sensors, radar, infrared or solar power. The page names what is missing in the headline. A part of your own can stand in, but we only check its power, its pin and its place in the case, and only simple on/off, dimming and voltage signals get firmware.
+- No memory cards, saved photos or films, recorded sound, Bluetooth sound or recognizing what a camera sees. The page names what is missing in the headline. A part of your own can stand in, but we only check its power, its pin and its place in the case, and only simple on/off, dimming and voltage signals get firmware.
 - Mains voltage is refused, always. Batteries are single lithium cells of up to 6600 mAh, so strong motors need a plug.
 - One controller, one servo board, so 16 servos at most. No circuit board, no motor synchronization, and nothing that needs fast control such as balancing or CNC paths.
-- Only motors and their power are checked. Frames, hinges, belts, couplings and hoses are yours.
+- The camera's picture goes to Home Assistant. Its own web page has no password, so it is in the firmware but switched off.
+- It wakes to one fixed phrase, "okay nabu". It doesn't understand sentences.
+- Carbon monoxide, gas and pH sensors need calibration, and none of this replaces a certified alarm.
+- Solar: we size the panel for one hour of full sun a day, our figure for a gray winter day. It isn't looked up for your place.
+- What a motor lifts is checked as weight times distance, with half again to spare. Speed, springs, wind and jams aren't. We count on 15 MPa between printed layers in its bracket, and that is our figure.
+- Two of the four hole patterns for servos are typical, not from the maker's drawing. Hold the servo against the bracket's file before you print.
+- The frame, belts and couplings around a motor are yours.
 - The generated firmware passes `esphome config`, and samples were compiled for the real chip. None has run on one. The tests here only check its structure, because ESPHome isn't installed with them.
 - The case is sized from the makers' outer dimensions. Parts sit in shallow corners without screws of their own. It isn't waterproof.
 - Battery life counts the sleep current of the controller and the parts, not the aging or the cold.
 - The LoRa radio sends plain packets without encryption, and the receiver isn't part of the machine.
-- Rules are simple: one condition, one action. There is no "and", and nothing learns.
+- A rule has up to four conditions, all of which must be true, and one action. There is no "or" except a second rule, and nothing learns. A time of day needs Wi-Fi once after every power cut.
 
 ## Design step
 
@@ -52,7 +58,7 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 - The drone flies ArduPilot's simulator with a simulated flow sensor, because the simulator has no stand-in for the real one's protocol. Radio, compass wiring and motor order on the real board stay bench tests.
 - The rover's control code is the same file on the Pico and in the simulation. Wi-Fi, pin setup and interrupt timing are only compiled, never run.
 - The rover listens for commands on the local network without a password. Use it on a network you trust.
-- The four agents were tested with stand-in models only.
+- The four language model agents ran against one live model, qwen3:8b on Ollama, on about 25 goals. It is small: it misses rules and adds conditions, and code catches only part of that. The default model, Claude, hasn't been tried.
 
 ## Bonk
 
@@ -60,7 +66,7 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 
 ## The page
 
-- Tested in Chrome only.
+- Tested in Chrome, and by hand in the engines of Firefox and Safari through Playwright. Not in Safari itself, and not on a real phone.
 - The hosted page can't run the design step, since that needs KiCad and other programs. It shows one design that was finished ahead of time.
 - The prices of the board and the printed parts from the design step aren't in the total.
 - The local server forgets its list of designs when it stops. The folders stay, and `bonkbuild qa` works on them.
