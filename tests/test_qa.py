@@ -141,3 +141,18 @@ def test_command_line(offline, tmp_path, capsys):
     assert "Designed." in capsys.readouterr().out
     assert cli.main(["qa", "measure", str(out), "short", "20000", "--by", "Ada"]) == 0
     assert cli.main(["qa", "sign", str(out), "--by", "Ada"]) == 2
+
+
+def test_the_logo_can_be_seen(gear_board):
+    """Traced outlines can turn either way round. One way used to bury the logo inside the roof."""
+    square = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)]
+    for loop in (square, square[::-1]):
+        c = shape.canopy(gear_board, direction.Direction(form="faceted", mark=[loop]), 0)
+        assert c.inlay.bounding_box().max.Z == pytest.approx(c.solid.bounding_box().max.Z, abs=0.01)
+
+
+def test_a_hidden_hollow_is_not_a_sound_part():
+    from build123d import Box
+
+    assert shape._whole(Box(10, 10, 10))[1]
+    assert not shape._whole(Box(10, 10, 10) - Box(2, 2, 2))[1]

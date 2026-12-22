@@ -101,26 +101,39 @@ def colors(path: Path) -> tuple[str, str]:
     border = 2 * (w + h) - 4
     near = {i for i in range(len(rgb)) if edge[i] > 0.12 * border}  # backdrop: whatever runs along the frame
 
-    def far(i: int) -> bool:
-        return all(sum(abs(a - b) for a, b in zip(rgb[i], rgb[j], strict=True)) > 45 for j in near)
+    def apart(i: int, j: int) -> int:
+        return sum(abs(a - b) for a, b in zip(rgb[i], rgb[j], strict=True))
 
-    thing = [i for i in range(len(rgb)) if count[i] and i not in near and far(i)] or [i for i in range(len(rgb)) if count[i]]
+    there = [i for i in range(len(rgb)) if count[i]]
+    thing = [i for i in there if i not in near and all(apart(i, j) > 45 for j in near)] or there
     body = max(thing, key=lambda i: count[i])
-    seen = [i for i in thing if i != body and count[i] > 0.004 * w * h] or thing
-    accent = max(seen, key=lambda i: hsv[i][1] * hsv[i][2])
-    return tuple("#{:02x}{:02x}{:02x}".format(*rgb[i]) for i in (body, accent))  # type: ignore[return-value]
+
+    def blur(i: int) -> bool:
+        """Lies between two more common colors: the soft edge where they meet."""
+        more = [j for j in there if count[j] > count[i]]
+        return any(abs(apart(i, j) + apart(i, k) - apart(j, k)) < 30 for j in more for k in more if j < k and apart(j, k) > 90)
+
+    seen = [i for i in thing if count[i] > 0.004 * w * h and apart(i, body) > 90 and not blur(i)]
+    backdrop = [i for i in near if apart(i, body) > 90]
+    if seen:
+        accent = rgb[max(seen, key=lambda i: hsv[i][1] * hsv[i][2])]
+    elif backdrop:
+        accent = rgb[max(backdrop, key=lambda i: count[i])]
+    else:  # one color only
+        accent = (238, 238, 234) if sum(rgb[body]) < 380 else (29, 30, 33)
+    return tuple("#{:02x}{:02x}{:02x}".format(*c) for c in (rgb[body], accent))  # type: ignore[return-value]
 
 
 def from_picture(path: Path, base: Direction | None = None) -> Direction:
     d = (base or Direction()).model_copy(deep=True)
     d.body, d.accent = colors(path)
-    d.because.append(f"Colors: taken from {path.name}")
+    d.because.append("Colors: from the picture")
     return d
 
 
 def read(words: str = "", picture: Path | None = None, mark: Path | None = None, *, llm: bool = False, model: object = None) -> Direction:
     """Everything the user gave us, in one place. Words come last, so they win."""
-    d = Direction()
+    d, unread = Direction(), ""
     if picture:
         d = from_picture(picture, d)
         if llm:
@@ -130,11 +143,13 @@ def read(words: str = "", picture: Path | None = None, mark: Path | None = None,
             d.form, d.vents = seen.form, seen.vents
             d.because += seen.because
         else:
-            d.because.append("Shape: not read from the picture. That takes a language model (--llm). Say it in words instead.")
+            unread = "Shape: not read from the picture, because that takes a language model"
     d = from_words(words, d)
+    if unread and not any(x.startswith("Shape:") for x in d.because):
+        d.because.append(unread)
     if mark:
         d.mark = trace(mark)
-        d.because.append(f"Mark: outlines of {mark.name}")
+        d.because.append("Mark: outlines of the logo")
     return d
 
 

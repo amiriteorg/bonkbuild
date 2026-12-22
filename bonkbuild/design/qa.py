@@ -193,7 +193,9 @@ def sign(folder: Path, by: str) -> None:
 
 
 def _t(id: str, label: str, how: str, unit: str = "", low: float | None = None, high: float | None = None) -> BenchTest:
-    return BenchTest(id=id, label=label, how=how, unit=unit, low=None if low is None else round(low, 3), high=None if high is None else round(high, 3))
+    # three figures: nobody reads 113.94 g off a kitchen scale
+    three = [None if v is None else float(f"{v:.3g}") for v in (low, high)]
+    return BenchTest(id=id, label=label, how=how, unit=unit, low=three[0], high=three[1])
 
 
 def bench_plan(b: VerifiedBuild) -> list[BenchTest]:

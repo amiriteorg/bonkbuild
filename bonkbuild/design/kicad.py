@@ -241,7 +241,7 @@ def _hole(d: float, head: float, ref: str = "REF**", at: tuple[float, float] | N
 
 def pcb(b: Board, title: str, rev: str) -> str:
     ox, oy = PAGE
-    ink = "Black" if b.mask == "White" else "White"
+    ink = "Black" if b.mask in ("White", "Yellow") else "White"
     names = [""] + sorted({_net(c, p) for c in b.comps for p in c.pads})
     ids = {n: i for i, n in enumerate(names)}
     o = [

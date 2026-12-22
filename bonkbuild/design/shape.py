@@ -125,7 +125,7 @@ def _mark(d: Direction, size: float, z0: float, depth: float):
     for p in loops:
         face = Polygon(*[(x * size, y * size) for x, y in p], align=None)
         s = s + face if (area(p) > 0) == out else s - face
-    return Pos(0, 0, z0) * extrude(s, depth)
+    return Pos(0, 0, z0) * extrude(s, depth, dir=(0, 0, 1))  # a traced outline can face down, and then so would the body
 
 
 def keepouts(b: Board, extra: list[tuple[str, tuple, tuple]] = ()) -> list[tuple[str, tuple[float, float, float], tuple[float, float, float]]]:
@@ -277,9 +277,11 @@ C1_BEAM = 29.8  # mm above the lidar's base, from Slamtec's drawing
 
 
 def _whole(body) -> tuple[str, bool, str]:
-    n = len(body.solids())
-    text = f"One closed solid, {body.volume / 1000:.1f} cm3." if n == 1 else f"The drawing fell into {n} pieces."
-    return ("solid", bool(body.is_valid) and n == 1, text)
+    n, hollows = len(body.solids()), len(body.shells()) - len(body.solids())
+    text = f"One closed solid, {body.volume / 1000:.1f} cm³." if n == 1 else f"The drawing fell into {n} pieces."
+    if hollows:
+        text = "There is a hollow inside that nobody can see or reach."
+    return ("solid", bool(body.is_valid) and n == 1 and not hollows, text)
 
 
 def _apart(body, others: list, drawn: list = ()) -> tuple[str, bool, str]:
@@ -311,7 +313,7 @@ def _printable(body) -> tuple[str, bool, str]:
         size = sqrt(sum(k * k for k in n))
         if size and n[2] / size > sin(radians(50)) and max(p[2], q[2], r[2]) < bed - 0.3:
             air += size / 2
-    return ("overhang", air <= 60, f"{air:.0f} mm2 hangs free when printed upside down. Up to 60 mm2 is fine.")
+    return ("overhang", air <= 60, f"{air:.0f} mm² hangs free when printed upside down. Up to 60 mm² is fine.")
 
 
 # ------------------------------------------------------------------------------- files
