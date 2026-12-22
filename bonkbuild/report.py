@@ -50,6 +50,8 @@ def markdown(b: VerifiedBuild) -> str:
         out.append(f"| [{_cell(x.name)}]({x.url}) | {per} | {packs} | {'?' if x.fleet_usd is None else f'${x.fleet_usd:.2f}'} |")
     out += ["", f"Total for {b.spec.fleet_size}: ${p.get('fleet_usd') or 0:.2f}, without shipping, tax, a charger or tools. "
             "Prices were read on the date in each part's file and will drift."]  # fmt: skip
+    if b.made:
+        out += ["", "## Made for this machine", ""] + [f"- {m.label}: {m.process}, {m.material}, {m.mass_g:.1f} g. {' '.join(m.how)}" for m in b.made]
     out += ["", "## Checks"]
     for g, title in GROUPS:
         cs = [c for c in b.checks if c.group == g]

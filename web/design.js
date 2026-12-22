@@ -28,7 +28,7 @@ export async function design(root, h, { spec, build, onDone }) {
   if ((await warm()) !== "native") {
     if (!here()) return;
     return root.replaceChildren(h("p", {}, "This step draws the circuit board and the printed part for a drone or rover, checks them and writes the firmware. It uses KiCad and other programs, so it runs on your own computer:"),
-      h("pre", {}, `pip install "bonkbuild[design]"\nbonkbuild serve`), quiet("Then open the address it prints and come back to this section."));
+      h("pre", {}, `pip install "bonkbuild[design] @ git+https://github.com/amiriteorg/bonkbuild"\nbonkbuild serve`), quiet("Then open the address it prints and come back to this section."));
   }
   const w = await call({ op: "workshop", spec, key: build.key });
   if (!here()) return;

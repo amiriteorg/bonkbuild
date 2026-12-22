@@ -1,0 +1,41 @@
+# Gaps
+
+What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when it is closed.
+
+## Nothing has met the real world
+
+- No machine, board, canopy or bracket from here has been built. The first person to build one is the first real test.
+- The receiver's pad order and the direction of the SH and XH cables come from drawings and photos. They are the first bench tests for that reason.
+- Whether the bracket's screw heads clear the battery cells under the Romi's cover is a bench test too.
+- Rover motor and encoder directions can be reversed by how the plugs are wired. `local.h` flips them.
+
+## Parts
+
+- The database is small: a few dozen parts, picked for four kinds of machine. "Best" means best of those.
+- Some shops block automated reading. Those numbers were read through a search engine and say so. `bonkbuild parts verify` can't check them and counts them as skipped.
+- Prices and stock are from the day in each file. Shipping, tax, chargers and tools are not included, and neither is having the board made.
+
+## Design step
+
+- Two families only (see the README). Arms, planes and ready-made drones get no board and no printed part.
+- The router handles small two-layer wiring boards. It knows nothing about impedance, high-speed signals or power converters.
+- Boards are checked by rules, not by a circuit simulation. Heat in the board isn't calculated, only track width.
+- Printed parts are checked for shape, clearance, clip strain and overhang. There is no stress analysis and no crash test.
+- A picture gives colors. Shapes need words or a language model, and even then they choose between three forms and four kinds of vents.
+
+## Software
+
+- The drone flies ArduPilot's simulator with a simulated flow sensor, because the simulator has no stand-in for the real one's protocol. Radio, compass wiring and motor order on the real board stay bench tests.
+- The rover's control code is the same file on the Pico and in the simulation. Wi-Fi, pin setup and interrupt timing are only compiled, never run.
+- The rover listens for commands on the local network without a password. Use it on a network you trust.
+- The four agents were tested with stand-in models only.
+
+## Bonk
+
+- `bonkbuild fly` brings its own hover controller. The one built into Bonk assumes the size, spin directions and 2.5 N rotors of Bonk's demo drone.
+
+## The page
+
+- Tested in Chrome only.
+- The hosted page can't run the design step, since that needs KiCad and other programs.
+- The local server forgets its list of designs when it stops. The folders stay, and `bonkbuild qa` works on them.
