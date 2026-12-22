@@ -30,6 +30,7 @@ VERSION = "4.7.3"
 HEIGHT_M = 1.0
 HOLD_S = 30
 MAX_DRIFT_M = 0.5
+MAX_SHAKE_DPS = 5  # in still air. Tuned well it is under 1; a loop that rings shows 20 or more
 # Only the sensor drivers change: the simulator has no MAVLink flow sensor to plug in. Everything else flies as written.
 SIM_ONLY = {"FLOW_TYPE": 10, "RNGFND1_TYPE": 100, "SIM_FLOW_ENABLE": 1, "SIM_GPS1_ENABLE": 0, "SIM_WIND_SPD": 0,
             "SIM_SPEEDUP": 4,
@@ -257,6 +258,8 @@ def verdict(r: dict) -> tuple[bool, str]:
         return False, "It wouldn't switch to position hold: " + "; ".join(r["notes"][-3:])
     if (r["position_hold"] and r["drift_m"] > MAX_DRIFT_M) or r["height_error_m"] > 0.3 or r["max_lean_deg"] > 15:
         return False, f"It flew badly: {r['drift_m']} m of drift, {r['max_lean_deg']}° of lean."
+    if r["rate_rms_dps"] > MAX_SHAKE_DPS:
+        return False, f"It shakes at {r['rate_rms_dps']}°/s in still air. The gains are too strong."
     if not r["landed"]:
         return False, "It didn't land and disarm."
     held = f"held its place for {HOLD_S} s within {r['drift_m'] * 100:.0f} cm on optical flow" if r["position_hold"] else (

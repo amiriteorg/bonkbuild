@@ -88,7 +88,10 @@ def test_ardupilot_names_and_values_exist(solved):
             seen += 1
             assert (vehicle, name) in known, f"{vehicle} has no {name}"
             codes = known[vehicle, name]
-            if codes and not name.startswith(("BATT_CAP", "MOT_BAT", "FLOW_ORIENT")):
+            if codes and codes[0].startswith("range:"):
+                lo, hi = map(float, codes[0].split(":")[1:])
+                assert lo <= float(value) <= hi, f"{name} {value} is outside {lo:g} to {hi:g}"
+            elif codes and not name.startswith(("BATT_CAP", "MOT_BAT", "FLOW_ORIENT")):
                 assert value in codes, f"{name} can't be {value}"
     assert seen > 40
 

@@ -37,6 +37,17 @@ def test_wrong_motor_order_crashes(drone):
 
 
 @needs_sim
+def test_gains_have_margin(drone):
+    """Real motors, props and frames differ from the model. Half and one and a half times our gains must still fly calmly."""
+    def scaled(k):
+        return re.sub(r"(?m)^(ATC_RAT_(?:RLL|PIT)_[PID]),([\d.]+)", lambda m: f"{m[1]},{float(m[2]) * k:.4g}", ardupilot_param(drone, default_db()))
+
+    for k in (0.5, 1.5):
+        ok, text = sitl.verdict(sitl.fly(drone, params=scaled(k)))
+        assert ok, f"at {k}x: {text}"
+
+
+@needs_sim
 def test_default_gains_are_too_strong(drone):
     text = "\n".join(x for x in ardupilot_param(drone, default_db()).splitlines() if not re.match(r"ATC_RAT_.*_[PID],", x))
     assert not sitl.verdict(sitl.fly(drone, params=text))[0]

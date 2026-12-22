@@ -185,16 +185,17 @@ def wiring_svg(b: VerifiedBuild, db: PartsDB) -> str:
 
 def starting_tune(prop_in: float) -> dict[str, float]:
     """The first settings ArduPilot's tuning guide asks for, by prop size. Formulas from Mission Planner's
-    "Initial Parameters" page (ConfigInitialParams.cs). Tuned for 30 inch props, a 2 inch drone oscillates."""
+    "Initial Parameters" page (ConfigInitialParams.cs). Tuned for 30 inch props, a 2 inch drone oscillates.
+    Held inside the ranges ArduPilot documents, which the formulas overshoot for tiny props."""
     gyro = max(20, round(289.22 * prop_in**-0.838))
     accel = max(10_000, round(-2.613267 * prop_in**3 + 343.39216 * prop_in**2 - 15083.7121 * prop_in + 235_771, -2))
     half = max(10, gyro / 2)
     out = {"INS_GYRO_FILTER": gyro, "INS_ACCEL_FILTER": 10, "MOT_THST_EXPO": min(round(0.15686 * log(prop_in) + 0.23693, 2), 0.8)}
-    out |= {f"ATC_ACC_{a}_MAX": round(v / 100) for a, v in (("P", accel), ("R", accel), ("Y", max(8000, round(-900 * prop_in + 36_000, -2))))}
-    return out | {f"ATC_RAT_{a}_FLT{x}": half for a in ("RLL", "PIT") for x in "TD"} | {"ATC_RAT_YAW_FLTT": half, "ATC_RAT_YAW_FLTE": 2}
+    out |= {f"ATC_ACC_{a}_MAX": min(round(v / 100), 1800) for a, v in (("P", accel), ("R", accel), ("Y", max(8000, round(-900 * prop_in + 36_000, -2))))}
+    return out | {f"ATC_RAT_{a}_FLT{x}": half for a in ("RLL", "PIT") for x in "TD"} | {"ATC_RAT_YAW_FLTT": min(half, 50), "ATC_RAT_YAW_FLTE": 2}
 
 
-ROLL_BANDWIDTH, YAW_BANDWIDTH = 25.0, 8.0  # rad/s the rate loops aim for; modest, because small motors lag by some 25 ms
+ROLL_BANDWIDTH, YAW_BANDWIDTH = 18.0, 8.0  # rad/s the rate loops aim for; modest, because small motors lag by some 25 ms
 
 
 def starting_gains(b: VerifiedBuild, frame_mm: float) -> dict[str, float]:
@@ -208,6 +209,7 @@ def starting_gains(b: VerifiedBuild, frame_mm: float) -> dict[str, float]:
         p = ROLL_BANDWIDTH / (thrust / 2 * arm / inertia)  # full output moves every motor by half its thrust
         out |= {f"ATC_RAT_{axis}_P": p, f"ATC_RAT_{axis}_I": p, f"ATC_RAT_{axis}_D": p * 0.0267}  # ArduPilot's own P:I:D proportions
     p = YAW_BANDWIDTH / (thrust / 2 * TORQUE_RATIO / i[2][2])
+    p = max(p, 0.1)  # the lowest ArduPilot documents
     out |= {"ATC_RAT_YAW_P": p, "ATC_RAT_YAW_I": p / 10}
     hover = 1 / b.physics["twr"]
     return {k: float(f"{v:.2g}") for k, v in out.items()} | {
