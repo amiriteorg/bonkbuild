@@ -1,0 +1,76 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[design,sim,agents,dev]"
+      - run: ruff check .
+      - run: pytest -ra
+
+  boards:
+    # KiCad judges both boards. Everything else about them is covered above.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: install KiCad 10
+        run: |
+          sudo add-apt-repository -y ppa:kicad/kicad-10.0-releases
+          sudo apt-get install -y --no-install-recommends kicad kicad-footprints
+      - run: pip install -e ".[design,dev]"
+      - run: BONKBUILD_KICAD=$(command -v kicad-cli) pytest -ra tests/test_board.py
+
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: pip install -e .
+      - run: for f in web/*.js tests/*.mjs; do node --check "$f"; done
+      - run: python scripts/build_web.py
+      - run: node tests/web_smoke.mjs
+
+  package:
+    # The wheel has to work without the repository next to it.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: pip wheel --no-deps -w /tmp/dist .
+      - run: pip install /tmp/dist/*.whl
+      - name: build a rover from an empty folder
+        run: |
+          cd "$(mktemp -d)"
+          bonkbuild build "Rover that maps my office with a lidar, runs 2 hours, under \$250, Wi-Fi" -o out
+          test -s out/wiring.svg
+          python - <<'PY'
+          from importlib.resources import files
+          root = files("bonkbuild")
+          for f in ("prompts/designer.md", "design/rover_firmware/src/core.cpp", "design/rover_firmware/platformio.ini", "_data/web/design.js"):
+              assert (root / f).is_file(), f
+          PY
