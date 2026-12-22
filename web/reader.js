@@ -20,15 +20,17 @@ export async function readers(root, h, goal, changed) {
   root.replaceChildren(h("label", { htmlFor: "reader" }, "Who reads it"), select, hint);
   fill(); tell();
 
+  const $key = () => hint.querySelector("input");
   function fill() { select.replaceChildren(...models.map((m) => h("option", { value: m.id, selected: m.id === picked }, m.label))); if (select.value !== picked) picked = select.value; }
 
-  function tell(bad = "") {
+  function tell(bad = "", other = false) {
     const m = models.find((x) => x.id === picked) ?? OWN, line = (t, wrong) => h("p", { className: wrong ? "bad" : "", role: wrong ? "alert" : null }, t);
     changed();
     if (!m.id) return hint.replaceChildren(line("Looks for words it knows. A language model understands more."));
-    if (!m.lacks) return hint.replaceChildren(line(m.to ? `When you press Build it, your words go to ${m.to}.` : "Your words stay on this computer."));
-    const again = async (req) => { try { await load(req); fill(); tell(); select.focus(); } catch (e) { tell(e.message); } };
-    if (!m.key || !/key/.test(m.lacks)) return hint.replaceChildren(line(m.lacks), h("button", { type: "button", onclick: () => again({ op: "models" }) }, "Check again"));
+    if (!m.lacks && !other) return hint.replaceChildren(line(m.to ? `When you press Build it, your words go to ${m.to}.` : "Your words stay on this computer."),
+      ...(m.key ? [h("button", { type: "button", className: "link", onclick: () => { tell("", true); $key()?.focus(); } }, "Use another key")] : []));
+    const again = async (req) => { try { await load(req); fill(); tell(); select.focus(); } catch (e) { tell(e.message, other); } };
+    if (!other && (!m.key || !/key/.test(m.lacks))) return hint.replaceChildren(line(m.lacks), h("button", { type: "button", onclick: () => again({ op: "models" }) }, "Check again"));
     const key = h("input", { type: "password", id: "readerKey", autocomplete: "off", spellcheck: false, onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); use(); } } });
     const use = () => again({ op: "key", model: m.id, key: key.value });
     hint.replaceChildren(h("label", { htmlFor: "readerKey" }, "API key"), h("div", { className: "key" }, key, h("button", { type: "button", onclick: use }, "Use it")),
