@@ -27,12 +27,17 @@ try {
   await until("an impossible request says so", h1("Not quite: it costs too much"));
   await js(`document.querySelector("#fixes button").click()`);
   await until("the first suggestion fixes it", h1("This can be built"));
+  await js(`document.querySelector("#examples button:nth-of-type(2)").click()`);
+  await until("the same request again", h1("Not quite"));
+  await js(`[...document.querySelectorAll("#fixes button")].find((b) => b.textContent === "Print the frame yourself").click()`);
+  await until("a printed frame fixes it too", `${h1("This can be built")} && document.getElementById("machine").textContent.startsWith("Printed")`);
   await until("files are written", `document.querySelectorAll("#filesBody li").length >= 8`);
   await js(`document.querySelector("#partsBody .leave").click()`);
   await until("a part can be left out", `document.querySelector("#partsBody > p")?.textContent.startsWith("Left out")`);
   await js(`{ const g = document.getElementById("goal"); g.value = "Robot arm that lifts 30 g <img src=x onerror=alert(1)>"; document.getElementById("goalForm").requestSubmit(); }`);
   await until("typing a new goal works", `document.getElementById("machine").textContent.startsWith("SO-101")`);
   await until("the 3D view has drawn something", `(async () => { await new Promise(r => setTimeout(r, 300)); const c = document.getElementById("view"); return c.width > 300 && document.getElementById("hover").hidden; })()`);
+  if (await js(`/^(false|null|undefined)+$/m.test(document.body.innerText)`)) throw new Error("a stray false or null is on the page");
   if (problems.length) throw new Error(`the console reported:\n${problems.join("\n")}`);
   console.log("ok   nothing in the console");
 } catch (e) { failed = 1; console.error(`FAIL ${e.message}\n${problems.join("\n")}`); }

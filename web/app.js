@@ -63,7 +63,7 @@ function renderSpec() {
   const limit = ([k, label, unit, only]) => (!only || only === v) && h("div", { className: "field" }, h("label", { htmlFor: k }, label), h("div", { className: "unit" },
     h("input", { id: k, type: "number", min: k === "min_thrust_to_weight" ? 1 : 0, step: "any", inputMode: "decimal", placeholder: "any", value: c[k] || "",
       onchange: (e) => { const n = e.target.valueAsNumber; if (e.target.validity.valid) change((x) => { x.constraints[k] = n > 0 ? n : k === "payload_mass_g" ? 0 : k === "min_thrust_to_weight" ? 1 : null; }); } }), h("span", {}, unit)));
-  $("spec").replaceChildren(
+  $("spec").replaceChildren(...[
     h("fieldset", {},
       pick("vehicle", "Machine", v, [["multirotor", "Quadcopter"], ["rover", "Rover"], ["fixed_wing", "Plane"], ["manipulator", "Robot arm"]], (x, y) => { x.vehicle_type = y; }),
       pick("place", "Where", s.environment, [["indoor", "Indoors"], ["outdoor", "Outdoors"], ["mixed", "Both"]], (x, y) => { x.environment = y; }),
@@ -74,18 +74,19 @@ function renderSpec() {
       flies && tick("Prop guards", c.prop_guards_required, (x, on) => { x.constraints.prop_guards_required = on; }),
       flies && tick("Holds position by itself", c.position_hold, (x, on) => { x.constraints.position_hold = on; }),
       tick("One radio network for the swarm", s.mission_tags.includes("swarm"), (x, on) => { x.mission_tags = x.mission_tags.filter((t) => t !== "swarm").concat(on ? ["swarm"] : []); })),
+    flies && h("fieldset", {}, h("legend", {}, "In your workshop"), tick("A 3D printer, to print the frame", c.can_print, (x, on) => { x.constraints.can_print = on; })),
     v !== "manipulator" && h("fieldset", {}, h("legend", {}, "Senses"), many("localization", SENSES)),
     v !== "manipulator" && h("fieldset", {}, h("legend", {}, "Talks over"), many("comms_protocol", RADIOS)),
     s.assumptions_made.length > 0 && h("div", {}, h("h2", {}, "What we assumed"), h("ul", { className: "said" }, s.assumptions_made.map((t) => h("li", {}, t)))),
     s.clarifying_questions.length > 0 && h("div", {}, h("h2", {}, "Worth answering"), h("ul", { className: "said" }, s.clarifying_questions.map((t) => h("li", {}, t)))),
-  );
+  ].filter(Boolean));
 }
 $("spec").addEventListener("submit", (e) => e.preventDefault());
 
 // ---------------------------------------------------------------------------- the answer
 
 const WHY = { budget: "it costs too much", time: "it runs too short", footprint: "it is too big", twr: "it is too weak", payload: "it can't carry that", torque: "it can't lift that", tow: "it is too heavy",
-  speed: "it is too slow", slope: "it can't climb that", reach: "it can't reach that far", guards: "no sure prop guards", position_hold: "it can't hold position", drive: "it has the wrong drive" };
+  speed: "it is too slow", slope: "it can't climb that", reach: "it can't reach that far", guards: "no sure prop guards", position_hold: "it can't hold position", drive: "it has the wrong drive", made_frame: "you would have to print its frame" };
 const MARK = { PASS: "OK", WARN: "Check", FAIL: "Fails", UNKNOWN: "Not known" };
 const FIRMWARE = { ardupilot: "ArduPilot", px4: "PX4", betaflight: "Betaflight", inav: "INAV", crazyflie: "Crazyflie firmware", stampfly: "StampFly firmware", arduino: "Arduino", micro_ros: "micro-ROS", lerobot: "LeRobot" };
 
@@ -136,7 +137,7 @@ function renderParts(b) {
     return h("tr", { "data-part": x.part_id, onpointerenter: () => light(x.part_id), onpointerleave: () => light(null) },
       h("td", {}, h("a", { href: web(x.url), target: "_blank", rel: "noopener noreferrer" }, x.name),
         h("details", {}, h("summary", {}, guesses.length ? `Source, and ${guesses.length} ${guesses.length > 1 ? "numbers" : "number"} we filled in` : "Source"),
-          h("p", {}, `“${x.source_quote}”, ${x.source_method === "page" ? "read on the page." : x.source_method === "drawing" ? "read off the maker’s drawing." : "read through a search engine, because the shop blocks automated reading."}`),
+          h("p", {}, x.source_method === "made" ? `${x.source_quote}. The link says how, and what is still untested.` : `“${x.source_quote}”, ${x.source_method === "page" ? "read on the page." : x.source_method === "drawing" ? "read off the maker’s drawing." : "read through a search engine, because the shop blocks automated reading."}`),
           guesses.map(([k, t]) => h("p", {}, `${k.replace("specs.", "").replaceAll("_", " ")}: ${t}`)))),
       h("td", { className: "n" }, x.shared ? "1 for all" : `${x.qty}`),
       h("td", { className: "n wide" }, x.pack_qty > 1 ? `${x.packs_for_fleet} × ${x.pack_qty}-pack` : `${x.packs_for_fleet}`),

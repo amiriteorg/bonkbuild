@@ -50,6 +50,12 @@ try {
   await until("the rover's design finishes", `!!document.querySelector(".state")`, 600000);
   console.log("     state:", await js(`document.querySelector(".state").textContent + " | " + [...document.querySelectorAll("#designBody .check")].map((e) => e.children[0].textContent + " " + e.children[1].textContent).join("; ")`));
   await js(`scrollTo(0, 0)`); await shot("rover");
+  await js(`document.querySelector("#examples button:nth-of-type(6)").click()`);
+  await until("the printed frame is part of the offer", `document.querySelector(".looks p")?.textContent.includes("frame has to be printed")`);
+  await js(`document.querySelector(".looks button").click()`);
+  await until("the design with a printed frame finishes", `!!document.querySelector(".state")`, 600000);
+  console.log("     state:", await js(`document.querySelector(".state").textContent + " | " + [...document.querySelectorAll("#designBody .check")].map((e) => e.children[0].textContent + " " + e.children[1].textContent).join("; ")`));
+  await js(`scrollTo(0, 0)`); await shot("frame"); await shot("frame_whole", 1440, 5600);
   if (problems.length) throw new Error(`the console reported:\n${problems.join("\n")}`);
   console.log("ok   nothing in the console");
 } catch (e) { failed = 1; console.error(`FAIL ${e.message}\n${problems.join("\n")}`); }

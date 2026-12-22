@@ -1,9 +1,9 @@
-// The design stage: how it should look goes in, a board, a printed part, checks and a bench list come out.
+// The design stage: how it should look goes in, a board, printed parts, checks and a bench list come out.
 // It needs KiCad, a CAD kernel and a compiler, so it only runs behind `bonkbuild serve`.
 import { call, warm } from "./engine.js";
 
 const RESULT = { pass: ["PASS", "OK"], fail: ["FAIL", "Fails"], "not run": ["UNKNOWN", "Not run"] };
-const FOLDERS = [["", "The machine"], ["board", "Circuit board"], ["print", "Printed part"], ["firmware", "Firmware"]];
+const FOLDERS = [["", "The machine"], ["board", "Circuit board"], ["print", "Printed parts"], ["firmware", "Firmware"]];
 const ABOUT = { "QA.md": "The quality record, to read", "qa.json": "The quality record, for programs", "schematic.pdf": "The circuit on paper", "placement.csv": "Where a factory puts each board part",
   "board_parts.csv": "What goes on the board", "platformio.ini": "Open this folder in PlatformIO", "report.md": "The whole machine as text", "ardupilot.param": "Settings for the flight controller" };
 const about = (f) => ABOUT[f.split("/").pop()] ?? (/gerbers\.zip$/.test(f) ? "Send this to a board factory" : /\.kicad_pro$/.test(f) ? "Open this in KiCad" : /\.step$/.test(f) ? "Solid, for CAD programs" : /\.3mf$/.test(f) ? "For the slicer, with colors" : /\.stl$/.test(f) ? "For any slicer" : null);
@@ -27,7 +27,7 @@ export async function design(root, h, { spec, build, onDone }) {
   if (build.status !== "FEASIBLE") return root.replaceChildren(quiet("First the parts have to meet the request. Try one of the changes at the top."));
   if ((await warm()) !== "native") {
     if (!here()) return;
-    return root.replaceChildren(h("p", {}, "This step draws the circuit board and the printed part for a drone or rover, checks them and writes the firmware. It uses KiCad and other programs, so it runs on your own computer:"),
+    return root.replaceChildren(h("p", {}, "This step draws the circuit board and the printed parts for a drone or rover, checks them and writes the firmware. It uses KiCad and other programs, so it runs on your own computer:"),
       h("pre", {}, `pip install "bonkbuild[design] @ git+https://github.com/amiriteorg/bonkbuild"\nbonkbuild serve`), quiet("Then open the address it prints and come back to this section."));
   }
   const w = await call({ op: "workshop", spec, key: build.key });
@@ -35,12 +35,12 @@ export async function design(root, h, { spec, build, onDone }) {
   if (!w.installed) return root.replaceChildren(h("p", {}, "The design step isn't installed yet. Run this, then start the server again:"), h("pre", {}, `pip install "bonkbuild[design]"`));
   if (!w.covers) return root.replaceChildren(quiet("There is nothing to design for this machine yet. This step covers drones built around a MicoAir743 V2 board with a radio and a compass, and the Romi rover with a TB6612 driver and a lidar."));
 
-  const flies = spec.vehicle_type === "multirotor", out = h("div", { className: "design" }), status = h("p", { className: "status", role: "status" });
+  const flies = spec.vehicle_type === "multirotor", frame = build.bom.some((x) => x.source_method === "made"), out = h("div", { className: "design" }), status = h("p", { className: "status", role: "status" });
   const file = (id, label, hint) => h("div", {}, h("label", { htmlFor: id }, label), h("input", { id, type: "file", accept: "image/png,image/jpeg,image/webp,image/gif" }), quiet(hint));
   const words = h("input", { id: "look", type: "text", maxLength: 2000, value: draft.look, placeholder: "Faceted, black with orange accents, hex vents", oninput: (e) => { draft.look = e.target.value; } });
   const go = h("button", { type: "submit", className: "go" }, jobs.has(id) ? "Design it again" : "Design it");
   const form = h("form", { className: "looks", onsubmit: start },
-    h("p", {}, `Nobody sells the board that joins these parts or the ${flies ? "canopy that covers them" : "bracket that holds the lidar"}. Say how it should look. Bonkbuild draws both, checks them, and lists what you still have to test by hand.`),
+    h("p", {}, `Nobody sells the board that joins these parts or the ${flies ? "canopy that covers them" : "bracket that holds the lidar"}${frame ? ", and the frame has to be printed" : ""}. Say how it should look. Bonkbuild draws ${frame ? "all three" : "both"}, checks them, and lists what you still have to test by hand.`),
     h("div", { className: "across" }, h("label", { htmlFor: "look" }, "Look"), words),
     file("image", "Picture to go by", w.model ? "Sets the colors." : "Sets the colors. Describe shapes in words."), flies && file("mark", "Logo", "Sunk into the top of the canopy."),
     w.model && h("label", { className: "tick across" }, h("input", { type: "checkbox", id: "llm", checked: draft.llm, onchange: (e) => { draft.llm = e.target.checked; } }), `Read shapes from the picture too. Sends it to ${w.model}.`),
@@ -70,7 +70,7 @@ export async function design(root, h, { spec, build, onDone }) {
         list.append(...r.lines.slice(list.childElementCount).map((t) => h("li", {}, t)));
         if (r.failed) throw new Error(r.failed);
         if (r.done) { say(""); go.disabled = false; go.textContent = "Design it again"; result(job, r); return onDone(r); }
-        say("Drawing and checking. This takes about half a minute, longer the first time firmware is compiled.");
+        say("Drawing and checking. This takes a minute or two, longer the first time firmware is compiled.");
         await new Promise((ok) => setTimeout(ok, 400));
       }
     } catch (x) { jobs.delete(id); go.disabled = false; say(x.message, true); }
