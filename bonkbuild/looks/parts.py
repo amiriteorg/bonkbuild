@@ -10,6 +10,7 @@ from collections.abc import Callable
 from ..schemas import Part
 from . import elec as e
 from .kit import Pen, circle, rect, ring, rounded
+from .wires import curve
 
 PCB = 1.0
 
@@ -320,15 +321,15 @@ def mg_a01(part: Part) -> Pen:
     return p.put(_scatter(under, 0, (0, -3, 0), (0, -5, 90), (6, 2, 0, "0603"), (-6, 3, 90)), (0, 0, 2.6, 180, 0, 0))
 
 
-def nano_rx(part: Part) -> Pen:
+def nano_rx(part: Part, way: list | None = None) -> Pen:
+    """`way` is where the antenna goes from its socket: points of the thin wire, and one more for the end of the thick piece."""
     p, z = Pen(), 0.8
     p.box(10, 10, z, "mask_black", r=0.6).put(e.qfn(4.0), (-0.6, -1.6, z)).put(e.qfn(3.0), (0.4, 2.8, z)).box(2.0, 1.2, 0.7, "tin", (3.4, -1, z, 0, 0, 90))
     p.put(Pen().box(2.4, 2.4, 0.5, "white").cyl(1.9, 1.1, "gold", hole=1.3), (-3.4, 3.4, z)).box(
         1.0, 1.4, 0.06, "gold", [[-3.6 + 2.4 * i, -4.2, z] for i in range(4)], r=0.3
     )
-    p.tube([[-3.4, 3.4, z + 1.2], [-3.4, 5.4, z + 1.9], [-2.0, 8.5, z + 1.6], [3.0, 13.5, z + 2.2]], 0.8, "black").tube(
-        [[3.0, 13.5, z + 2.2], [13, 21, z + 3.4]], 1.6, "black"
-    )
+    way = way or [[-3.4, 5.4, z + 1.9], [-2.0, 8.5, z + 1.6], [3.0, 13.5, z + 2.2], [13, 21, z + 3.4]]
+    p.tube(curve([[-3.4, 3.4, z + 1.2], *way[:-1]]), 0.8, "black").tube(way[-2:], 1.6, "black")
     return _scatter(p, z, (3.2, 2.6, 90), (3.4, 4.2, 0), (-3.6, 0.4, 90), (-3.6, -1.6, 90, "r"))
 
 

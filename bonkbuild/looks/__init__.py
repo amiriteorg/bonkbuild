@@ -208,6 +208,8 @@ def _whoop(sc: Scene, b: VerifiedBuild, solids: list[Solid], known: dict[str, Pa
             if printed:
                 sc.add("wiring", "Strap", air.strap(s.size[1], s.size[2]), (0, 0, fr.LOW + fr.FLOOR + 0.9))
             _leads(sc, p, s, fc)
+        elif p and p.category == "receiver" and made and made.board and "canopy" in made.prints:
+            _under_canopy(sc, p, s, made)
         elif p:
             _board(sc, p, s)
         else:
@@ -219,6 +221,21 @@ def _whoop(sc: Scene, b: VerifiedBuild, solids: list[Solid], known: dict[str, Pa
         _fc_cables(sc, b, solids, known, fc)
         if made and made.board:
             _board_cables(sc, made, solids, known, fc)
+
+
+def _under_canopy(sc: Scene, p: Part, s: Solid, made: mk.Made) -> None:
+    """The receiver's antenna goes down the wall, out between the two cable plugs, and up the outside."""
+    x0, y0 = turned(s.pos[0] - made.at[0], s.pos[1] - made.at[1], -made.yaw)
+    low, wall = made.at[2] - (s.pos[2] - s.size[2] / 2), max(q[1] for q in made.board.outline) - y0
+    way = [
+        [-3.0, 6.0, 1.6],
+        [-1.6, wall - 1.4, 0.6],
+        [-x0, wall - 0.5, low + 4.0],
+        [-x0, wall + 1.2, low + 1.5],
+        [-x0, wall + 3.4, low + 3.2],
+        [-x0, wall + 3.2, low + 24],
+    ]
+    sc.add(p.id, s.label, parts.nano_rx(p, way), _low(s), (0, 0, made.yaw), src="size")
 
 
 def _screws(sc: Scene, f: Part, fc: Solid) -> None:

@@ -165,6 +165,15 @@ def riding(b: Board, rx: Part | None) -> list[tuple[str, tuple, tuple]]:
     return out
 
 
+def antenna_gap(keep: list) -> tuple[float, float] | None:
+    """Between the two cable plugs at the front: where it is, and how high they are."""
+    plugs = sorted((x, w, z + h / 2) for n, (x, y, z), (w, _, h) in keep if n.startswith("plug") and y > 0)
+    if len(plugs) != 2:
+        return None
+    (x0, w0, t0), (x1, w1, t1) = plugs
+    return (x0 + w0 / 2 + x1 - w1 / 2) / 2, min(t0, t1)
+
+
 def canopy(b: Board, d: Direction, fc_top: float, rx: Part | None = None, material: str = "PETG") -> Printed:
     from build123d import Align, Box, Pos
 
@@ -195,6 +204,10 @@ def canopy(b: Board, d: Direction, fc_top: float, rx: Part | None = None, materi
             out = 1 if y > 0 else -1
             body -= Pos(x, out * a, z0 - 1) * Box(l + 1.0, 5 * WALL + 2, z + hh / 2 + 0.5 - z0 + 1, align=low)
 
+    if rx and (gap := antenna_gap(keep)):  # one opening instead of two, so the receiver's antenna has a way out
+        x, top = gap
+        body -= Pos(x, a, z0 - 1) * Box(4.0, 5 * WALL + 2, top + 0.5 - z0 + 1, align=low)
+
     flat = a - {"soft": 4.6, "crisp": 1.2, "faceted": 5.0}[d.form] - 1.2
     mark = 13.0 if d.mark else 0.0
     if (cut := _openings(_vents(d.vents, flat, mark / 2 + 1.2 if mark else 0), inner_h - 1, h + 1)) is not None:
@@ -215,7 +228,8 @@ def canopy(b: Board, d: Direction, fc_top: float, rx: Part | None = None, materi
     two = "The mark is its own body for a second colour. In one colour, leave that body out: the recess then bridges and looks rougher."
     x.notes = [f"Print upside down in {material}: 0.2 mm layers, 3 walls, no supports.", *([two] if logo else []),
                "The radio's antenna sticker goes inside the roof, away from the screws."
-               + (" The receiver's antenna leaves through the cable door." if rx else "")]  # fmt: skip
+               + (" The receiver's antenna leaves between the two cable plugs. Tape it to the wall outside, "
+                  "pointing up and away from the props." if rx else "")]  # fmt: skip
     return x
 
 

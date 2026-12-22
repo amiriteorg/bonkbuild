@@ -136,6 +136,18 @@ def test_every_look_gives_a_sound_part(form, vents, gear_board, db):
         assert all(ok for _, ok, _ in part.checks), part.checks
 
 
+@pytest.mark.parametrize("form", ["soft", "crisp", "faceted"])
+def test_the_receivers_antenna_gets_out(form, gear_board, db):
+    """A 1.6 mm antenna comes down the wall and out between the two cable plugs."""
+    b3 = pytest.importorskip("build123d")
+    c = shape.canopy(gear_board, direction.Direction(form=form), 0, db["radiomaster_ep1"])
+    plugs = [(x, w) for n, (x, y, _), (w, _, _) in shape.keepouts(gear_board) if n.startswith("plug") and y > 0]
+    left, right = max(x + w / 2 for x, w in plugs if x < 0), min(x - w / 2 for x, w in plugs if x > 0)
+    assert right - left > 2
+    wall = b3.Pos((left + right) / 2, 22, 1.5) * b3.Rot(90, 0, 0) * b3.Cylinder(0.8, 12)
+    assert not (hit := c.solid & wall) or sum(s.volume for s in hit.solids()) == 0
+
+
 def test_command_line(offline, tmp_path, capsys):
     out = tmp_path / "cli"
     assert cli.main(["design", "indoor swarm research drone", "--look", "soft, white", "-o", str(out)]) == 0
