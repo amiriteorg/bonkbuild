@@ -21,6 +21,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from . import frame as fr
 from .agents import model_name
 from .db import default_db
 from .schemas import RequirementsSpec
@@ -82,12 +83,14 @@ def _workshop(req: dict[str, Any]) -> dict[str, Any]:
     """Can this machine be designed here, and which outside tools are missing?"""
     if not installed():
         return {"installed": False, "covers": False, "missing": [], "model": None}
-    from .design import board, firmware, kicad, sitl, slicer
+    from .design import board, firmware, guard, kicad, sitl, slicer
 
     db = default_db()
     b = rebuild(RequirementsSpec.model_validate(req["spec"]), list(req["key"]), db)
     covers = board.design(b, db) is not None
     tools = [("KiCad", kicad.find()), ("PrusaSlicer", slicer.find())]
+    if fr.read(b.key[0]):
+        tools.append(("gmsh with scikit-fem", guard.there()))
     if b.vehicle_type == "multirotor":
         tools.append(("ArduPilot's simulator", importlib.util.find_spec("pymavlink") and sitl.find()))
     else:

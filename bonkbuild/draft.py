@@ -24,7 +24,7 @@ class Made:
 
     @property
     def mass_g(self) -> float:
-        return sum(p.mass_g for p in self.parts)
+        return sum(p.mass_g for p in self.parts if not p.listed)
 
     def place(self, solids: list[Solid]) -> list[Solid]:
         return [self.moved.get(s.part_id, s) for s in solids] + self.solids

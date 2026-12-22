@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 import shutil
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .. import export as ex
+from .. import frame as fr
 from ..db import PartsDB
 from ..draft import Made
 from ..report import markdown
@@ -16,7 +17,7 @@ from ..schemas import MadePart, Solid, VerifiedBuild
 from ..solver import rebuild
 from ..vehicles.rover import ROMI_DECK_Z
 from . import board as bo
-from . import firmware, kicad, qa, shape, sitl, slicer
+from . import firmware, guard, kicad, qa, shape, sitl, slicer
 from .direction import Direction
 
 MASKS = {"Black": (25, 25, 28), "White": (240, 240, 240), "Green": (20, 100, 50), "Blue": (25, 60, 150), "Red": (170, 25, 30), "Yellow": (225, 180, 20),
@@ -31,7 +32,7 @@ class Design:
     build: VerifiedBuild  # the machine with its made parts on board
     record: qa.Record
     board: bo.Board
-    printed: shape.Printed
+    prints: list[shape.Printed]
     direction: Direction
 
     @property
@@ -104,9 +105,19 @@ def run(b: VerifiedBuild, db: PartsDB, d: Direction, folder: Path, *, say: Calla
         checks.append(qa.MachineCheck(id=id, group=group, label=label, tool=tool, result="not run" if ok is None else "pass" if ok else "fail", detail=detail))
         say(f"{'  --  ' if ok is None else '  ok  ' if ok else ' FAIL '} {label}: {detail}")
 
-    say("Drawing the board and the printed part")
+    say("Drawing what no shop sells")
     board, printed, made = draw(b, db, d)
-    b = rebuild(b.spec, b.key, db, made)
+    bought, prints, left_out = b, [printed], ""
+    b = rebuild(bought.spec, bought.key, db, made)
+    if b.status != "FEASIBLE" and printed.id == "canopy":  # it only covers things, so it is the first to go
+        bare = replace(made, parts=[p for p in made.parts if p.id != printed.id], solids=[s for s in made.solids if s.part_id != printed.id])
+        if (without := rebuild(bought.spec, bought.key, db, bare)).status == "FEASIBLE":
+            left_out = f" No canopy: with it, {_misses(b)}."
+            b, made, prints = without, bare, []
+    frame = fr.read(b.key[0])
+    if frame:  # drawn last: it has to clear everything that is on the machine by now
+        prints.append(p := guard.draw(frame, b.solids, d))
+        b.made.append(MadePart(id=p.id, label=p.label, process="3D print", material=p.material, mass_g=round(p.mass_g, 1), how=p.notes, listed=True))
 
     if (folder / qa.RECORD).exists():  # remove what the last run wrote, and nothing else
         for name in old.files:
@@ -120,11 +131,10 @@ def run(b: VerifiedBuild, db: PartsDB, d: Direction, folder: Path, *, say: Calla
         (folder / name).write_text(text, encoding="utf-8")
 
     # the machine as a whole
-    bad = [c for c in b.checks if c.status in ("FAIL", "UNKNOWN") and (c.requirement or c.status == "FAIL")]
     grams = made.mass_g
     check("whole", "Machine", "Still meets the goal with the made parts on it", "bonkbuild", b.status == "FEASIBLE",
-          f"{grams:.1f} g of made parts. {b.physics['auw_g']:.0f} g in all, {b.physics['time_min']:.1f} min." if not bad else
-          "; ".join(f"{c.label}: {c.detail}" for c in bad))  # fmt: skip
+          _misses(b) or f"{grams:.1f} g of made parts. {b.physics['auw_g']:.0f} g in all, {b.physics['time_min']:.1f} min.{left_out} "
+          "What a board factory charges isn't in the price.")  # fmt: skip
 
     # the board
     lost = bo.missing_links(b, board, db)
@@ -149,25 +159,48 @@ def run(b: VerifiedBuild, db: PartsDB, d: Direction, folder: Path, *, say: Calla
         check("drc", "Circuit board", "Design rules on the layout", "KiCad", None, why)
         check("parity", "Circuit board", "Layout and schematic agree", "KiCad", None, why)
 
-    # the printed part
-    files = shape.export(printed, folder / "print")
+    # the printed parts
     names = {"solid": "One closed solid", "clear": "Clears everything around it", "clips": "Clips bend without breaking", "overhang": "Prints without support",
-             "lidar screws": "Screws don't reach too deep", "view": "The lidar sees over the wheels"}  # fmt: skip
-    for id, ok, text in printed.checks:
-        check(f"print_{id.replace(' ', '_')}", "Printed parts", names[id], "build123d", ok, text)
-    if binary := slicer.find():
-        s = slicer.slice_part(next(f for f in files if f.suffix == ".stl"), printed.material, binary)
-        text = f"{s['grams']:.1f} g and {s['minutes']:.0f} min on a generic printer. {s['said'] or 'No warnings.'}" if s["grams"] else s["said"]
-        check("slice", "Printed parts", "A slicer accepts it", s["tool"], s["ok"], text)
-    else:
-        why = "PrusaSlicer isn't installed here. Get it from prusa3d.com or set BONKBUILD_SLICER."
-        check("slice", "Printed parts", "A slicer accepts it", "PrusaSlicer", None, why)
+             "lidar screws": "Screws don't reach too deep", "view": "The lidar sees over the wheels",
+             "weight": "Weighs what the parts list says", "sensor": "The flow sensor has something to stick to"}  # fmt: skip
+    binary = slicer.find()
+    for p in prints:
+        files, tag = shape.export(p, folder / "print"), "frame_" if frame and p.id == frame.id else ""
+        group = "Guard frame" if tag else "Printed parts"
+        for id, ok, text in p.checks:
+            check(f"{tag or 'print_'}{id.replace(' ', '_')}", group, names[id], "build123d", ok, text)
+        if binary:
+            s = slicer.slice_part(next(f for f in files if f.suffix == ".stl"), p.material, binary)
+            text = f"{s['grams']:.1f} g and {s['minutes']:.0f} min on a generic printer. {s['said'] or 'No warnings.'}" if s["grams"] else s["said"]
+            check(f"{tag}slice", group, "A slicer accepts it", s["tool"], s["ok"], text)
+        else:
+            why = "PrusaSlicer isn't installed here. Get it from prusa3d.com or set BONKBUILD_SLICER."
+            check(f"{tag}slice", group, "A slicer accepts it", "PrusaSlicer", None, why)
+        if tag:
+            _strength(b, frame, p, check)
 
     if b.vehicle_type == "multirotor":
         _software_drone(b, db, check)
     else:
         _software_rover(b, db, folder / "firmware", check)
-    return Design(b, qa.new(b, checks, folder), board, printed, d)
+    return Design(b, qa.new(b, checks, folder), board, prints, d)
+
+
+def _misses(b: VerifiedBuild) -> str:
+    bad = [c for c in b.checks if c.status == "FAIL" or (c.status == "UNKNOWN" and c.requirement)]
+    return "; ".join(f"{c.label.lower()} {c.value:g} {c.unit}, wanted {c.limit:g}" if c.limit is not None and c.value is not None else f"{c.label}: {c.detail}"
+                     for c in bad)  # fmt: skip
+
+
+def _strength(b: VerifiedBuild, f: fr.Frame, p: shape.Printed, check: Callable) -> None:
+    if not guard.there():
+        why = "gmsh and scikit-fem aren't installed here: pip install 'bonkbuild[design,strength]'"
+        return check("frame_strength", "Guard frame", "Stiff and strong enough", "scikit-fem", None, why)
+    import gmsh
+    import skfem
+
+    for id, label, ok, text in guard.judge(guard.loads(p, f, b.solids, b.physics["max_thrust_g"]), p.material):
+        check(f"frame_{id}", "Guard frame", label, f"gmsh {gmsh.__version__}, scikit-fem {skfem.__version__}", ok, text)
 
 
 def _software_drone(b: VerifiedBuild, db: PartsDB, check: Callable) -> None:
@@ -210,11 +243,10 @@ def _software_rover(b: VerifiedBuild, db: PartsDB, folder: Path, check: Callable
 def meshes(d: Design) -> str:
     """The made parts as triangles for the 3D view, already placed on the machine. Units mm."""
     out = []
-    for body, color in ((d.printed.solid, d.printed.color), (d.printed.inlay, d.printed.accent)):
+    for p, body, color in [(x, *y) for x in d.prints for y in ((x.solid, x.color), (x.inlay, x.accent))]:
         if body is not None:
             pts, tris = shape.mesh(body, 0.1)
-            at = d.printed.at
-            placed = [(*shape.turn(x, y, d.printed.yaw_deg), z + at[2]) for x, y, z in pts]
-            xyz = [round(v, 2) for p in placed for v in (p[0] + at[0], p[1] + at[1], p[2])]
-            out.append({"id": d.printed.id, "label": d.printed.label, "color": color, "points": xyz, "faces": [i for t in tris for i in t]})
+            placed = [(*shape.turn(x, y, p.yaw_deg), z + p.at[2]) for x, y, z in pts]
+            xyz = [round(v, 2) for q in placed for v in (q[0] + p.at[0], q[1] + p.at[1], q[2])]
+            out.append({"id": p.id, "label": p.label, "color": color, "points": xyz, "faces": [i for t in tris for i in t]})
     return json.dumps(out)

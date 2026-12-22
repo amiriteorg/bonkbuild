@@ -16,6 +16,7 @@ agents = ["pydantic-ai-slim[anthropic]>=1.0"]
 dev = ["pytest>=8", "ruff>=0.8", "mujoco>=3.2"]
 sim = ["pymavlink>=2.4"]
 design = ["build123d>=0.10", "numpy>=2", "pillow>=11"]
+strength = ["gmsh>=4.13", "scikit-fem>=11"]
 
 [project.scripts]
 bonkbuild = "bonkbuild.cli:main"

@@ -132,7 +132,7 @@ def gear_board(solved, db):
 @pytest.mark.parametrize("vents", ["slots", "hex", "round", "none"])
 def test_every_look_gives_a_sound_part(form, vents, gear_board, db):
     look = direction.Direction(form=form, vents=vents, mark=[[(-0.5, -0.5), (0.5, -0.5), (0.0, 0.5)]])
-    for part in (shape.canopy(gear_board, look, 22.5, db["radiomaster_ep1"]), shape.bracket(db["slamtec_rplidar_c1"], look)):
+    for part in (shape.canopy(gear_board, look, 22.5, db["radiomaster_ep1"]), shape.canopy(gear_board, look, 22.5), shape.bracket(db["slamtec_rplidar_c1"], look)):
         assert all(ok for _, ok, _ in part.checks), part.checks
 
 

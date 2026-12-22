@@ -452,6 +452,7 @@ class MadePart(Strict):
     material: str
     mass_g: float
     how: list[str] = []
+    listed: bool = Field(False, description="already in the parts list with its weight, like a printed frame")
 
 
 class Relaxation(Strict):

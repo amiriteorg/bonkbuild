@@ -37,6 +37,7 @@ class Printed:
     yaw_deg: float
     inlay: object | None = None  # the mark, as a second body in the accent colour
     accent: str = ""
+    upright: bool = False  # prints standing as it is used; the others print on their roof
     checks: list[tuple[str, bool, str]] = field(default_factory=list)  # what was checked, did it pass, the numbers
     notes: list[str] = field(default_factory=list)
 
@@ -170,7 +171,9 @@ def canopy(b: Board, d: Direction, fc_top: float, rx: Part | None = None, materi
     side = _extent(b)[0]
     taped = riding(b, rx)
     keep = keepouts(b, taped)
-    inner_h = max(m[2] + s[2] / 2 for n, m, s in keep if not n.startswith(("plug", "USB"))) + 1.0
+    slope = side / 2 + GAP - {"soft": 4.0, "crisp": 1.2, "faceted": 5.0}[d.form]  # from here outwards the roof comes down at 45 degrees
+    inner_h = max(m[2] + s[2] / 2 + max(1.0, 0.4 + max(abs(m[0]) + s[0] / 2, abs(m[1]) + s[1] / 2) - slope)
+                  for n, m, s in keep if not n.startswith(("board", "screw", "plug", "USB")))  # fmt: skip
     w, h, z0 = side + 2 * (GAP + WALL), inner_h + ROOF, -b.thickness - 1.6
     body = _shell(w, h, z0, d.form, 0) - _shell(w, h, z0 - 1, d.form, WALL)
     low = (Align.CENTER, Align.CENTER, Align.MIN)
@@ -305,9 +308,11 @@ def mesh(shape, tolerance: float = 0.06) -> tuple[list, list]:
     return [(p.X, p.Y, p.Z) for p in pts], tris
 
 
-def _printable(body) -> tuple[str, bool, str]:
-    """Printed roof down: faces over thin air are steeper than 50 degrees and not on the bed. A few short bridges are fine."""
+def _printable(body, upright: bool = False) -> tuple[str, bool, str]:
+    """Faces over thin air are steeper than 50 degrees and not on the bed. A few short bridges are fine."""
     pts, tris = mesh(body)
+    if upright:  # look at it from below instead
+        pts = [(x, -y, -z) for x, y, z in pts]
     bed, air = max(p[2] for p in pts), 0.0
     for a, b, c in tris:
         p, q, r = pts[a], pts[b], pts[c]
@@ -316,7 +321,7 @@ def _printable(body) -> tuple[str, bool, str]:
         size = sqrt(sum(k * k for k in n))
         if size and n[2] / size > sin(radians(50)) and max(p[2], q[2], r[2]) < bed - 0.3:
             air += size / 2
-    return ("overhang", air <= 60, f"{air:.0f} mm² hangs free when printed upside down. Up to 60 mm² is fine.")
+    return ("overhang", air <= 60, f"{air:.0f} mm² hangs free when printed {'upright' if upright else 'upside down'}. Up to 60 mm² is fine.")
 
 
 # ------------------------------------------------------------------------------- files
@@ -328,7 +333,7 @@ def export(p: Printed, folder: Path) -> list[Path]:
 
     folder.mkdir(parents=True, exist_ok=True)
     out = [folder / f"{p.id}.{k}" for k in ("step", "stl", "3mf")]
-    lay = Rot(180, 0, 0)  # every part here prints on its roof
+    lay = Rot(0, 0, 0) if p.upright else Rot(180, 0, 0)  # covers and brackets print on their roof
     bodies = []
     for shape, color, name in ((p.solid, p.color, p.label), (p.inlay, p.accent, "Mark")):
         if shape is not None:

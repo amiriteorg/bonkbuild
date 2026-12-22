@@ -29,7 +29,7 @@ IGNORED = {RECORD, REPORT, ".DS_Store", "local.h", "fp-info-cache"}
 
 class MachineCheck(Strict):
     id: str
-    group: Literal["Machine", "Circuit board", "Printed parts", "Software"]
+    group: Literal["Machine", "Circuit board", "Printed parts", "Guard frame", "Software"]
     label: str
     tool: str
     result: Literal["pass", "fail", "not run"]
@@ -224,14 +224,23 @@ def bench_plan(b: VerifiedBuild) -> list[BenchTest]:
                p["drive_a"] * 0.5, p["drive_a"] * 1.5),
             weigh, runtime,
         ]  # fmt: skip
-    hover = p["hover_a"]
+    hover, own = p["hover_a"], next((m for m in b.made if m.listed), None)
+    frame = [
+        _t("frame_weight", "Frame weight", f"The bare print on a scale. The drawing weighs {own.mass_g:.1f} g.", "g", own.mass_g * 0.9, own.mass_g * 1.1),
+        _t("frame_press", "Frame holds", "Stand it on its side on a kitchen scale and press until it shows 1000 g, once for each hoop. "
+           "No crack, no white line, and the layers stay together."),
+        _t("frame_motors", "Motors sit right", "Motors screwed on. Every one spins freely by hand. "
+           "Meter on beep, one motor wire to its screws: silence, or a screw is too long."),
+    ] if own else []  # fmt: skip
     return [
+        *frame,
         short,
         _t("cable_1", "Radio cable is straight", "Meter on beep. Every contact goes to the same contact at the other end, 5V to 5V and GND to GND."),
         _t("cable_2", "Compass cable is straight", "The same for the other cable."),
         _t("rail_5v", "5 V rail", "Props off. Power through a current limiter. 5V to GND on the receiver pads.", "V", 4.8, 5.25),
         _t("rail_3v3", "3.3 V rail", "VIN to GND on the compass board.", "V", 3.2, 3.4),
-        _t("canopy", "Canopy holds", "Both clips click under the board. It stays on when you shake it upside down, and no cable reaches a prop."),
+        *[_t("canopy", "Canopy holds", "Both clips click under the board. It stays on when you shake it upside down, and no cable reaches a prop.")
+          for m in b.made if m.id == "canopy"],
         weigh,
         _t("balance", "Balance", "Lift it at two opposite fingertips under the middle of the frame. How far off is the balance point?", "mm", 0, 4),
         _t("motor_order", "Motor order and direction", "Props off. Motor test in the ground station: A, B, C, D run clockwise from the front right "

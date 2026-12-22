@@ -3,7 +3,7 @@
 Four thin hoops round the props, touching or a little apart. Three ribs carry each motor. The star between the hoops
 holds the board on four posts and the battery on a strap. Everything stands on one flat face, so it prints without support.
 
-The numbers here are enough to weigh it and to compare it with bought frames. design/shape.py draws the same numbers as a solid.
+The numbers here are enough to weigh it and to compare it with bought frames. design/guard.py draws the same numbers as a solid.
 """
 
 from __future__ import annotations
@@ -132,14 +132,18 @@ def part(prop_mm: float, mount: str, wider: float = 0.0) -> Part:
     })  # fmt: skip
 
 
-def by_id(part_id: str) -> Part | None:
+def read(part_id: str) -> Frame | None:
+    """The numbers back out of an id. None for anything that isn't a printed frame."""
     try:
         kind, prop, mount, circle, wider = part_id.split("_")
         n, size = mount.split("xm")
-        if kind != "printed":
-            return None
         size, circle = (s if len(s) == 1 else f"{s[0]}.{s[1:]}" for s in (size, circle))
-        p = part(int(prop) / 10, f"{n}xM{size}@{circle}", float(wider))
+        f = Frame(int(prop) / 10, f"{int(n)}xM{size}@{circle}", float(wider))
+        return f if kind == "printed" and f.id == part_id and float(size) and float(circle) else None
     except ValueError:
         return None
-    return p if p.id == part_id else None
+
+
+def by_id(part_id: str) -> Part | None:
+    f = read(part_id)
+    return f and part(f.prop_mm, f.mount, f.wider)

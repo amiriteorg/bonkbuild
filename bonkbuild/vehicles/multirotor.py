@@ -14,6 +14,7 @@ from ..schemas import Net, Part, RequirementsSpec, Solid
 
 FW_NAMES = {"ardupilot": "ArduPilot", "px4": "PX4", "betaflight": "Betaflight", "inav": "INAV",
             "crazyflie": "Crazyflie firmware", "stampfly": "M5Stack StampFly firmware"}  # fmt: skip
+BOARD_G = 3.5  # our own circuit board. The canopy may be left out, the board may not
 FW_ORDER = ["ardupilot", "px4", "inav", "betaflight"]
 
 # The four corners: (x, y, spin) with x forward, y left; spin +1 is counter-clockwise seen from above.
@@ -197,6 +198,11 @@ def _custom(d: Draft, db: PartsDB) -> Draft:
                 "Hover power is scaled by disc area.")  # fmt: skip
     minutes = ph.endurance_min(ba.s, hover_w)
     d.check_time(minutes, f"Hovering at {hover_w:.0f} W from a {ph.pack_wh(ba.s):.1f} Wh pack. Estimate, give or take 25 %.")  # noqa: E501
+    later = minutes * (auw / (auw + BOARD_G)) ** 1.5
+    if not d.made.parts and radio and d.part("compass") and later < (c.min_flight_time_min or 0) <= minutes:
+        d.check("made_room", "physics", "Room for its own board", "WARN",
+                f"With the {BOARD_G:g} g circuit board from `bonkbuild design` it runs about {later:.1f} min.",
+                value=round(later, 1), limit=c.min_flight_time_min, unit="min")  # fmt: skip
 
     # mission
     d.check_localization()
