@@ -94,7 +94,7 @@ def wiring_csv(b: VerifiedBuild) -> str:
 
 # ----------------------------------------------------------------- wiring drawing
 
-WIRE = {"power": "#ff7a59", "ground": "#8b90a0", "signal": "#ffbd2e", "motor": "#5ad19a", "rf": "#7aa2ff"}
+WIRE = {"power": "#cf3a24", "ground": "#4a5561", "signal": "#c77700", "motor": "#12805a", "rf": "#2b62d1"}
 
 
 def wiring_svg(b: VerifiedBuild, db: PartsDB) -> str:
@@ -102,7 +102,7 @@ def wiring_svg(b: VerifiedBuild, db: PartsDB) -> str:
     controller goes around it, so nothing looks connected that isn't."""
     if not b.nets:
         return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 90" font-family="system-ui,sans-serif">'
-                '<rect width="640" height="90" fill="#14161c"/><text x="24" y="52" fill="#e8e9ee" font-size="16">'
+                '<rect width="640" height="90" fill="#fff"/><text x="24" y="52" fill="#121920" font-size="16">'
                 "Wired at the factory. Nothing to connect.</text></svg>")  # fmt: skip
     count: dict[str, int] = {}
     for n in b.nets:
@@ -134,9 +134,9 @@ def wiring_svg(b: VerifiedBuild, db: PartsDB) -> str:
         name = part_name(b, p, db)
         rows = max((sum(1 for e in entries if e[3] == s) for s in (-1, 1)), default=0)
         h = header + rows * row
-        boxes.append(f'<rect x="{x}" y="{y}" width="{bw}" height="{h}" rx="8" fill="#1b1e26" stroke="#3a3f4d"/>')
+        boxes.append(f'<rect x="{x}" y="{y}" width="{bw}" height="{h}" rx="8" fill="#f1f4f7" stroke="#b4c0cb"/>')
         title = name if len(name) < 43 else name[:41] + "…"
-        boxes.append(f'<text x="{x + bw / 2}" y="{y + 24}" text-anchor="middle" fill="#fff" font-weight="600" font-size="13">{escape(title)}</text>')
+        boxes.append(f'<text x="{x + bw / 2}" y="{y + 24}" text-anchor="middle" fill="#121920" font-weight="600" font-size="13">{escape(title)}</text>')
         at = {-1: 0, 1: 0}
         for pin, i, is_from, side in entries:
             py = y + header + 4 + at[side] * row
@@ -145,7 +145,7 @@ def wiring_svg(b: VerifiedBuild, db: PartsDB) -> str:
             spots[(p, i, is_from)] = (px, py, side)
             tx, anchor = (px + 10, "start") if side < 0 else (px - 10, "end")
             boxes.append(f'<circle cx="{px}" cy="{py - 4}" r="3.5" fill="{WIRE[b.nets[i].kind]}"/>'
-                         f'<text x="{tx}" y="{py}" text-anchor="{anchor}" fill="#c9ccd6" font-size="12">{escape(pin)}</text>')  # fmt: skip
+                         f'<text x="{tx}" y="{py}" text-anchor="{anchor}" fill="#36424e" font-size="12">{escape(pin)}</text>')  # fmt: skip
         return y + h + 22
 
     y = top
@@ -193,12 +193,12 @@ def wiring_svg(b: VerifiedBuild, db: PartsDB) -> str:
     w = xr + bw + 24
     legend = "".join(
         f'<rect x="{24 + i * 110}" y="{height + 4}" width="16" height="4" rx="2" fill="{WIRE[k]}"/>'
-        f'<text x="{46 + i * 110}" y="{height + 11}" fill="#9a9eab" font-size="12">{t}</text>'
+        f'<text x="{46 + i * 110}" y="{height + 11}" fill="#53606d" font-size="12">{t}</text>'
         for i, (k, t) in enumerate((("power", "Power"), ("ground", "Ground"), ("signal", "Signal"), ("motor", "Motor")))
     )
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {height + 28}" font-family="system-ui,sans-serif" role="img">'
             f"<title>Wiring of {escape(b.name)}</title>"
-            f'<rect width="{w}" height="{height + 28}" fill="#14161c"/>{"".join(wires)}{"".join(boxes)}{legend}</svg>')  # fmt: skip
+            f'<rect width="{w}" height="{height + 28}" fill="#fff"/>{"".join(wires)}{"".join(boxes)}{legend}</svg>')  # fmt: skip
 
 
 # ---------------------------------------------------------------------- firmware
