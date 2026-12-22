@@ -15,6 +15,16 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 - Some shops block automated reading. Those numbers were read through a search engine and say so. `bonkbuild parts verify` can't check them and counts them as skipped.
 - Prices and stock are from the day in each file. Shipping, tax, chargers and tools are not included, and neither is having the board made.
 
+## 3D models
+
+- Where a maker publishes no drawing, small details come from photos or are typical for such a part. Point at a part on the page to see which. Don't take a hole position from the 3D view without measuring it.
+- Cables follow the wiring list, but their paths are drawn, not simulated.
+- The STEP file leaves out printed words, and the open models of the arm, the X500 and the Crazyflie. Their makers publish better CAD.
+
+## Build order
+
+- The steps come from the parts list and the wiring, not from anyone's workbench. Nobody has followed them yet.
+
 ## Design step
 
 - Two families only (see the README). Arms, planes and ready-made drones get no board and no printed part.

@@ -33,11 +33,12 @@ bonkbuild design "Small research drone for an indoor swarm of 5, ESP-NOW" -o my-
 
 | File | |
 |---|---|
-| `report.md`, `bom.csv` | Parts with shop links, prices, and which numbers we had to fill in |
+| `report.md`, `bom.csv` | Parts with shop links, prices, which numbers we had to fill in, and the order to build it in |
 | `wiring.svg`, `wiring.csv` | Every wire, pin to pin |
 | `ardupilot.param` or `pins.h` | Settings for the flight controller, or pin numbers for a sketch |
 | `robot.urdf`, `robot.mjcf.xml` | Models for ROS, Bonk and MuJoCo |
 | `verified_build.json` | All of it, for other programs |
+| `machine.glb` | The 3D model, for Blender and most viewers. Only from the page |
 
 If nothing meets the request it says why, shows the closest machine and names the smallest changes that would work. For drones one of them can be "Print the frame yourself". Say "I have a 3D printer" and printed frames compete with bought ones from the start: see [docs/FRAME.md](docs/FRAME.md).
 
@@ -47,6 +48,7 @@ If nothing meets the request it says why, shows the closest machine and names th
 |---|---|
 | `board/` | A KiCad project, plus the files a board factory asks for |
 | `print/` | The canopy, the bracket or the printed frame as STEP, STL and 3MF |
+| `model/` | The whole machine as one STEP assembly, every part in place |
 | `firmware/` | For the rover: a PlatformIO project |
 | `QA.md`, `qa.json` | The quality record |
 
@@ -109,6 +111,7 @@ pytest tests/test_parts.py
 
 - [docs/PHYSICS.md](docs/PHYSICS.md): the formulas and every assumed constant
 - [docs/FRAME.md](docs/FRAME.md): the printed drone frame
+- [docs/MODELS.md](docs/MODELS.md): where the shapes in the 3D view come from, and whose models we use
 - [docs/TOOLS.md](docs/TOOLS.md): outside programs and how to install them
 - [docs/GAPS.md](docs/GAPS.md): what it doesn't know, doesn't check or gets wrong
 
@@ -121,4 +124,4 @@ python scripts/build_web.py && node tests/web_smoke.mjs                  # the p
 node tests/design_smoke.mjs http://127.0.0.1:8787 picture.png logo.png   # with `bonkbuild serve` running
 ```
 
-MIT license.
+MIT license. Three 3D models in [`web/models`](web/models) belong to others and keep their own: see [docs/MODELS.md](docs/MODELS.md).

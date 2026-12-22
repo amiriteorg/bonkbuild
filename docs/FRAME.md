@@ -12,7 +12,7 @@ The propeller and motor set the size. Nine shapes compete with the bought frames
 
 What it is made of:
 
-- Four hoops with 0.8 mm walls, 1.7 mm away from the blade tips. Diamond windows save weight and print without support.
+- Four hoops with 1.0 mm walls, 1.7 mm away from the blade tips. Diamond windows save weight and print without support.
 - Three ribs under each motor.
 - Four posts for a board with holes 25.5 mm apart.
 - A flat floor with two slots for the battery strap and a pad for the flow sensor.
@@ -31,7 +31,7 @@ The code is [`bonkbuild/frame.py`](../bonkbuild/frame.py) for the numbers and [`
 | A bump | the same | a hoop takes 1 m/s straight into a wall |
 | Flight | ArduPilot's simulator | it takes off, holds its place and lands |
 
-The 45 mm frame for ten swarm drones weighs 15.1 g, first bends at 96 Hz, sees 1.4 MPa at full thrust and starts to crack at 1.0 m/s. That last number has no margin. Expect to break some hoops, and print spares.
+The 45 mm frame for ten swarm drones weighs 16.9 g, first bends at 104 Hz, sees 1.5 MPa at full thrust and starts to crack at 1.2 m/s. That last number has little margin. Expect to break some hoops, and print spares.
 
 ## Numbers we assumed
 
@@ -48,4 +48,4 @@ The stress model agrees with the textbook formulas for a plain beam within 3 %. 
 
 ## Printing it
 
-PETG, 0.2 mm layers, 0.4 mm nozzle, flat side down, no supports. About two hours and 14 g. Then do the first three bench tests in `QA.md`: weigh it, press on each hoop, and make sure no motor screw touches a winding.
+PETG, 0.2 mm layers, 0.4 mm nozzle, flat side down, no supports. About two hours and 17 g. Then do the first three bench tests in `QA.md`: weigh it, press on each hoop, and make sure no motor screw touches a winding.
