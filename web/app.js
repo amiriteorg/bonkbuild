@@ -16,23 +16,25 @@ function h(tag, props = {}, ...kids) {
 const money = (v) => (v == null ? "?" : `$${v < 100 ? v.toFixed(2) : Math.round(v).toLocaleString("en-US")}`);
 const web = (u) => (/^https?:\/\//.test(u) ? u : "#");
 
-let state = { goal: "", spec: null, builds: [], at: 0, files: null, out: [] }, view = null, turn = 0;
+let state = { goal: "", spec: null, builds: [], at: 0, files: null, out: [], edited: false }, view = null, turn = 0, step = -1, playing = 0;
 
 // ------------------------------------------------------------------ asking the engine
 
 function say(text, bad = false) { $("status").textContent = text; $("status").classList.toggle("bad", bad); }
 function busy(on) { document.body.classList.toggle("busy", on); $("go").disabled = on; }
 
-async function solve(req) {
+/** `keep` leaves the address alone: when it is the address that asked. */
+async function solve(req, keep = false) {
   const mine = ++turn;
   busy(true); say("Comparing every combination");
   try {
     const r = await call({ op: "solve", exclude: state.out, ...req }, say);
-    if (mine !== turn) return;
+    if (mine !== turn) return true;
     Object.assign(state, { spec: r.spec, builds: r.builds, at: 0, files: null });
+    if (!keep && address() !== location.hash) history.pushState(null, "", address());
     render(); say(r.builds[0].searched ? `Compared ${r.builds[0].searched.toLocaleString("en-US")} machine${r.builds[0].searched > 1 ? "s" : ""}` : "");
-    await loadFiles(mine);
-  } catch (e) { if (mine === turn) say(e.message, true); } finally { if (mine === turn) busy(false); }
+    await loadFiles(mine); return true;
+  } catch (e) { if (mine === turn) say(e.message, true); return false; } finally { if (mine === turn) busy(false); }
 }
 
 async function loadFiles(mine = turn) {
@@ -42,7 +44,24 @@ async function loadFiles(mine = turn) {
   if (mine === turn && b === state.builds[state.at]) { state.files = r.files; renderFiles(); }
 }
 
-function change(edit) { const s = structuredClone(state.spec); edit(s); s.assumptions_made = state.spec.assumptions_made; return solve({ spec: s }); }
+function change(edit) { const s = structuredClone(state.spec); edit(s); s.assumptions_made = state.spec.assumptions_made; state.edited = true; return solve({ spec: s }); }
+
+// The address holds the whole request, so a link opens the same machine and Back undoes a change. It never leaves the browser: servers don't see what follows a #.
+const pack = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+const unpack = (t) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0))));
+const address = () => (state.edited ? `#m=${pack({ g: state.goal, s: state.spec, o: state.out })}` : `#goal=${encodeURIComponent(state.goal)}`);
+const OURS = /^#(goal|m)=(.+)/;
+/** Shows what a link asks for. False when it can't. */
+async function open(hash) {
+  try {
+    const [, kind, x] = hash.match(OURS);
+    if (kind === "goal") { ask(decodeURIComponent(x).slice(0, 2000), true); return true; }
+    const { g, s, o } = unpack(x.slice(0, 12000));
+    if (!s) return false;
+    Object.assign(state, { goal: String(g).slice(0, 2000), out: [o ?? []].flat().map(String).slice(0, 50), edited: true }); $("goal").value = state.goal;
+    return await solve({ spec: s }, true);
+  } catch { return false; }
+}
 
 // --------------------------------------------------------------------------- the request
 
@@ -96,7 +115,11 @@ function render() {
   const bad = b.checks.filter((x) => x.requirement && (x.status === "FAIL" || x.status === "UNKNOWN"));
   const watch = b.checks.filter((x) => x.status === "WARN").length;
   $("verdict").textContent = b.status === "FEASIBLE" ? "This can be built" : b.bom.length ? `Not quite: ${listed(bad.map((x) => WHY[x.id] ?? `no ${x.label.toLowerCase()}`))}` : b.summary;
-  $("machine").replaceChildren(...(b.bom.length ? [h("b", {}, b.name), b.status === "FEASIBLE" ? (watch ? `. ${watch} ${watch > 1 ? "things" : "thing"} to check while building.` : ".") : ` comes closest. ${bad.map((x) => x.detail).join(" ")}`] : []));
+  $("machine").replaceChildren(...(b.bom.length ? [h("b", {}, b.name), b.status === "FEASIBLE" ? ". " : ` comes closest. ${bad.map((x) => x.detail).join(" ")} `,
+    b.status === "FEASIBLE" && watch ? h("button", { type: "button", className: "link", onclick: () => show("checks") }, `${watch} ${watch > 1 ? "things" : "thing"} to check while building`) : "",
+    h("button", { type: "button", className: "link", onclick: (e) => copy(e.target) }, "Copy link")].filter(Boolean) : []));
+  $("tab-checks").textContent = b.checks.length && watch + bad.length ? `Checks ${watch + bad.length}` : "Checks"; $("tab-others").hidden = state.builds.length < 2;
+  document.title = b.bom.length ? `${b.name}. Bonkbuild` : "Bonkbuild"; step = -1; stop();
   $("fixes").replaceChildren(...(b.relaxations.length ? [h("p", {}, "Change one of these and it works:"), ...b.relaxations.map((r) => h("button", { type: "button", title: r.build_name, onclick: () => change((s) => { for (const [k, v] of Object.entries(r.changes)) (k === "mission_tags" ? s : s.constraints)[k] = v; }) }, r.text))] : []));
   numbers(p, new Set(bad.map((x) => x.requirement)));
   renderParts(b); renderChecks(b); renderOthers(); renderFiles();
@@ -112,6 +135,7 @@ function numbers(p, miss) {
     ["payload_full_reach_g", "At full stretch", (v) => `${v} g`, "payload_mass_g"], ["payload_half_reach_g", "At half reach", (v) => `${v} g`]];
   $("numbers").replaceChildren(...n.filter(([k]) => p[k]).slice(0, 6).map(([k, t, f, r]) => h("div", { className: miss.has(r) ? "miss" : "" }, h("dt", {}, t + (r && c[r] && r.startsWith("max_b") ? `, limit ${money(c[r])}` : "")), h("dd", {}, f(p[k])))));
 }
+async function copy(button) { try { await navigator.clipboard.writeText(location.origin + location.pathname + address()); button.textContent = "Link copied"; } catch { button.textContent = "Copy it from the address bar"; } setTimeout(() => { button.textContent = "Copy link"; }, 2500); }
 const listed = (a) => (a.length < 2 ? a[0] ?? "it" : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
 
 /** `made` is a finished design: the same machine with its own board and printed part. */
@@ -123,9 +147,9 @@ async function draw(b, made = null) {
     if (b === state.builds[state.at]) renderSteps(b, made);
     if (!view) {
       const { View } = await import("./view3d.js");
-      view ??= new View($("view"), { onHover: (x) => { $("hover").hidden = !x; if (x) $("hover").replaceChildren(nameOf(x), x.from ? h("small", {}, x.from) : ""); light(x?.part, false); }, onPick: (x) => document.querySelector(`tr[data-part="${CSS.escape(x.part)}"]`)?.scrollIntoView({ block: "center" }) });
+      view ??= new View($("view"), { onHover: (x) => { $("hover").hidden = !x; if (x) $("hover").replaceChildren(nameOf(x), x.from ? h("small", {}, x.from) : ""); light(x?.part, false); }, onPick: (x) => { const row = document.querySelector(`tr[data-part="${CSS.escape(x.part)}"]`); if (!row) return; show("parts"); row.scrollIntoView({ block: "center" }); light(x.part); } });
     }
-    if (b === state.builds[state.at] && (await view.show(model))) view.explode($("explode").value / 100);
+    if (b === state.builds[state.at] && (await view.show(model))) { view.explode($("explode").value / 100); if (step >= 0) go(step); }
   } catch (e) { console.error(e); $("hover").hidden = false; $("hover").textContent = view ? `The 3D model didn’t load: ${e.message}` : "3D needs WebGL, which this browser has turned off."; }
 }
 const nameOf = (x) => { const p = state.builds[state.at].bom.find((y) => y.part_id === x.part)?.name; return !p || p.toLowerCase().includes(x.label.toLowerCase()) ? p ?? x.label : `${x.label}: ${p}`; };
@@ -134,42 +158,67 @@ function light(part, model = true) { document.querySelectorAll("tr[data-part]").
 function renderParts(b) {
   const fleet = state.spec.fleet_size, rows = b.bom.map((x) => {
     const guesses = Object.entries(x.assumed);
-    return h("tr", { "data-part": x.part_id, onpointerenter: () => light(x.part_id), onpointerleave: () => light(null) },
+    return h("tr", { "data-part": x.part_id, onpointerenter: () => light(x.part_id), onpointerleave: () => light(null), onfocusin: () => light(x.part_id), onfocusout: () => light(null) },
       h("td", {}, h("a", { href: web(x.url), target: "_blank", rel: "noopener noreferrer" }, x.name),
+        h("p", { className: "quiet" }, x.shared ? "One for the whole fleet" : [x.qty > 1 && `${x.qty} per machine`, (fleet > 1 || x.pack_qty > 1) && `buy ${x.pack_qty > 1 ? `${x.packs_for_fleet} ${x.packs_for_fleet > 1 ? "packs" : "pack"} of ${x.pack_qty}` : x.packs_for_fleet}`].filter(Boolean).join(", ").replace(/^b/, "B")),
         h("details", {}, h("summary", {}, guesses.length ? `Source, and ${guesses.length} ${guesses.length > 1 ? "numbers" : "number"} we filled in` : "Source"),
           h("p", {}, x.source_method === "made" ? `${x.source_quote}. The link says how, and what is still untested.` : `“${x.source_quote}”, ${x.source_method === "page" ? "read on the page." : x.source_method === "drawing" ? "read off the maker’s drawing." : "read through a search engine, because the shop blocks automated reading."}`),
           guesses.map(([k, t]) => h("p", {}, `${k.replace("specs.", "").replaceAll("_", " ")}: ${t}`)))),
-      h("td", { className: "n" }, x.shared ? "1 for all" : `${x.qty}`),
-      h("td", { className: "n wide" }, x.pack_qty > 1 ? `${x.packs_for_fleet} × ${x.pack_qty}-pack` : `${x.packs_for_fleet}`),
-      h("td", { className: "n" }, money(x.fleet_usd)),
-      h("td", { className: "n" }, !x.shared && h("button", { type: "button", className: "leave", "aria-label": `Leave out ${x.name}`, onclick: () => { state.out.push(x.part_id); solve({ spec: state.spec }); } }, "Leave out")));
+      h("td", { className: "n" }, money(x.fleet_usd), !x.shared && h("button", { type: "button", className: "link", "aria-label": `Leave out ${x.name}`, onclick: () => { state.out.push(x.part_id); state.edited = true; solve({ spec: state.spec }); } }, "Leave out")));
   });
   $("partsBody").replaceChildren(
     state.out.length ? h("p", { className: "quiet" }, `Left out: ${state.out.join(", ").replaceAll("_", " ")}. `, h("button", { type: "button", className: "leave", onclick: () => { state.out = []; solve({ spec: state.spec }); } }, "Allow all again")) : "",
-    h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Part"), h("th", { className: "n" }, "Per machine"), h("th", { className: "n" }, "To buy"), h("th", { className: "n" }, "Cost"), h("th", {}))),
-      h("tbody", {}, rows), h("tfoot", {}, h("tr", {}, h("td", {}, fleet > 1 ? `All ${fleet} machines` : "Total", h("p", { className: "quiet" }, "Without shipping, tax, charger or tools")), h("td"), h("td", { className: "wide" }), h("td", { className: "n" }, money(b.physics.fleet_usd)), h("td")))));
+    h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Part"), h("th", { className: "n" }, fleet > 1 ? `For all ${fleet}` : "Price"))), h("tbody", {}, rows), h("tfoot", {}, h("tr", {}, h("td", {}, fleet > 1 ? `All ${fleet} machines` : "Total"), h("td", { className: "n" }, money(b.physics.fleet_usd))))),
+    h("p", { className: "quiet" }, "Without shipping, tax, a charger or tools. Prices and stock change, so check the shop before you order. Bonkbuild compares every combination of the parts it knows, and it doesn’t know every part there is."));
 }
 
 function renderChecks(b) {
-  const rank = { FAIL: 0, UNKNOWN: 1, WARN: 2, PASS: 3 }, groups = [["mission", "What you asked for"], ["mechanical", "Fit"], ["electrical", "Electronics"], ["physics", "Physics"]];
-  $("checksBody").replaceChildren(...groups.flatMap(([g, t]) => {
-    const list = b.checks.filter((x) => x.group === g).sort((x, y) => rank[x.status] - rank[y.status]);
-    return list.length ? [h("h3", {}, t), ...list.map((x) => h("div", { className: `check ${x.status}` }, h("span", { className: "mark" }, MARK[x.status]), h("b", {}, x.label), h("span", {}, x.detail)))] : [];
-  }));
+  const groups = [["mission", "What you asked for"], ["mechanical", "Fit"], ["electrical", "Electronics"], ["physics", "Physics"]], rank = { FAIL: 0, UNKNOWN: 1, WARN: 2 };
+  const row = (x) => h("div", { className: `check ${x.status}` }, h("span", { className: "mark" }, MARK[x.status]), h("b", {}, x.label), h("span", {}, x.detail.split("`").map((t, i) => (i % 2 ? h("code", {}, t) : t))));
+  const open = b.checks.filter((x) => x.status !== "PASS").sort((x, y) => rank[x.status] - rank[y.status]), fine = b.checks.filter((x) => x.status === "PASS");
+  $("checksBody").replaceChildren(...[open.length && h("h2", {}, b.status === "FEASIBLE" ? "Look at these while building" : "Not solved yet"), ...open.map(row), fine.length && h("h2", {}, `${fine.length} checks passed`),
+    ...groups.flatMap(([g, t]) => { const list = fine.filter((x) => x.group === g); return list.length ? [h("h3", {}, t), ...list.map(row)] : []; })].filter(Boolean));
 }
 
+let order = [], placed = () => [];
 function renderSteps(b, made) {
-  const parts = [...b.bom.map((x) => [x.part_id, x.name]), ...(made?.made ?? []).map((m) => [m.id, m.label])], name = (id) => Object.fromEntries(parts)[id] ?? "Drive motors";
-  $("buildBody").replaceChildren(h("ol", { className: "steps" }, (made?.steps ?? b.steps).map((s) => h("li", {}, h("b", {}, s.title),
-    h("button", { type: "button", className: "leave", "aria-label": `Show in 3D: ${s.title}`, onclick: () => { $("view").scrollIntoView({ block: "center" }); $("view").focus({ preventScroll: true }); view?.light(s.parts); } }, "Show in 3D"), h("p", {}, s.text),
-    s.wires.length ? h("details", {}, h("summary", {}, s.wires.length > 1 ? `${s.wires.length} wires` : "1 wire"), h("table", {}, h("tbody", {}, s.wires.map((w) => h("tr", {}, h("td", {}, `${name(w.from_part)}, ${w.from_pin}`), h("td", {}, `${name(w.to_part)}, ${w.to_pin}`), h("td", {}, w.note)))))) : ""))));
+  const names = Object.fromEntries([...b.bom.map((x) => [x.part_id, x.name]), ...(made?.made ?? []).map((m) => [m.id, m.label])]), name = (id) => names[id] ?? "Drive motors";
+  order = made?.steps ?? b.steps;
+  // What gets printed or ordered first goes on last, so it counts from the last step that names it.
+  const own = new Set((made?.made ?? []).map((m) => m.id)), from = (id) => (own.has(id) ? order.findLastIndex((s) => s.parts.includes(id)) : order.findIndex((s) => s.parts.includes(id))), wired = order.findIndex((s) => s.wires.length);
+  const all = [...new Set(order.flatMap((s) => s.parts))]; placed = (i) => [...all.filter((id) => from(id) <= i), ...(wired >= 0 && wired <= i ? ["wiring"] : [])];
+  const slot = `built ${b.key.join(" ")}`, done = new Set(recall(slot)), count = h("span", { className: "quiet" });
+  const tally = () => { count.textContent = done.size ? `${done.size} of ${order.length} done` : ""; };
+  $("buildBody").replaceChildren(h("p", { className: "play" }, h("button", { type: "button", id: "play", onclick: () => (playing ? stop() : play()) }, "Play the build"), count),
+    h("ol", { className: "steps" }, order.map((s, i) => h("li", { onclick: (e) => { if (!e.target.closest("a, input, label, details")) { stop(); go(i === step ? -1 : i); } } },
+      h("button", { type: "button", className: "name", "aria-pressed": "false" }, s.title),
+      h("label", { className: "tick" }, h("input", { type: "checkbox", checked: done.has(s.title), onchange: (e) => { done[e.target.checked ? "add" : "delete"](s.title); remember(slot, [...done]); tally(); } }), "Done"),
+      h("p", {}, s.text),
+      s.wires.length ? h("details", {}, h("summary", {}, s.wires.length > 1 ? `${s.wires.length} wires` : "1 wire"), h("table", {}, h("tbody", {}, s.wires.map((w) => h("tr", {}, h("td", {}, `${name(w.from_part)}, ${w.from_pin}`), h("td", {}, `${name(w.to_part)}, ${w.to_pin}`), h("td", {}, w.note)))))) : ""))));
+  tally(); if (step >= order.length) step = -1;
 }
+function recall(slot) { try { return [JSON.parse(localStorage.getItem(slot) ?? "[]")].flat(); } catch { return []; } }
+function remember(slot, x) { try { localStorage.setItem(slot, JSON.stringify(x)); } catch { /* private window */ } }
+
+/** Shows the machine as it is after step `i`. -1: all of it. */
+function go(i) {
+  step = i; document.querySelectorAll(".steps li").forEach((li, k) => { li.classList.toggle("now", k === i); li.querySelector(".name").setAttribute("aria-pressed", k === i); });
+  if (i < 0) return view?.assemble();
+  view?.assemble(placed(i), order[i].parts); document.querySelectorAll(".steps li")[i].scrollIntoView({ block: "nearest" });
+}
+function play() {
+  const next = step < 0 || step >= order.length - 1 ? 0 : step + 1; go(next); $("play").textContent = "Stop";
+  playing = setInterval(() => { if (step >= order.length - 1) { stop(); go(-1); } else go(step + 1); }, 1700);
+}
+function stop() { clearInterval(playing); playing = 0; if ($("play")) $("play").textContent = "Play the build"; }
 
 function renderOthers() {
-  if (state.builds.length < 2) return $("othersBody").replaceChildren(h("p", { className: "quiet" }, state.builds[0].status === "FEASIBLE" ? "Nothing else we know meets this request." : "None. Try one of the changes at the top."));
-  $("othersBody").replaceChildren(h("div", { className: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["Machine", "Each", "Runs", "Weight", "Across"].map((t, i) => h("th", { className: i ? (i > 2 ? "n wide" : "n") : "" }, t)), h("th", {}))),
-    h("tbody", {}, state.builds.map((b, i) => h("tr", {}, h("td", {}, b.name), h("td", { className: "n" }, money(b.physics.cost_usd)), h("td", { className: "n" }, b.physics.time_min ? `${Math.round(b.physics.time_min)} min` : ""), h("td", { className: "n wide" }, `${Math.round(b.physics.auw_g)} g`), h("td", { className: "n wide" }, `${Math.round(b.physics.footprint_mm)} mm`),
-      h("td", { className: "n" }, i === state.at ? h("span", { className: "quiet" }, "Shown above") : h("button", { type: "button", className: "leave", onclick: () => { state.at = i; state.files = null; render(); $("result").scrollIntoView(); $("result").focus({ preventScroll: true }); loadFiles().catch((e) => say(e.message, true)); } }, "Show"))))))));
+  const now = state.builds[state.at], have = new Set(now.bom.map((x) => x.part_id)), body = new Set(["frame", "platform", "chassis", "airframe", "arm"]);
+  const other = (b) => { const n = b.bom.filter((x) => !have.has(x.part_id)); return n.some((x) => body.has(x.category)) ? "A different machine" : n.length ? `With ${listed(n.map((x) => x.name))}` : "Fewer parts"; };
+  $("othersBody").replaceChildren(h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Machine"), ["Each", "Runs", "Weight"].map((t) => h("th", { className: "n" }, t)))),
+    h("tbody", {}, state.builds.map((b, i) => h("tr", { className: i === state.at ? "lit" : "" },
+      h("td", {}, h("b", {}, b.name), h("p", { className: "quiet" }, i === state.at ? "In view" : other(b)), i !== state.at && h("button", { type: "button", className: "link", "aria-label": `Show ${b.name}`, onclick: () => { state.at = i; state.files = null; render(); loadFiles().catch((e) => say(e.message, true)); } }, "Show this one")),
+      h("td", { className: "n" }, money(b.physics.cost_usd)), h("td", { className: "n" }, b.physics.time_min ? (b.physics.time_min > 180 ? `${(b.physics.time_min / 60).toFixed(1)} h` : `${Math.round(b.physics.time_min)} min`) : ""), h("td", { className: "n" }, `${Math.round(b.physics.auw_g)} g`))))));
 }
 
 const ABOUT = { "report.md": "Everything on this page as text", "bom.csv": "Shopping list for a spreadsheet", "wiring.csv": "Every wire, pin to pin", "wiring.svg": "The wiring drawing", "robot.urdf": "Model for ROS, Gazebo and Bonk", "robot.mjcf.xml": "Model for MuJoCo", "ardupilot.param": "Settings for the flight controller", "pins.h": "Pin numbers for your sketch", "verified_build.json": "All data, for other programs" };
@@ -180,12 +229,17 @@ let drawing = null;
 function renderFiles() {
   const b = state.builds[state.at], f = state.files;
   if (!f) { $("filesBody").replaceChildren(h("p", { className: "quiet" }, "Writing the files")); $("wiringBody").replaceChildren(h("p", { className: "quiet" }, "Drawing the wiring")); return; }
-  $("filesBody").replaceChildren(h("ul", { className: "files" }, Object.keys(f).map((n) => h("li", {}, h("button", { type: "button", onclick: () => save(n, f[n]) }, n), h("p", {}, ABOUT[n] ?? ""))), b.key.length ? h("li", {}, h("button", { type: "button", id: "glb", onclick: async () => { if (view?.items.length) save("machine.glb", await view.save(), "model/gltf-binary"); } }, "machine.glb"), h("p", {}, "The 3D model above, for Blender and most viewers")) : ""), Object.keys(f).length ? h("button", { type: "button", onclick: () => save("bonkbuild.zip", zip(f), "application/zip") }, "Download all") : "");
+  $("filesBody").replaceChildren(h("ul", { className: "files" }, Object.keys(f).map((n) => h("li", {}, h("button", { type: "button", onclick: () => save(n, f[n]) }, n), h("p", {}, ABOUT[n] ?? ""))), b.key.length ? h("li", {}, h("button", { type: "button", id: "glb", onclick: async () => { if (view?.items.length) save("machine.glb", await view.save(), "model/gltf-binary"); } }, "machine.glb"), h("p", {}, "The 3D model, for Blender and most viewers")) : ""), Object.keys(f).length ? h("button", { type: "button", onclick: () => save("bonkbuild.zip", zip(f), "application/zip") }, "Download all") : "");
   if (drawing) URL.revokeObjectURL(drawing);
   drawing = f["wiring.svg"] ? URL.createObjectURL(new Blob([f["wiring.svg"]], { type: "image/svg+xml" })) : null;
   const names = Object.fromEntries(b.bom.map((x) => [x.part_id, x.name])), name = (id) => names[id] ?? "Drive motors";
-  $("wiringBody").replaceChildren(b.firmware ? h("p", {}, `Runs ${FIRMWARE[b.firmware] ?? b.firmware}.`) : "", drawing ? h("div", { className: "sheet", tabIndex: 0, role: "region", "aria-label": "Wiring drawing" }, h("img", { src: drawing, alt: `Wiring of ${b.name}. The table below lists every wire.` })) : "",
-    b.nets.length ? h("details", { className: "scroll" }, h("summary", {}, `All ${b.nets.length} connections`), h("table", {}, h("thead", {}, h("tr", {}, ["Net", "From", "To", "Note"].map((t) => h("th", {}, t)))), h("tbody", {}, b.nets.map((x) => h("tr", {}, h("td", {}, x.net), h("td", {}, `${name(x.from_part)}, ${x.from_pin}`), h("td", {}, `${name(x.to_part)}, ${x.to_pin}`), h("td", {}, x.note)))))) : "");
+  $("wiringBody").replaceChildren(b.firmware ? h("p", {}, `Runs ${FIRMWARE[b.firmware] ?? b.firmware}.`) : "", drawing ? h("button", { type: "button", className: "sheet", "aria-label": "Open the wiring drawing in full size", onclick: () => full(drawing, `Wiring of ${b.name}`) }, h("img", { src: drawing, alt: `Wiring of ${b.name}. The table below lists every wire.` }), h("span", {}, "Open full size")) : "",
+    b.nets.length ? h("div", { className: "scroll" }, h("h2", {}, `${b.nets.length} connections`), h("table", {}, h("thead", {}, h("tr", {}, ["From", "To"].map((t) => h("th", {}, t)))), h("tbody", {}, b.nets.map((x) => h("tr", {}, h("td", {}, `${name(x.from_part)}, `, h("b", {}, x.from_pin), h("p", { className: "quiet" }, x.net)), h("td", {}, `${name(x.to_part)}, `, h("b", {}, x.to_pin), x.note && h("p", { className: "quiet" }, x.note))))))) : "");
+}
+
+function full(src, alt) {
+  const d = h("dialog", { className: "full", "aria-label": alt, onclose: () => d.remove(), onclick: (e) => e.target === d && d.close() }, h("form", { method: "dialog" }, h("button", {}, "Close")), h("div", { className: "scroll", tabIndex: 0 }, h("img", { src, alt })));
+  document.body.append(d); d.showModal();
 }
 
 /** Uncompressed ZIP, enough for a handful of text files. */
@@ -203,25 +257,41 @@ function zip(files) {
 
 // ---------------------------------------------------------------------------------- start
 
-function ask(goal) { state.goal = goal; state.out = []; $("goal").value = goal; history.replaceState(null, "", `#goal=${encodeURIComponent(goal)}`); return solve({ goal }); }
-$("goalForm").addEventListener("submit", (e) => { e.preventDefault(); const g = $("goal").value.trim(); if (g) ask(g).then(() => { if (innerWidth < 860) $("result").scrollIntoView(); }); });
+function ask(goal, keep = false) { Object.assign(state, { goal, out: [], edited: false }); $("goal").value = goal; return solve({ goal }, keep); }
+$("goalForm").addEventListener("submit", (e) => { e.preventDefault(); const g = $("goal").value.trim(); if (g) ask(g).then(() => { if (innerWidth < 861) $("result").scrollIntoView(); }); });
 $("goal").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("goalForm").requestSubmit(); });
 $("explode").addEventListener("input", (e) => view?.explode(e.target.value / 100));
 $("home").addEventListener("click", () => { $("explode").value = 0; if (view) { view.k = 0; view.fit(); } });
+
+const roomy = matchMedia("(min-width: 1181px) and (min-height: 600px)"), tabs = [...document.querySelectorAll("[role=tab]")];
+function show(id, focus = false) {
+  for (const t of tabs) { const on = t.id === `tab-${id}`; t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; $(t.getAttribute("aria-controls")).hidden = !on; if (on) { if (focus) t.focus(); t.scrollIntoView({ block: "nearest", inline: "nearest" }); } }
+  if (id !== "build") { stop(); if (step >= 0) go(-1); }
+  if (!roomy.matches && $("status").textContent) $("bench").scrollIntoView(); // stacked: machine on top, the new tab under it
+}
+tabs.forEach((t) => t.addEventListener("click", () => show(t.id.slice(4))));
+document.querySelector("[role=tablist]").addEventListener("keydown", (e) => {
+  const on = tabs.filter((t) => !t.hidden), i = on.indexOf(document.activeElement), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: on.length - 1 }[e.key];
+  if (to !== undefined) { e.preventDefault(); show(on[(to + on.length) % on.length].id.slice(4), true); }
+});
+addEventListener("popstate", async () => { // other links on the page, such as "Skip to the result", also land here
+  if (location.hash && !OURS.test(location.hash)) return;
+  if (!location.hash || !(await open(location.hash))) example(location.hash && BROKEN);
+});
 
 const wide = matchMedia("(min-width: 861px)"), unfold = () => ($("understood").open = wide.matches);
 unfold(); wide.addEventListener("change", unfold);
 
 const examples = await (await fetch("examples.json")).json();
 $("examples").append(...examples.map((x) => h("button", { type: "button", onclick: () => ask(x.goal) }, x.label)));
-let linked = "";
-try { linked = decodeURIComponent(location.hash.match(/^#goal=(.+)/)?.[1] ?? "").slice(0, 2000); } catch { /* broken link */ }
-if (linked) ask(linked);
-else {
-  $("goal").value = state.goal = examples[0].goal;
-  const saved = await fetch("example.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  if (saved && saved.goal === state.goal) { // worked out ahead of time, so there is something to look at while Python loads
-    Object.assign(state, { spec: saved.result.spec, builds: saved.result.builds, files: saved.files }); Object.assign(state.builds[0], { model: saved.model, steps: saved.steps }); render();
-    warm(say).then(() => { if (!turn) say("Ready"); }, (e) => say(e.message, true));
-  } else solve({ goal: state.goal });
+const BROKEN = "That link doesn’t work here, so this is an example.";
+async function example(note) {
+  Object.assign(state, { goal: examples[0].goal, out: [], edited: false }); $("goal").value = state.goal;
+  const mine = ++turn, saved = await fetch("example.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (mine !== turn) return;
+  if (saved?.goal !== state.goal) { await solve({ goal: state.goal }, true); if (note) say(note, true); return; }
+  // Worked out ahead of time, so there is something to look at while Python loads.
+  Object.assign(state, { spec: saved.result.spec, builds: saved.result.builds, at: 0, files: saved.files }); Object.assign(state.builds[0], { model: saved.model, steps: saved.steps }); busy(false); render();
+  warm(say).then(() => { if (mine === turn) say(note || "Ready", !!note); }, (e) => say(e.message, true));
 }
+if (!OURS.test(location.hash)) example(); else if (!(await open(location.hash))) example(BROKEN);

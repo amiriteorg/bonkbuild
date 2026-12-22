@@ -25,7 +25,7 @@ try {
   const weight = await js(`document.querySelector("#numbers div:nth-child(3) dd").textContent`);
   await until("a design without any wishes finishes", `!!document.querySelector(".state")`, 300000);
   await type("look", "faceted, hex vents"); await attach("image", picture); await attach("mark", logo);
-  await js(`document.querySelector("#design").scrollIntoView(); document.querySelector(".looks button").click()`);
+  await js(`document.getElementById("tab-design").click(); document.querySelector(".looks button").click()`);
   await until("progress is shown", `document.querySelectorAll(".log li").length > 4`);
   await shot("running");
   await until("a design with a picture and a logo finishes", `!!document.querySelector(".state")`, 300000);

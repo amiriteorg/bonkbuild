@@ -5,7 +5,7 @@ const WHEELS = ["typing-extensions", "annotated-types", "typing-inspection", "py
 let handle;
 
 async function start() {
-  postMessage({ stage: "Loading Python, about 15 MB the first time" });
+  postMessage({ stage: "Loading the engine, about 15 MB the first time" });
   const py = await loadPyodide({ indexURL: new URL("./vendor/pyodide/", import.meta.url).href });
   await py.loadPackage(WHEELS, { messageCallback: () => {} });
   postMessage({ stage: "Loading the parts" });

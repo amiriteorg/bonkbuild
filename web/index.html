@@ -8,6 +8,16 @@
 <link rel="icon" type="image/png" href="brand/favicon-64.png">
 <link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
 <meta name="theme-color" content="#0e0f13">
+<link rel="canonical" href="https://bonk.codes/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://bonk.codes/">
+<meta property="og:title" content="Bonkbuild: say what the robot must do, get the machine">
+<meta property="og:description" content="Real parts that fit together, with links, wiring, build steps and simulation files.">
+<meta property="og:image" content="https://bonk.codes/brand/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A small ducted drone in 3D, next to the words: Say what the robot must do.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
 </head>
@@ -18,8 +28,10 @@
     <header class="brand">
       <img src="brand/mark.png" width="40" height="40" alt="">
       <p>Bonkbuild<b>!</b></p>
-      <a href="https://github.com/amiriteorg/bonk">Bonk</a>
+      <a href="https://bonk.science">Bonk</a>
+      <a href="https://github.com/amiriteorg/bonkbuild">GitHub</a>
     </header>
+    <p class="what">Say what a robot must do. Get real parts that fit together, with the wiring and the build steps.</p>
 
     <form id="goalForm">
       <label for="goal">What should it do?</label>
@@ -45,30 +57,36 @@
       <dl id="numbers" class="numbers"></dl>
     </section>
 
-    <section class="stage" aria-label="3D view">
-      <canvas id="view" tabindex="0" aria-label="The machine in 3D. Drag to turn it, scroll to zoom."></canvas>
-      <p id="hover" class="hover" hidden></p>
-      <div class="tools">
-        <label for="explode">Take apart</label>
-        <input id="explode" type="range" min="0" max="100" value="0">
-        <button type="button" id="home">Reset view</button>
-      </div>
-    </section>
+    <div class="bench" id="bench">
+      <section class="stage" aria-label="3D view">
+        <canvas id="view" tabindex="0" aria-label="The machine in 3D. Drag to turn it, scroll to zoom."></canvas>
+        <p id="hover" class="hover" hidden></p>
+        <div class="tools">
+          <label for="explode">Take apart</label>
+          <input id="explode" type="range" min="0" max="100" value="0">
+          <button type="button" id="home">Reset view</button>
+        </div>
+      </section>
 
-    <nav class="tabs" aria-label="Sections">
-      <a href="#parts">Parts</a><a href="#design">Design</a><a href="#checks">Checks</a><a href="#build">Build</a><a href="#wiring">Wiring</a><a href="#others">Other machines</a><a href="#files">Files</a>
-    </nav>
-
-    <section id="parts"><h2>Parts</h2><div id="partsBody"></div></section>
-    <section id="design"><h2>Design</h2><div id="designBody"></div></section>
-    <section id="checks"><h2>Checks</h2><div id="checksBody"></div></section>
-    <section id="build"><h2>Build</h2><div id="buildBody"></div></section>
-    <section id="wiring"><h2>Wiring</h2><div id="wiringBody"></div></section>
-    <section id="others"><h2>Other machines</h2><div id="othersBody"></div></section>
-    <section id="files"><h2>Files</h2><div id="filesBody"></div></section>
-    <footer>
-      <p>Bonkbuild compares every combination of the parts it knows. It doesn't know every part there is. Prices and stock change, so check the shop before you order, and test with props off first.</p>
-    </footer>
+      <section class="panel" aria-label="About this machine">
+        <div class="tabs" role="tablist" aria-label="About this machine">
+          <button type="button" role="tab" id="tab-parts" aria-controls="parts" aria-selected="true">Parts</button>
+          <button type="button" role="tab" id="tab-checks" aria-controls="checks" aria-selected="false" tabindex="-1">Checks</button>
+          <button type="button" role="tab" id="tab-build" aria-controls="build" aria-selected="false" tabindex="-1">Build</button>
+          <button type="button" role="tab" id="tab-wiring" aria-controls="wiring" aria-selected="false" tabindex="-1">Wiring</button>
+          <button type="button" role="tab" id="tab-design" aria-controls="design" aria-selected="false" tabindex="-1">Design</button>
+          <button type="button" role="tab" id="tab-files" aria-controls="files" aria-selected="false" tabindex="-1">Files</button>
+          <button type="button" role="tab" id="tab-others" aria-controls="others" aria-selected="false" tabindex="-1">Compare</button>
+        </div>
+        <div class="pane" role="tabpanel" id="parts" aria-labelledby="tab-parts"><div id="partsBody"></div></div>
+        <div class="pane" role="tabpanel" id="checks" aria-labelledby="tab-checks" hidden><div id="checksBody"></div></div>
+        <div class="pane" role="tabpanel" id="build" aria-labelledby="tab-build" hidden><div id="buildBody"></div></div>
+        <div class="pane" role="tabpanel" id="wiring" aria-labelledby="tab-wiring" hidden><div id="wiringBody"></div></div>
+        <div class="pane" role="tabpanel" id="design" aria-labelledby="tab-design" hidden><div id="designBody"></div></div>
+        <div class="pane" role="tabpanel" id="files" aria-labelledby="tab-files" hidden><div id="filesBody"></div></div>
+        <div class="pane" role="tabpanel" id="others" aria-labelledby="tab-others" hidden><div id="othersBody"></div></div>
+      </section>
+    </div>
   </main>
 </div>
 <noscript>Bonkbuild needs JavaScript. The command line version doesn't: <code>bonkbuild build "your goal"</code>.</noscript>

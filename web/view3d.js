@@ -6,7 +6,7 @@ import { build, material } from "./shapes.js";
 
 export class View {
   constructor(canvas, { onHover, onPick }) {
-    this.canvas = canvas; this.k = 0; this.spin = !matchMedia("(prefers-reduced-motion: reduce)").matches; this.lit = "";
+    this.canvas = canvas; this.k = 0; this.spin = !matchMedia("(prefers-reduced-motion: reduce)").matches; this.base = () => ""; this.still = true;
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }));
     r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1; // keeps wire and label colours true
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -19,7 +19,7 @@ export class View {
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.42 })); this.floor.receiveShadow = true; this.scene.add(this.floor);
     this.camera = new THREE.PerspectiveCamera(32, 1, 1, 20000); this.camera.up.set(0, 0, 1);
     this.controls = new OrbitControls(this.camera, canvas); this.controls.enableDamping = this.spin; this.controls.enablePan = false; this.controls.maxPolarAngle = 1.75; canvas.style.touchAction = "pan-y";
-    this.controls.addEventListener("change", () => this.wake());
+    this.controls.addEventListener("change", () => this.wake()); this.controls.addEventListener("start", () => { this.still = false; }); // from here on the visitor holds the camera
     this.root = new THREE.Group(); this.scene.add(this.root); this.items = []; this.props = [];
     const ray = new THREE.Raycaster(), at = new THREE.Vector2();
     const hit = (e) => { const b = canvas.getBoundingClientRect(); at.set(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2); ray.setFromCamera(at, this.camera);
@@ -28,7 +28,7 @@ export class View {
     canvas.addEventListener("pointerleave", () => { this.light(null); onHover(null); });
     canvas.addEventListener("click", (e) => { const h = hit(e); if (h) onPick(h); });
     canvas.addEventListener("keydown", (e) => { const d = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[e.key]; if (!d) return; e.preventDefault(); this.orbit(...d); });
-    new ResizeObserver(() => this.size()).observe(canvas);
+    new ResizeObserver(() => { if (this.still && this.items.length) this.fit(); else this.size(); }).observe(canvas);
     document.addEventListener("visibilitychange", () => this.wake());
     this.frame = this.frame.bind(this);
   }
@@ -48,13 +48,13 @@ export class View {
       const body = new THREE.Group(), g = new THREE.Group(), mats = [];
       for (const { m, g: shape, picture } of looks[i.look]) {
         const mat = picture ? new THREE.MeshStandardMaterial({ map: picture, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }) : material(model.materials[m]);
-        const o = new THREE.Mesh(shape, mat); o.castShadow = !picture && !(mat.opacity < 1); o.receiveShadow = !picture; o.userData.picture = !!picture; mat.userData = { opacity: mat.opacity, transparent: mat.transparent, depthWrite: mat.depthWrite }; mats.push(mat); body.add(o);
+        const o = new THREE.Mesh(shape, mat); o.castShadow = !picture && !(mat.opacity < 1); o.receiveShadow = !picture; o.userData.picture = !!picture; o.userData.shadow = o.castShadow; mat.userData = { opacity: mat.opacity, transparent: mat.transparent, depthWrite: mat.depthWrite }; mats.push(mat); body.add(o);
       }
       if (i.spin && this.spin) this.props.push([body, i.spin]);
       g.add(body); g.rotation.set(...(i.turn ?? [0, 0, 0]).map((d) => (d * Math.PI) / 180)); g.userData = { part: i.part, label: i.label, from: model.shape_from[i.src] };
-      this.root.add(g); const pos = new THREE.Vector3(...i.pos); this.items.push({ g, mats, pos, mid: pos.clone().add(new THREE.Vector3(0, 0, i.mid ?? 0)), part: i.part });
+      this.root.add(g); const pos = new THREE.Vector3(...i.pos); this.items.push({ g, mats, look: "", pos, mid: pos.clone().add(new THREE.Vector3(0, 0, i.mid ?? 0)), part: i.part });
     }
-    this.lit = ""; this.fit(); return true;
+    this.base = () => ""; this.fit(); return true;
   }
 
   place() {
@@ -65,6 +65,7 @@ export class View {
 
   /** Stands back just far enough that every corner of every part is in the picture. */
   fit() {
+    this.size(); this.still = true;
     this.mid = this.items.reduce((v, i) => v.add(i.mid), new THREE.Vector3()).divideScalar(this.items.length || 1); this.place();
     const size = this.box.getSize(new THREE.Vector3()), r = Math.max(size.x, size.y, size.z) / 2, t = new THREE.Vector3((this.box.min.x + this.box.max.x) / 2, (this.box.min.y + this.box.max.y) / 2, size.z / 2);
     const back = new THREE.Vector3(0.62, 0.62, 0.47).normalize(), side = new THREE.Vector3(0, 0, 1).cross(back).normalize(), up = back.clone().cross(side), high = Math.tan((this.camera.fov * Math.PI) / 360) * 0.86, wide = high * (this.camera.aspect || 1.6);
@@ -82,21 +83,31 @@ export class View {
 
   /** The machine as a .glb file: metres and y up, as that format wants. */
   async save() {
-    const { GLTFExporter } = await import("./vendor/three/GLTFExporter.js"), lit = this.lit.split(",").filter(Boolean), out = new THREE.Group();
-    this.light(null); const body = this.root.clone(true); // the copy has materials of its own, because the format has no bump maps
+    const { GLTFExporter } = await import("./vendor/three/GLTFExporter.js"), out = new THREE.Group();
+    this.paint(() => ""); const body = this.root.clone(true); // the copy has materials of its own, because the format has no bump maps
     body.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.bumpMap = null; o.material.userData = {}; } if (o.userData.label) o.name = o.userData.label; o.userData = {}; });
-    this.light(lit); out.name = "machine"; out.rotation.x = -Math.PI / 2; out.scale.setScalar(0.001); out.add(body);
+    this.light(null); out.name = "machine"; out.rotation.x = -Math.PI / 2; out.scale.setScalar(0.001); out.add(body);
     return new GLTFExporter().parseAsync(out, { binary: true });
   }
 
   explode(k) { this.k = k; this.place(); }
 
-  /** One part or several stand out, the rest fades. Nothing: all as they are. */
-  light(part) {
-    const lit = [part ?? []].flat(), key = lit.join(); if (key === this.lit) return; this.lit = key;
-    for (const i of this.items) { const on = lit.includes(i.part), dim = lit.length && !on; for (const m of i.mats) { const u = m.userData; m.emissive.setHex(on ? 0xffbd2e : 0); m.emissiveIntensity = on ? 0.35 : 0; m.transparent = dim || u.transparent; m.opacity = dim ? u.opacity * 0.22 : u.opacity; m.depthWrite = !dim && u.depthWrite; } }
+  /** `look` says for a part: "on" stands out, "new" glows a little, "dim" fades, "ghost" isn't there yet, "" is as it is. */
+  paint(look) {
+    for (const i of this.items) {
+      const s = look(i.part); if (s === i.look) continue; i.look = s;
+      const glow = { on: 0.35, new: 0.16 }[s] ?? 0, see = { dim: 0.22, ghost: 0.05 }[s] ?? 1;
+      for (const m of i.mats) { const u = m.userData; m.emissive.setHex(glow ? 0xffbd2e : 0); m.emissiveIntensity = glow; m.transparent = see < 1 || u.transparent; m.opacity = u.opacity * see; m.depthWrite = see === 1 && u.depthWrite; }
+      i.g.traverse((o) => { if (o.isMesh) o.castShadow = o.userData.shadow && s !== "ghost"; });
+    }
     this.wake();
   }
+
+  /** One part or several stand out. Nothing: back to how it was. */
+  light(part) { const lit = [part ?? []].flat(); this.paint(lit.length ? (p) => (lit.includes(p) ? "on" : "dim") : this.base); }
+
+  /** Only what is on the machine by now, with what goes on next glowing. Without arguments: the whole machine. */
+  assemble(there, now) { this.base = there ? (p) => (now.includes(p) ? "new" : there.includes(p) ? "" : "ghost") : () => ""; this.light(null); }
 
   size() { const { clientWidth: w, clientHeight: h } = this.canvas; if (!w || !h) return; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.wake(); }
   wake() { this.until = performance.now() + 600; if (!this.running && !document.hidden) { this.running = true; requestAnimationFrame(this.frame); } }

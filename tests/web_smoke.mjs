@@ -1,5 +1,5 @@
 // Opens the static build in headless Chrome with the production headers and uses it like a person would.
-// node tests/web_smoke.mjs            needs Node 22+, Chrome, and scripts/build_web.py to have run
+// node tests/web_smoke.mjs [address]  without an address it serves web/ itself; needs Node 22+, Chrome, and scripts/build_web.py to have run
 import { createServer } from "node:http";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
@@ -15,16 +15,30 @@ const web = createServer((q, r) => {
 }).listen(0, "127.0.0.1");
 await new Promise((ok) => web.once("listening", ok));
 
+const at = process.argv[2] ?? `http://127.0.0.1:${web.address().port}/`, text = (id) => `document.getElementById("${id}").textContent`;
+const key = async (k) => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: k, code: k, windowsVirtualKeyCode: { ArrowRight: 39, End: 35, Escape: 27 }[k] }); };
 const h1 = (t) => `document.querySelector("h1").textContent.startsWith(${JSON.stringify(t)})`;
 
 let failed = 0;
 try {
-  await send("Page.navigate", { url: `http://127.0.0.1:${web.address().port}/` });
+  await send("Page.navigate", { url: at });
   await until("the example is there before Python has loaded", h1("This can be built"));
   await until("the engine loads in the tab", `document.getElementById("status").textContent === "Ready"`);
   await until("the design step says it runs on your own computer", `document.getElementById("designBody").textContent.includes("bonkbuild serve")`);
-  await js(`[...document.querySelectorAll(".steps button")].at(-1).click()`);
-  await until("the last build step is the props, and it lights them", `document.querySelector(".steps li:last-child b").textContent === "Put the props on" && document.querySelectorAll(".steps li").length > 8`);
+  await js(`document.getElementById("finished").click()`);
+  await until("the hosted page can show a finished design", `document.querySelector("#designBody .state")?.textContent === "Machine-checked" && [...document.querySelectorAll("#designBody .pics img")].every((i) => i.naturalWidth > 300) && document.querySelector(".steps").textContent.includes("board")`);
+  await js(`document.getElementById("finished").click()`);
+  await until("and go back to the bought parts", `!document.querySelector("#designBody .state")`);
+  await js(`document.getElementById("tab-parts").focus()`); await key("ArrowRight"); await key("ArrowRight");
+  await until("the tabs work with the arrow keys", `document.activeElement.id === "tab-build" && !document.getElementById("build").hidden && document.querySelectorAll("[role=tabpanel]:not([hidden])").length === 1`);
+  await js(`[...document.querySelectorAll(".steps .name")].at(-1).click()`);
+  await until("the last build step is the props, and it can be picked", `document.querySelector(".steps li:last-child .name").textContent === "Put the props on" && document.querySelector(".steps li:last-child").classList.contains("now") && document.querySelectorAll(".steps li").length > 8`);
+  await js(`document.querySelector(".steps input").click()`);
+  await until("a step can be ticked off", `document.querySelector(".play .quiet").textContent.startsWith("1 of ")`);
+  await js(`document.getElementById("tab-wiring").click(); document.querySelector(".sheet").click()`);
+  await until("the wiring opens in full size", `document.querySelector("dialog[open] img")?.naturalWidth > 0`);
+  await js(`document.querySelector("dialog button").click()`);
+  await until("and closes again", `!document.querySelector("dialog")`);
   await js(`document.querySelector("#examples button:nth-of-type(2)").click()`);
   await until("an impossible request says so", h1("Not quite: it costs too much"));
   await js(`document.querySelector("#fixes button").click()`);
@@ -34,10 +48,21 @@ try {
   await js(`[...document.querySelectorAll("#fixes button")].find((b) => b.textContent === "Print the frame yourself").click()`);
   await until("a printed frame fixes it too", `${h1("This can be built")} && document.getElementById("machine").textContent.startsWith("Printed")`);
   await until("files are written", `document.querySelectorAll("#filesBody li").length >= 8`);
-  await js(`document.querySelector("#partsBody .leave").click()`);
+  await js(`document.querySelector("#partsBody td .link").click()`);
   await until("a part can be left out", `document.querySelector("#partsBody > p")?.textContent.startsWith("Left out")`);
+  const link = await js("location.href"), was = await js(text("machine"));
+  await js("history.back()");
+  await until("Back undoes that", `document.getElementById("status").textContent !== "Working it out" && !document.querySelector("#partsBody > p")?.textContent.startsWith("Left out") && document.getElementById("machine").textContent.startsWith("Printed")`);
+  await send("Page.navigate", { url: "about:blank" }); await send("Page.navigate", { url: link });
+  await until("a link opens the same machine", `document.querySelector("#partsBody > p")?.textContent.startsWith("Left out") && ${text("machine")} === ${JSON.stringify(was)}`);
+  await send("Page.navigate", { url: "about:blank" }); await send("Page.navigate", { url: `${at}#m=nonsense` });
+  await until("a damaged link falls back to the example", `${h1("This can be built")} && document.getElementById("status").textContent.startsWith("That link doesn’t work")`);
+  await send("Page.navigate", { url: "about:blank" }); await send("Page.navigate", { url: `${at}#m=${Buffer.from('{"g":"x","s":{"vehicle_type":"boat"}}').toString("base64url")}` });
+  await until("and so does one with nonsense in it", `${h1("This can be built")} && document.getElementById("status").textContent.startsWith("That link doesn’t work")`);
   await js(`{ const g = document.getElementById("goal"); g.value = "Robot arm that lifts 30 g <img src=x onerror=alert(1)>"; document.getElementById("goalForm").requestSubmit(); }`);
   await until("typing a new goal works", `document.getElementById("machine").textContent.startsWith("SO-101")`);
+  await js(`document.querySelector(".skip").click(); new Promise((ok) => setTimeout(ok, 1500))`);
+  await until("skipping to the result keeps the machine", `document.activeElement.id === "result" && document.getElementById("machine").textContent.startsWith("SO-101")`);
   await until("the 3D view has drawn something", `(async () => { await new Promise(r => setTimeout(r, 300)); const c = document.getElementById("view"); return c.width > 300 && document.getElementById("hover").hidden; })()`);
   await js(`{ const make = URL.createObjectURL; URL.createObjectURL = (b) => { window.saved = b; return make.call(URL, b); }; document.getElementById("glb").click(); }`);
   await until("the 3D model can be saved", `(async () => window.saved && new TextDecoder().decode(await window.saved.slice(0, 4).arrayBuffer()) === "glTF" && window.saved.size > 100000)()`);

@@ -49,5 +49,6 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 ## The page
 
 - Tested in Chrome only.
-- The hosted page can't run the design step, since that needs KiCad and other programs.
+- The hosted page can't run the design step, since that needs KiCad and other programs. It shows one design that was finished ahead of time.
+- The prices of the board and the printed parts from the design step aren't in the total.
 - The local server forgets its list of designs when it stops. The folders stay, and `bonkbuild qa` works on them.
