@@ -93,6 +93,11 @@ try {
   await until("a goal with nothing to build asks for more", `document.querySelector("h1").textContent.startsWith("Say what it must") && document.getElementById("bench").hidden && !document.getElementById("foot").offsetHeight`);
   await js(`document.getElementById("bonk").click()`); await until("the logo is a switch", `document.getElementById("bonk").getAttribute("aria-pressed") === "true"`);
   await until("every id is used once", `(() => { const ids = [...document.querySelectorAll("[id]")].map((e) => e.id); return ids.length === new Set(ids).size; })()`);
+  const type = (goal) => js(`document.getElementById("goal").value = ${JSON.stringify(goal)}; document.getElementById("go").click()`);
+  await type("A boat that measures water temperature");
+  await until("a boat isn't called buildable", `document.querySelector("h1").textContent === "We can’t build a boat yet" && document.getElementById("machine").textContent.startsWith("Only this part of it")`);
+  await type("FPV racing drone 5 inch, under 250 grams");
+  await until("what wasn't used is said", `document.querySelector("h1").textContent.includes("without live video") && document.querySelector(".unread")?.textContent.includes("racing, 5 inch") && document.getElementById("max_mass_g").value === "250"`);
   await egg("Desk arm"); await until("an arm has no fixed size, so none is claimed", `document.getElementById("machine").textContent.includes("SO-101") && document.getElementById("measure").parentNode.hidden && ${sizes} === ""`);
   if (await js(`/^(false|null|undefined)+$/m.test(document.body.innerText)`)) throw new Error("a stray false or null is on the page");
   if (problems.length) throw new Error(`the console reported:\n${problems.join("\n")}`);

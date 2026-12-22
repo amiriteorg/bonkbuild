@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 
 from .functions import CAN_DO, DOES, ON_OFF, found
+from .leftover import leftover
 from .schemas import Also, Constraints, Function, RequirementsSpec, Rule
 
 NUM = r"(\d+(?:[.,]\d+)?)"
@@ -52,22 +53,31 @@ def _g(value: str, unit: str) -> float:
     return _f(value) * (1000 if unit.startswith("k") else 1)
 
 
+def _heaviest(t: str) -> float | None:
+    """"under 250 grams", unless that is what it carries."""
+    for m in re.finditer(rf"{LESS}{NUM} ?(kg|g|grams?)\b", t):
+        if not re.search(r"(?:carr\w*|lift\w*|payload|load|picks? up|hold\w*|weighs? (?:things|"
+            r"up)\w*)[^.;,]{0,20}$", t[: m.start()]) and not re.match(r" (?:payload|load)", t[m.end() :]):
+            return _g(m[1], m[2])
+    return None
+
+
 def parse_goal(text: str) -> RequirementsSpec:
     t = " " + re.sub(r"\s+", " ", text.lower().replace("’", "'")) + " "
     said: list[str] = []  # assumptions
     ask: list[str] = []
     c: dict = {}
 
-    kind = _kind(t)
-    if kind == "system":
-        return _system(t)
+    beyond = _beyond(t)
+    if (beyond[1] if beyond else _kind(t)) == "system":
+        return _system(t, beyond[0] if beyond else None)
 
     # What kind of machine
     if re.search(r"\barm\b|manipulator|gripper|pick[- ]and[- ]place|robot arm", t):
         vehicle = "manipulator"
     elif re.search(r"fixed[- ]?wing|\bplane\b|airplane|aeroplane|aircraft|glider|\bwing\b", t):
         vehicle = "fixed_wing"
-    elif re.search(r"\brover|\bugv\b|wheeled|ground (?:robot|vehicle)|\bcar\b|\btank\b|tracked|driving|mobile robot", t):
+    elif re.search(rf"{DRIVES}|{MAYBE}", t) or beyond and beyond[1] == "rover":
         vehicle = "rover"
     else:
         vehicle = "multirotor"
@@ -100,6 +110,8 @@ def parse_goal(text: str) -> RequirementsSpec:
         unit = "kg" if "kg" in m[0] else "g"
         c["payload_mass_g"] = _g(m[1] or m[2], unit)
 
+    if m := _heaviest(t):
+        c["max_mass_g"] = m
     if m := re.search(rf"{NUM} ?(?:°|deg)", t):
         c["max_slope_deg"] = min(45.0, _f(m[1]))
     if m := re.search(rf"{NUM} ?(m/s|mps|km/h|kph)", t):
@@ -189,6 +201,7 @@ def parse_goal(text: str) -> RequirementsSpec:
     else:
         opt = "balanced"
 
+    missing = [name for name, rx in (LACKS | {SIGHT: NOT_YET[SIGHT]}).items() if re.search(rx, t)]
     if "photography" in tags:
         ask.append("Cameras aren't in the parts list yet. How heavy is yours? Add it as payload.")
     if "max_budget_usd" not in c:
@@ -201,7 +214,9 @@ def parse_goal(text: str) -> RequirementsSpec:
     return RequirementsSpec(
         vehicle_type=vehicle, environment=env, mission_tags=tags, optimize=opt, fleet_size=min(fleet, 500),
         constraints=Constraints(**c, localization=loc, comms_protocol=com), assumptions_made=said,
-        clarifying_questions=ask[:3],
+        clarifying_questions=ask[:3], missing=missing, beyond=beyond[0] if beyond else None,
+        unread=leftover(t, [*TAGS.values(), *LOCALIZATION.values(), *COMMS.values(), *LACKS.values(), NOT_YET[SIGHT], FLIES, ARMS, WINGS, DRIVES, MAYBE, MOVING,
+            *(rx for _, rx, _ in BEYOND)], acts=True),
     )  # fmt: skip
 
 
@@ -213,8 +228,52 @@ FLIES = (
 )
 ARMS = r"\barm\b|manipulator|gripper|pick[- ]and[- ]place|robot arm"
 WINGS = r"fixed[- ]?wing|\bplane\b|airplane|aeroplane|aircraft|glider"
-DRIVES = r"\brover|\bugv\b|wheeled|ground (?:robot|vehicle)|tracked|mobile robot|robot car|driving robot"
+DRIVES = (
+    r"\brover|\bugv\b|wheeled|ground (?:robot|vehicle)|tracked|mobile robot|robot car|driving robot|tank robot|robot tank|line[- ]?follow\w*(?: robot)?|"
+    r"\brobot\b[^.]{0,40}\b(?:obstacles?|drives?|driving|roams?|on (?:wheels|tracks)|follows? (?:a |the )?line)\b"
+)
+MOVING = (  # what else the readers of drones, rovers and arms go by
+    r"small|micro|mini\b|tiny|palm|duct\w*|guards?|cages?|safe around|near people|open props|hover\w*|position[- ]hold|"
+        r"hold\w* (?:its )?position|autonom\w*|loiter|"
+    r"3-?d[- ]?print\w*|print\w*|frame|wheels?|motors?|tracks?|carry\w*|carries|lifts?|lifting|picks? up|places?|payload|load|reach|climbs?|"
+        r"slopes?|speed|fast|endurance|"
+    r"light(?:est|weight)?|mesh|multi|fleet|survey\w*|warehouse|grip\w*|shoulder|servos?|hand"
+)
 MAYBE = r"\bcar\b|\btank\b|driving|\bwing\b"  # also a car in a garage and a tank full of water
+
+
+SIGHT = "Recognizing what a camera sees"
+LACKS = {  # what drones, rovers and arms from here don't do
+    "Following a line": r"line[- ]?follow\w*|follows? (?:a |the |black |white )*line\b",
+    "Avoiding obstacles by itself": r"avoid\w* (?:\w+ )?(?:obstacles?|walls?|things|collisions?|furniture)|obstacles?\b(?:[- ]avoid\w*)?|"
+        r"doesn't (?:hit|bump)\w*",
+    "Following you": r"follows? (?:me|you|us|people|my)\b|films? me\b",
+    "Live video": r"\bfpv\b|live (?:video|picture|view)|video (?:link|stream|feed)",
+}
+BEYOND = [  # machines nothing here can become. (what to call it, the words, what the nearest thing we have is)
+    ("a boat", r"\b(?:sail)?boat\b|\bcatamaran\b|\bhovercraft\b", "system"),
+    ("an underwater machine", r"\bsubmarine\b|\brov\b|underwater (?:robot|drone|vehicle)", "system"),
+    ("a walking robot", r"\bhexapod\b(?: robot)?|\brobot(?:ic)? (?:dog|spider|cat)\b|walking robot|\bhumanoid\b(?: robot)?|\bbiped\w*|\bquadruped\b", "system"),
+    ("a balancing robot", r"balanc\w+ (?:ro)?bot|robot that balances|\bsegway\b", "rover"),
+    ("a robot vacuum", r"robot(?:ic)? (?:vacuum(?: cleaner)?|hoover|mop)|vacuum(?:ing)? robot|\broomba\b", "rover"),
+    ("a robot mower", r"(?:robot(?:ic)? )?(?:lawn[- ]?)?\bmower\b(?: robot)?|lawn ?mower(?: robot)?|robot that mows", "rover"),
+    ("a launcher", r"\blauncher\b|\bcatapult\b", "system"),
+    ("an electric vehicle to ride", r"electric (?:skateboard|scooter|bike|bicycle|go-?kart|wheelchair|car)\b|\be-?(?:bike|scooter)\b|"
+        r"\bgo-?kart\b|\bhoverboard\b", "system"),
+    ("a helicopter", r"\bhelicopter\b", "multirotor"),
+    ("a rocket", r"\brocket\b", "system"),
+]  # fmt: skip
+FOR_IT = r"\b(?:for|on|in|of|under|at|to|from|inside|near|behind|my|his|her|our|your|their)\s+(?:(?:my|the|a|an|our|your)\s+)?(?:\w+\s+)?$"
+PART_OF_IT = r" (?:light|lamp|alarm|lock|sensor|monitor|charger|horn|tracker|display|thermometer|stand|dock|battery|shelf)\b"
+
+
+def _beyond(t: str) -> tuple[str, str] | None:
+    """The kind of machine, when we can't build that kind. A bilge alarm for a boat isn't a boat."""
+    for name, rx, vehicle in BEYOND:
+        for m in re.finditer(rx, t):
+            if not re.search(FOR_IT, t[: m.start()]) and not re.match(PART_OF_IT, t[m.end() :]):
+                return name, vehicle
+    return None
 
 
 def _kind(t: str) -> str:
@@ -243,11 +302,17 @@ HOLD = {"pump": 8, "lock": 4, "lights": 60, "buzzer": 3, "speaker": 3, "valve": 
 NOT_YET = {"A memory card": r"\bsd card|memory card",
     "Saving photos and films": r"(?:tak|sav|stor|record|send)\w* (?:me )?(?:a |the )?(?:photo|picture|video|snapshot|film)|"
         r"time ?lapse",
-    "Recognizing what a camera sees": r"recogni[sz]|(?:face|license plate|object|person) (?:detect|scan)|identif",
+    "Recognizing what a camera sees": r"recogni[sz]|(?:face|license plate|object|person) (?:detect|scan)|identif|"
+        r"follows? (?:faces?|people|balls?)|sort\w*[^.]{0,40}\b(?:camera|vision)|computer vision",
     "Understanding whole sentences": r"voice (?:command|control|assistant)|speech recognition|talk to|chat ?bot",
     "Recording sound": r"record\w* (?:sound|audio|voice|call)|"
         r"intercom|voice (?:message|memo)",
-    "Bluetooth sound": r"bluetooth (?:speaker|audio|sound|music|head)"}  # fmt: skip
+    "Bluetooth sound": r"bluetooth (?:speaker|audio|sound|music|head)",
+    "Wind": r"\bwind\b(?! (?:up|a|the|my)\b)(?: ?(?:speed|direction))?|\banemometer",
+    "Rain": r"\brain(?:s|ing|fall|y)?\b(?! ?(?:barrel|water|tank|coat|boot|proof))(?: gauge)?",
+    "Water on the floor": r"(?<!gas )\bleak(?:s|ing|age)?\b(?! gas)(?: (?:detector|sensor|alarm))?|\bflood(?:s|ed|ing)?\b",
+    "Messages to your phone": r"\b(?:messages?|notifications?|texts?|e-?mails?|alerts?)\b[^.,]{0,15}\b(?:my|your|the) phone|\bnotif(?:y|ies)\b(?: me)?|"
+        r"(?:texts?|e-?mails?) me|\bsms\b|\btelegram\b|\bwhats ?app\b"}  # fmt: skip
 LIDS, LEVERS = r"lid|flap|hatch|cover|door|window", r"arm|lever|boom|crank"
 PAIRS = [("soil", "pump"), ("soil", "valve"), ("keypad", "lock"), ("card", "lock"), ("finger", "lock"), ("co", "speaker"), ("co", "buzzer"), ("gas", "speaker"),
     ("gas", "buzzer"), ("gas", "fan"), ("gas", "push"), ("co", "fan"), ("co", "push"), ("button", "music"), ("remote", "music"), ("remote", "lights"),
@@ -343,7 +408,18 @@ def _threshold(k: str, cond: str) -> tuple[str, float | None, bool]:
     return way, DOES[k].usual if way == USUAL.get(k, "above") or k != "temperature" else 18.0, False
 
 
-def _system(t: str) -> RequirementsSpec:
+def _clauses(part: str) -> list[str]:
+    """"open the window when it's hot and water when it's dry" is two rules, "when it's dark and someone comes" is one with two conditions."""
+    start = r"\b(?:when(?:ever)?|if|once|as soon as|keeps?|every \d|at \d|above \d|below \d|over \d|under \d)"
+    for m in re.finditer(r",? and (?:then |also )?", part):
+        left, right = part[: m.start()], part[m.end() :]
+        if re.search(start, left) and re.search(start, right) and not re.match(start, right) and _can(left) and _can(right):
+            return [*_clauses(left), *_clauses(right)]
+    return [part]
+
+
+def _system(t: str, beyond: str | None = None) -> RequirementsSpec:
+    plain, t = t, re.sub(r"\bat (?:sunrise|dawn|first light)\b", "when it gets light", re.sub(r"\bat (?:sunset|dusk|nightfall)\b", "when it gets dark", t))
     said: list[str] = []
     ask: list[str] = []
     c: dict = {}
@@ -351,7 +427,8 @@ def _system(t: str) -> RequirementsSpec:
     rules: list[Rule] = []
 
     for part in re.split(r"[.;!?](?!\d)|\n|, and (?=when|if)| and (?=when |if )", t):
-        rules += _rules(part, does, said)
+        for clause in _clauses(part):
+            rules += _rules(clause, does, said)
     if not rules:
         rules = _obvious([k for k in does if k != "buzzer" or "speaker" not in does], said, bool(re.search(r"thermostat|heat|boiler|radiator", t)))
     for r in rules:  # "when it gets dark" names no sensor, but it needs one
@@ -364,6 +441,8 @@ def _system(t: str) -> RequirementsSpec:
         rules = [r.model_copy(update={"when": "hot" if "hot" in does else "probe"}) if r.when == "temperature" else r for r in rules]
     if "relay" in does and _needs("relay", t).get("volts", 0) > 60:
         drop |= {"heater", "pump", "fan", "lights", "spin"}  # that is the thing on the mains, not one we add
+    if {"servo", "spin"} <= set(does) and not re.search(DOES["servo"].rx.replace(FEEDS, ""), t):
+        drop.add("servo")  # the feeder turns a wheel
     if {"speaker", "buzzer"} <= set(does) and not re.search(r"buzz|beep", t):
         drop.add("buzzer")
     does = [k for k in does if k not in drop]
@@ -390,6 +469,8 @@ def _system(t: str) -> RequirementsSpec:
         c["max_budget_usd"] = _f(m[1])
         if "€" in m[0] or "eur" in m[0]:
             said.append("Prices here are in dollars. We read your euro amount as dollars.")
+    if (m := _heaviest(t)) and not {"weight", "servo", "spin", "step", "push"} & set(does):
+        c["max_mass_g"] = m
     if m := re.search(rf"{LESS}{NUM} ?(mm|cm)\b(?: (?:wide|across|big|long|in size))", t):
         c["max_footprint_mm"] = _mm(m[1], m[2])
     if m := re.search(rf"(?:last|run|work|battery|surviv)\w*[^.;]{{0,30}}?(?:{MORE}|for )?(?:{NUM}|\b(a|one|two|three|six)) ?(hours?|days?|weeks?|months?|"
@@ -418,6 +499,8 @@ def _system(t: str) -> RequirementsSpec:
         said.append("It plays MP3 streams from the network, such as internet radio. Spotify only works through Home Assistant.")
     if "word" in does:
         said.append("It listens for one fixed phrase, “okay nabu”.")
+    if "Messages to your phone" in missing:
+        said.append("It reports to Home Assistant, which can send your phone a message. It doesn't do that by itself.")
     said = list(dict.fromkeys(said))
     if not does:
         said.append("We found nothing in there to measure, show, move or switch. Pick it below.")
@@ -431,9 +514,26 @@ def _system(t: str) -> RequirementsSpec:
         vehicle_type="system", environment="mixed" if inside and outside else "outdoor" if outside else "indoor", constraints=Constraints(**c),
         optimize="cost" if re.search(r"cheap|lowest cost|low[- ]cost|affordable", t) else "endurance"
             if re.search(r"as long as possible|long(?:est)? battery", t) else "balanced",
-        functions=[Function(does=k, qty=_qty(k, t), needs=_needs(k, t)) for k in does], rules=rules, missing=missing, power=power, report_every_min=every,
+        functions=[Function(does=k, qty=_qty(k, t), needs=_needs(k, t)) for k in does], rules=rules, missing=missing, power=power,
+        report_every_min=every, beyond=beyond,
+        unread=leftover(plain, [*(d.rx for d in DOES.values()), *FEELS, *NOT_YET.values(), *PARTS_OF_DAY,
+            OVER, UNDER, STOP, AROUND, *(rx for _, rx, _ in BEYOND)],
+            acts=any(k in CAN_DO or k == "door" for k in does)),
         assumptions_made=said, clarifying_questions=ask[:3],
     )  # type: ignore[arg-type]  # fmt: skip
+
+
+FEEDS = r"\bfeed(?:er|s|ing)?\b|"
+AROUND = (  # what else is read out of a sentence about a system
+    r"batter(?:y|ies)|\blipo\b|portable|cordless|\bsolar(?: power(?:ed)?)?|\busb(?:-c)?\b|plug(?:s|ged)?|outlet|socket|adapter|\bmains\b|"
+        r"power(?:ed|s)?|\blasts?\b|surviv\w*|"
+    r"measur\w*|report\w*|logs?\b|send\w*|checks?\b|reads?\b|updat\w*|record\w*|monitor\w*|detect\w*|warn\w*|alert\w*|remind\w*|sounds?\b|"
+        r"rings?\b|plays?\b|greenhouse|chicken|"
+    r"mailbox|letterbox|water\w*|plants?|tomato\w*|flowers?|herbs?|soil|wi-?fi|home assistant|thermostat|heat\w*|cool\w*|\bair\b|\bred\b|"
+        r"\bgreen\b|\bblue\b|colou?r\w*|"
+    r"\b(?:too|gets?|is|very) (?:high|low)\b|\b(?:closed|empty|shut)\b|weigh\w*|lift\w*|hold\w*|hang\w*|servos?|strong|force|travel|stroke|"
+        r"eggs?|\btags?\b|except|unless"
+)
 
 
 def _can(text: str) -> list[str]:
@@ -560,14 +660,24 @@ def _rules(part: str, does: list[str], said: list[str]) -> list[Rule]:
         return out
     acts = [k for k in _can(part)]
     hears = next((k for k in found(part) if DOES[k].group in ("sense", "input") and DOES[k].usual is not None), None)
-    if hears and acts and (m := re.search(rf"\b(?:keep|hold|maintain)s?\b[^.;]*?\bat (?:about |around )?{NUM}", part)):  # a thermostat
-        value = _threshold(hears, part[m.start(1) :])[1]
+    if hears is None and re.search(r"\bdegrees\b|\d ?°", part):
+        hears = "temperature"
+    if hears and acts and (m := re.search(rf"\b(?:keep|hold|maintain)s?\b[^.;]*?(?:\bat (?:about |around )?{NUM}|\b{NUM} ?(?:°|"
+        rf"degrees))", part)):  # a thermostat
+        value = _threshold(hears, part[m.start(1 if m[1] else 2) :])[1]
         return [Rule(when=hears, is_="below" if k in ("heater", "pump", "relay") else "above", value=value, then=k, seconds=secs
             or (HOLD[k] if k == "pump" else None)) for k in acts]
     if hears and acts and (m := re.search(rf"(?:{OVER}|{UNDER}) ?{NUM}", part)):
         way, value, _ = _threshold(hears, part[m.start() :])
         return [Rule(when=hears, is_=way, value=value, then=k, seconds=secs or (HOLD[k] if k in ("pump", "buzzer", "speaker", "lock") else None))
             for k in acts]  # type: ignore[arg-type]
+    if acts and re.search(r"\b(?:a|every|each|per) day\b|\bdaily\b", part) and (
+        m := re.search(r"\bat (\d{1,2}(?:(?:, ?| and |, and )\d{1,2})*)\b(?! ?(?:[:.]\d|am\b|pm\b|o'clock|cm|mm|m\b|%|°|deg|rpm|"
+            r"percent))", part)):  # "at 8 and 18"
+        hours = [int(n) for n in re.findall(r"\d+", m[1])]
+        out += [Rule(when="clock", is_="on", value=n, then=k, seconds=secs or HOLD.get(k, 5)) for n in hours if n < 24 for k in acts]
+        if out:
+            return out
     for m in re.finditer(r"\bat (\d{1,2})(?::(\d\d))? ?(am|pm|o'clock)?\b|\b(?:and|,) (\d{1,2}):(\d\d)\b", part):
         hour = int(m[1] or m[4]) + (12 if m[3] == "pm" and int(m[1]) < 12 else 0)
         if hour > 23 or not (m[2] or m[3] or m[5]):

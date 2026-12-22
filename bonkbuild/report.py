@@ -31,16 +31,19 @@ def verdict(b: VerifiedBuild) -> str:
         n = sum(c.status == "WARN" for c in b.checks)
         tail = f" {n} things to check while building." if n > 1 else " One thing to check while building." if n else ""
         less = f", but without {_listed(b.spec.missing)}: no part we know does that" if b.spec.missing else ""
-        return f"This can be built{less}." + tail
+        return (f"We can't build {b.spec.beyond} yet, only this part of it{less}." if b.spec.beyond else f"This can be built{less}.") + tail
     if not b.bom:
-        return b.summary
+        return f"We can't build {b.spec.beyond} yet." if b.spec.beyond else b.summary
     why = "; ".join(f"{c.label.lower()}: {c.detail.rstrip('.')}" for c in fails[:3]) or "the parts don't work together"
-    return f"No set of parts we know meets all of this. The closest one misses on {why}."
+    first = f"We can't build {b.spec.beyond} yet. " if b.spec.beyond else ""
+    return f"{first}No set of parts we know meets all of this. The closest one misses on {why}."
 
 
 def markdown(b: VerifiedBuild, db: PartsDB | None = None) -> str:
     p, db = b.physics, known(db or default_db(), b.spec)
     out = [f"# {b.name}", "", verdict(b), ""]
+    if b.spec.unread:
+        out += [f"Not used from what you wrote: {', '.join(b.spec.unread)}.", ""]
     if b.relaxations:
         out += ["To make it possible, change one of these:", ""]
         out += [f"- {r.text} ({r.build_name})" for r in b.relaxations] + [""]

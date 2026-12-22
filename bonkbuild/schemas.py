@@ -40,6 +40,7 @@ class Constraints(Strict):
 
     max_budget_usd: Annotated[float, Field(gt=0)] | None = None
     max_footprint_mm: Annotated[float, Field(gt=0)] | None = None
+    max_mass_g: Annotated[float, Field(gt=0)] | None = Field(None, description="with battery and payload")
     min_flight_time_min: Annotated[float, Field(ge=0)] | None = Field(
         None, description="Minutes of hover, cruise or driving, depending on the vehicle."
     )
@@ -142,6 +143,8 @@ class RequirementsSpec(Strict):
     rules: Annotated[list[Rule], Field(max_length=24)] = []
     own_parts: Annotated[list[OwnPart], Field(max_length=24)] = []
     missing: Annotated[list[Name], Field(max_length=24)] = Field([], description="asked for, but no part we know does it")
+    beyond: Name | None = Field(None, description="the machine asked for, when it is a kind we can't build, such as `a boat`. Leave it out otherwise")
+    unread: Annotated[list[Name], Field(max_length=24)] = Field([], description="leave this out, the program fills it in")
     power: Literal["any", "battery", "plug", "solar"] = Field("any", description="solar: a battery that a panel keeps full")
     report_every_min: Annotated[float, Field(gt=0, le=1440)] | None = Field(None, description="sleeps in between if nothing else needs it awake")
 

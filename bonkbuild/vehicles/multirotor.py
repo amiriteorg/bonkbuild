@@ -219,6 +219,7 @@ def _custom(d: Draft, db: PartsDB) -> Draft:
         d.check("kill_switch", "mission", "Kill switch", "WARN",
                 "Commands and emergency stop share one radio. Add an RC receiver if people fly close by.")  # fmt: skip
     d.check_budget()
+    d.check_mass()
     d.wiring = lambda: _nets(fc, mo, ba, gear, w)
     return d
 
@@ -470,6 +471,7 @@ def _platform(d: Draft, db: PartsDB) -> Draft:
                     "Documented by the maker." if hold else "Needs a positioning deck.", requirement="position_hold")  # fmt: skip
     d.audit = {"pinout_valid": True, "note": "factory wired"}
     d.check_budget()
+    d.check_mass()
     d.solids = _platform_solids(pf, addons, pack, c.payload_mass_g)
     nets: list[Net] = []
     if pack:

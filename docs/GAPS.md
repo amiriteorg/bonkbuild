@@ -25,6 +25,12 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 
 - The steps come from the parts list and the wiring, not from anyone's workbench. Nobody has followed them yet.
 
+## Reading a goal
+
+- Bonkbuild's own reader goes by words, not by meaning. It lists the words it didn't use, so check that line. A word it knows can still be meant differently.
+- Boats, walking and balancing robots, robot vacuums and mowers, helicopters, rockets and things to ride can't be built. The page says so and shows only the part that can.
+- Rovers drive where they are told. They don't follow lines or avoid obstacles by themselves, and drones don't follow people or send live video.
+
 ## Systems
 
 - No memory cards, saved photos or films, recorded sound, Bluetooth sound or recognizing what a camera sees. The page names what is missing in the headline. A part of your own can stand in, but we only check its power, its pin and its place in the case, and only simple on/off, dimming and voltage signals get firmware.

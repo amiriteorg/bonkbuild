@@ -818,6 +818,7 @@ def _check_case(d: Draft, pl: Plan) -> None:
         text += " Many printers are too small for that."
     d.check("case", "mechanical", "Case", "WARN" if big else "PASS", text, value=round(max(x, y)), limit=BED_MM, unit="mm")
     d.check_footprint(max(x, y))
+    d.check_mass()
     if d.spec.environment != "indoor":
         d.check("weather", "mechanical", "Rain", "WARN", "The case isn't waterproof. Put it under a roof or in a sealed box.")
     if {"temperature", "humidity"} & {k for u in pl.units for k in u.does if u.part.s.place == "inside"}:

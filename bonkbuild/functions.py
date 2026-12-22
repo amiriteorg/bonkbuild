@@ -61,7 +61,8 @@ DOES: dict[str, Does] = {
         r"dusk|(?:gets?|is|becomes) light\b", "lx", 50),
     "uv": Does("UV", "sense", r"\buv\b|ultraviolet|sunburn", "", 3),
     "color": Does("Color of a thing", "sense", r"colou?r (?:sensor|sorter|of)|detects? colou?r|sort\w* (?:\w+ )?by colou?r", "", 500),
-    "distance": Does("Distance", "sense", r"distance|ultrasonic|how far|water level|tank level|fill level|level of|parking|proximity|how full", "m", 0.3,
+    "distance": Does("Distance", "sense", r"distance|ultrasonic|how far|water level|(?<!noise )(?<!sound )(?<!light )\blevel sensor|"
+        r"tank level|fill level|level of|parking|proximity|how full", "m", 0.3,
                      {"max_m": Need("Farthest", "m", 1)}),
     "motion": Does("People moving", "sense", r"motion|\bpir\b|movement|someone (?:walks|comes|enters)|intruder|burglar|walks? (?:in|by|past)"),
     "presence": Does("Someone in the room", "sense", r"\bradar\b|presence|occup(?:ied|ancy)|sitting|room is empty|empty room|"
@@ -105,7 +106,8 @@ DOES: dict[str, Does] = {
     "speaker": Does("Speaker for tones", "sound", r"speaker|\btones?\b|melody|play(?:s|ing)? (?:a )?(?:sound|tune|music)|\bsiren"),
     "music": Does("Music from the network", "sound", r"\bmusic\b|\b(?:internet|web) ?radio|radio station|podcast|spotify|audio ?book|\bsongs?\b|\bmp3"),
     "pump": Does("Pump", "act", r"\bpump|(?:water|irrigat)(?:s|ing|er|e|es)? (?:my |the |a |some |\d+ )?(?:\w+ )?(?:plants?|garden|flowers?|herbs?|"
-        r"tomato\w*|pots?|bed)\b|plant (?:waterer|sitter)|self[- ]watering|dosing|dispens\w+ (?:liquid|water|drinks?)|cocktail", "", None,
+        r"tomato\w*|pots?|bed)\b|\bwaters (?:it |them |everything )?(?:when|if|every|at|once|twice|daily)\b|plant (?:waterer|sitter)|"
+            r"self[- ]watering|dosing|dispens\w+ (?:liquid|water|drinks?)|cocktail", "", None,
                  {"ml_min": Need("Flow", "mL/min", 80)}),
     "valve": Does("Water valve", "act", r"\bvalve|sprinkler|irrigation|\bfaucet|garden hose"),
     "lock": Does("Door lock", "act", r"\bun?lock|\block\b|\blocks\b|\block(?:er|box)|\blatch|\bsafe\b"),
@@ -116,10 +118,10 @@ DOES: dict[str, Does] = {
         r"garage|gate)|garage (?:door )?opener|\bmains\b|\boutlet|\b(?:110|115|120|220|230|240) ?v", "", None,
                   {"amps": Need("Current", "A", 1), "volts": Need("Voltage", "V DC", 12)}),
     "servo": Does("Turn to an angle", "act", r"\bservos?\b|\bflaps?\b|\blid\b|pan[- ]?tilt|\bgrip|\bfeed(?:er|s|ing)?\b|hatch|\bhexapod|robot (?:dog|leg|"
-        r"face|hand|head)|\bwalk(?:s|ing)?\b(?! (?:in|by|past))|animatronic|blinds", "", None,
+        r"face|hand|head)|\bturn(?:s|ing)? (?:the |my )?eggs?\b|\bwalk(?:s|ing)?\b(?! (?:in|by|past))|animatronic|blinds", "", None,
                   TURNS),
     "spin": Does("Keep turning", "act", r"(?<!stepper )(?<!servo )\bmotors?\b(?! driver)|\bspin|\brotat|turntable|conveyor|\bmixer|\bstir|\bwinch|\broller|"
-        r"carousel|\bwheels?\b", "", None,
+        r"carousel|\bwheels?\b|\bcurtains?\b|\bdrapes\b", "", None,
                  TURNS | {"rpm": Need("Speed", "rpm", 30)}),
     "step": Does("Turn exact steps", "act", r"stepper|\bcnc\b|plotter|\bslider\b|x[- ]?y (?:table|stage)|precise(?:ly)? (?:turn|mov|position)|telescope|"
         r"star tracker|3d scanner|\baxis\b|\baxes\b", "", None, TURNS),

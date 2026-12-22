@@ -86,6 +86,7 @@ def evaluate(spec: RequirementsSpec, items: list[tuple[Part, int]], db: PartsDB)
     if not rx:
         d.check("kill_switch", "mission", "Kill switch", "WARN", "No independent RC receiver. Most countries' rules expect you to be able to take over.")
     d.check_budget()
+    d.check_mass()
 
     plug = ba.s.connector
     nets = [Net(net="VBAT", from_part=ba.id, from_pin=f"{plug} +", to_part=fc.id, to_pin="BAT +", kind="power"),

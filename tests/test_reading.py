@@ -1,0 +1,147 @@
+"""Goals the way strangers type them. What we can't build or didn't use has to be said, never dropped."""
+
+import pytest
+
+from bonkbuild.intake import parse_goal
+from bonkbuild.report import verdict
+from bonkbuild.solver import solve
+
+
+@pytest.mark.parametrize(
+    ("goal", "kind", "vehicle"),
+    [
+        ("A boat that measures water temperature", "a boat", "system"),
+        ("a small submarine with a camera", "an underwater machine", "system"),
+        ("A hexapod robot", "a walking robot", "system"),
+        ("a robot dog that follows me", "a walking robot", "system"),
+        ("A self balancing robot", "a balancing robot", "rover"),
+        ("A robot vacuum", "a robot vacuum", "rover"),
+        ("lawn mower robot", "a robot mower", "rover"),
+        ("A ball launcher for my dog", "a launcher", "system"),
+        ("an electric skateboard", "an electric vehicle to ride", "system"),
+        ("a helicopter with a camera", "a helicopter", "multirotor"),
+    ],
+)
+def test_a_machine_we_cant_build_is_never_called_buildable(goal, kind, vehicle):
+    s = parse_goal(goal)
+    assert (s.beyond, s.vehicle_type) == (kind, vehicle)
+    assert not verdict(solve(s)[0]).startswith("This can be built") and kind in verdict(solve(s)[0])
+
+
+@pytest.mark.parametrize(
+    "goal", ["a bilge alarm for my boat", "a thermometer in the boat", "a light for my helicopter shelf", "charger monitor for an electric bike", "a drone", "a desk arm"]
+)
+def test_what_it_is_for_isnt_what_it_is(goal):
+    assert parse_goal(goal).beyond is None
+
+
+@pytest.mark.parametrize(
+    "goal",
+    [
+        "A small tank robot with tracks and a camera", "A line following robot for school under $100", "A robot that avoids obstacles and I can drive from my phone",
+        "a robot car", "a robot that drives around my office",
+    ],
+)  # fmt: skip
+def test_robots_that_drive_are_rovers(goal):
+    assert parse_goal(goal).vehicle_type == "rover"
+
+
+@pytest.mark.parametrize("goal", ["a water tank with a level sensor", "a robot face with two eyes", "my car's garage door sensor", "a fish tank thermometer"])
+def test_and_other_things_arent(goal):
+    assert parse_goal(goal).vehicle_type == "system"
+
+
+@pytest.mark.parametrize(
+    ("goal", "missing"),
+    [
+        ("A line following robot under $100", ["Following a line"]),
+        ("A rover that avoids obstacles", ["Avoiding obstacles by itself"]),
+        ("Weather station with wind, rain and temperature", ["Wind", "Rain"]),
+        ("A water leak detector under my sink", ["Water on the floor"]),
+        ("FPV racing drone", ["Live video"]),
+        ("A pan tilt camera that follows faces", ["Recognizing what a camera sees"]),
+        ("A robot arm that sorts coloured blocks with a camera", ["Recognizing what a camera sees"]),
+        ("A motion alarm that sends a message to my phone", ["Messages to your phone"]),
+    ],
+)
+def test_known_gaps_are_named(goal, missing):
+    s = parse_goal(goal)
+    assert s.missing == missing
+    if s.functions or s.vehicle_type != "system":
+        assert missing[0][1:] in verdict(solve(s)[0])
+
+
+@pytest.mark.parametrize(
+    ("goal", "rules"),
+    [
+        (
+            "A greenhouse that opens a window when it is above 28 degrees and waters when dry",
+            [("temperature", "above", 28, "push"), ("soil", "below", 35, "pump")],
+        ),
+        ("turn on the fan when it is above 26 degrees and beep when the door opens", [("temperature", "above", 26, "fan"), ("door", "on", None, "buzzer")]),
+        ("Automatic cat feeder that turns a wheel twice a day at 8 and 18", [("clock", "on", 8, "spin"), ("clock", "on", 18, "spin")]),
+        ("feed the fish every day at 7 and 19", [("clock", "on", 7, "servo"), ("clock", "on", 19, "servo")]),
+        ("A curtain opener that opens at sunrise", [("light", "above", 50, "spin")]),
+        (
+            "An egg incubator that keeps 37.5 degrees and turns the eggs every 4 hours",
+            [("temperature", "below", 37.5, "heater"), ("every", "on", 240, "servo")],
+        ),
+        ("A wine cellar monitor that alerts me above 16 degrees", [("temperature", "above", 16, "buzzer")]),
+        ("Turn the lights on at sunset", [("light", "below", 50, "lights")]),
+    ],
+)
+def test_rules_people_say(goal, rules):
+    s = parse_goal(goal)
+    assert [(r.when, r.is_, r.value, r.then) for r in s.rules] == rules and not any(r.also for r in s.rules)
+
+
+def test_numbers_that_arent_hours_stay_out():
+    assert not parse_goal("a feeder with a wheel at 8 and 18 cm").rules
+
+
+@pytest.mark.parametrize(
+    ("goal", "words"),
+    [
+        ("FPV racing drone 5 inch, fast", ["racing", "5 inch"]),
+        ("a drone that waters my plants", ["waters", "plants"]),
+        ("a box that opens with a riddle and tells the moon phase", ["opens", "riddle", "moon", "phase"]),
+        ("A CO2 monitor for my classroom that shows the value on a screen and lights up red above 1200 ppm", []),
+        ("Water my tomato plants on the balcony when the soil is dry. It runs on a battery and lasts a month", []),
+        ("Rover that maps my office with a lidar, runs 2 hours, under $250, Wi-Fi", []),
+    ],
+)
+def test_words_we_didnt_use_are_listed(goal, words):
+    assert parse_goal(goal).unread == words
+
+
+def test_the_report_lists_them_too():
+    from bonkbuild.report import markdown
+
+    assert "Not used from what you wrote: racing, 5 inch." in markdown(solve(parse_goal("FPV racing drone 5 inch, fast"))[0])
+
+
+def test_the_examples_and_the_briefs_read_without_leftovers():
+    import json
+    from pathlib import Path
+
+    from .conftest import GOALS
+
+    mine = [x["goal"] for x in json.loads(Path("web/examples.json").read_text())] + list(GOALS.values())
+    assert {g: w for g in mine if (w := parse_goal(g).unread)} == {}
+
+
+@pytest.mark.parametrize(
+    ("goal", "grams"),
+    [("Racing drone under 250 grams", 250), ("a quad below 0.5 kg", 500), ("a drone that carries under 200 g", None), ("a scale for up to 5 kg", None), ("a CO2 monitor under 100 g", 100)],
+)  # fmt: skip
+def test_a_weight_limit_counts(goal, grams):
+    s = parse_goal(goal)
+    assert s.constraints.max_mass_g == grams
+
+
+def test_a_machine_over_the_weight_limit_isnt_offered():
+    ok = solve(parse_goal("a drone under 250 g, no guards"))
+    assert ok[0].status == "FEASIBLE" and all(b.physics["auw_g"] <= 250 for b in ok)
+    heavy = solve(parse_goal("a drone under 20 g, no guards"))[0]
+    assert heavy.status == "INFEASIBLE" and any(c.id == "mass" and c.status == "FAIL" for c in heavy.checks)
+    assert any("max_mass_g" in r.changes for r in heavy.relaxations)

@@ -68,7 +68,7 @@ async function open(hash) {
 // --------------------------------------------------------------------------- the request
 
 const LIMITS = [
-  ["max_budget_usd", "Cost up to", "$", null], ["max_footprint_mm", "Size up to", "mm", null], ["min_flight_time_min", "Runs at least", "min", "moves"],
+  ["max_budget_usd", "Cost up to", "$", null], ["max_footprint_mm", "Size up to", "mm", null], ["max_mass_g", "Weight up to", "g", null], ["min_flight_time_min", "Runs at least", "min", "moves"],
   ["min_thrust_to_weight", "Thrust to weight", "×", "multirotor"], ["payload_mass_g", "Carries", "g", "moves"], ["min_speed_mps", "Drives at least", "m/s", "rover"],
   ["max_slope_deg", "Climbs", "°", "rover"], ["min_reach_mm", "Reaches", "mm", "manipulator"],
 ];
@@ -90,7 +90,7 @@ async function renderSpec() {
     onchange: (e) => e.target.validity.valid && change((x) => set(x, e.target.valueAsNumber > 0 ? e.target.valueAsNumber * scale : null)) }), h("span", {}, unit)));
   $("spec").replaceChildren(...[
     h("fieldset", {},
-      pick("vehicle", "Machine", v, [["multirotor", "Quadcopter"], ["rover", "Rover"], ["fixed_wing", "Plane"], ["manipulator", "Robot arm"], ["system", "Anything else"]], (x, y) => { if (free !== (y === "system")) { x.constraints = {}; x.mission_tags = []; } x.vehicle_type = y; }),
+      pick("vehicle", "Machine", v, [["multirotor", "Quadcopter"], ["rover", "Rover"], ["fixed_wing", "Plane"], ["manipulator", "Robot arm"], ["system", "Anything else"]], (x, y) => { x.beyond = null; if (free !== (y === "system")) { x.constraints = {}; x.mission_tags = []; } x.vehicle_type = y; }),
       pick("place", "Where", s.environment, [["indoor", "Indoors"], ["outdoor", "Outdoors"], ["mixed", "Both"]], (x, y) => { x.environment = y; }),
       pick("best", "Best means", s.optimize, [["balanced", "Balanced"], ["cost", "Cheapest"], ["endurance", "Runs longest"], ["light", "Lightest"]], (x, y) => { x.optimize = y; }),
       h("div", { className: "field" }, h("label", { htmlFor: "fleet" }, "How many"), h("input", { id: "fleet", type: "number", min: 1, max: 500, value: s.fleet_size, onchange: (e) => e.target.validity.valid && change((x) => { x.fleet_size = e.target.valueAsNumber || 1; }) }))),
@@ -113,7 +113,7 @@ $("spec").addEventListener("submit", (e) => e.preventDefault());
 
 // ---------------------------------------------------------------------------- the answer
 
-const WHY = { budget: "it costs too much", time: "it runs too short", footprint: "it is too big", twr: "it is too weak", payload: "it can't carry that", torque: "it can't lift that", tow: "it is too heavy",
+const WHY = { budget: "it costs too much", time: "it runs too short", footprint: "it is too big", mass: "it is too heavy", twr: "it is too weak", payload: "it can't carry that", torque: "it can't lift that", tow: "it is too heavy",
   speed: "it is too slow", slope: "it can't climb that", reach: "it can't reach that far", guards: "no sure prop guards", position_hold: "it can't hold position", drive: "it has the wrong drive", made_frame: "you would have to print its frame" };
 const MARK = { PASS: "OK", WARN: "Check", FAIL: "Fails", UNKNOWN: "Not known" };
 const FIRMWARE = { ardupilot: "ArduPilot", px4: "PX4", betaflight: "Betaflight", inav: "INAV", crazyflie: "Crazyflie firmware", stampfly: "StampFly firmware", arduino: "Arduino", micro_ros: "micro-ROS", lerobot: "LeRobot", esphome: "ESPHome" };
@@ -126,10 +126,11 @@ function render() {
   renderSpec();
   const bad = b.checks.filter((x) => x.requirement && (x.status === "FAIL" || x.status === "UNKNOWN"));
   const watch = b.checks.filter((x) => x.status === "WARN").length;
-  $("verdict").textContent = b.status === "FEASIBLE" ? `This can be built${state.spec.missing.length ? `, but without ${listed(state.spec.missing.map(soft))}` : ""}` : b.bom.length ? `Not quite: ${listed(bad.map((x) => WHY[x.id] ?? (x.id.startsWith("need_") ? `${soft(x.label)} isn’t enough` : `no ${soft(x.label)}`)))}` : b.summary;
-  $("machine").replaceChildren(...(b.bom.length ? [h("b", {}, b.name), b.status === "FEASIBLE" ? ". " : ` comes closest. ${bad.map((x) => x.detail).join(" ")} `,
+  const { beyond, unread = [] } = state.spec;
+  $("verdict").textContent = beyond ? `We can’t build ${beyond} yet` : b.status === "FEASIBLE" ? `This can be built${state.spec.missing.length ? `, but without ${listed(state.spec.missing.map(soft))}` : ""}` : b.bom.length ? `Not quite: ${listed(bad.map((x) => WHY[x.id] ?? (x.id.startsWith("need_") ? `${soft(x.label)} isn’t enough` : `no ${soft(x.label)}`)))}` : b.summary;
+  $("machine").replaceChildren(...(b.bom.length ? [beyond ? "Only this part of it: " : "", h("b", {}, b.name), b.status === "FEASIBLE" ? ". " : ` comes closest. ${bad.map((x) => x.detail).join(" ")} `,
     b.status === "FEASIBLE" && watch ? h("button", { type: "button", className: "link", onclick: () => show("checks") }, `${watch} ${watch > 1 ? "things" : "thing"} to check while building`) : "",
-    h("button", { type: "button", className: "link", onclick: (e) => copy(e.target) }, "Copy link")].filter(Boolean) : []));
+    h("button", { type: "button", className: "link", onclick: (e) => copy(e.target) }, "Copy link")].filter(Boolean) : []), ...(unread.length ? [h("span", { className: "unread" }, `Not used from what you wrote: ${unread.join(", ")}.`)] : []));
   $("tab-checks").textContent = b.checks.length && watch + bad.length ? `Checks ${watch + bad.length}` : "Checks"; $("tab-others").hidden = state.builds.length < 2; $("bench").hidden = !b.key.length; $("result").classList.toggle("none", !b.key.length); $("tab-design").hidden = b.vehicle_type === "system";
   if (document.querySelector("[role=tab][aria-selected=true]").hidden) show("parts");
   document.title = b.bom.length ? `${b.name}. Bonkbuild` : "Bonkbuild"; step = -1; stop();
@@ -143,7 +144,7 @@ function render() {
 function numbers(p, miss) {
   const c = state.spec.constraints;
   const n = [["cost_usd", "Each", (v) => money(v), "max_budget_usd"], ["time_min", { rover: "Driving", system: "On one charge" }[state.spec.vehicle_type] ?? "In the air", span, "min_flight_time_min"],
-    ["auw_g", "Weight", (v) => `${Math.round(v)} g`], ["footprint_mm", "Across", (v) => `${Math.round(v)} mm`, "max_footprint_mm"], ["twr", "Thrust to weight", (v) => `${v.toFixed(1)}×`, "min_thrust_to_weight"],
+    ["auw_g", "Weight", (v) => `${Math.round(v)} g`, "max_mass_g"], ["footprint_mm", "Across", (v) => `${Math.round(v)} mm`, "max_footprint_mm"], ["twr", "Thrust to weight", (v) => `${v.toFixed(1)}×`, "min_thrust_to_weight"],
     ["speed_mps", "Speed", (v) => `${v.toFixed(v < 3 ? 2 : 0)} m/s`, "min_speed_mps"], ["max_slope_deg", "Climbs", (v) => `${v}°`, "max_slope_deg"], ["reach_mm", "Reach", (v) => `${v} mm`, "min_reach_mm"],
     ["payload_full_reach_g", "At full stretch", (v) => `${v} g`, "payload_mass_g"], ["payload_half_reach_g", "At half reach", (v) => `${v} g`]];
   $("numbers").replaceChildren(...n.filter(([k]) => p[k]).slice(0, 6).map(([k, t, f, r]) => h("div", { className: miss.has(r) ? "miss" : "" }, h("dt", {}, t + (r && c[r] && r.startsWith("max_b") ? `, limit ${money(c[r])}` : "")), h("dd", {}, f(p[k])))));
@@ -172,7 +173,7 @@ async function draw(b, made = null) {
     const model = made?.model ?? b.model;
     if (b === state.builds[state.at]) renderSteps(b, made);
     await studio();
-    if (b === state.builds[state.at] && (await view.show(model, b.status === "FEASIBLE", sized(b)))) { $("step").textContent = `Grid ${size(view.step)}`; $("measure").parentNode.hidden = !view.body; view.mascot($("bonk").getAttribute("aria-pressed") === "true"); view.explode($("explode").value / 100); if (step >= 0) go(step); }
+    if (b === state.builds[state.at] && (await view.show(model, b.status === "FEASIBLE" && !state.spec.beyond, sized(b)))) { $("step").textContent = `Grid ${size(view.step)}`; $("measure").parentNode.hidden = !view.body; view.mascot($("bonk").getAttribute("aria-pressed") === "true"); view.explode($("explode").value / 100); if (step >= 0) go(step); }
   } catch (e) { console.error(e); $("hover").hidden = false; $("hover").textContent = view ? `The 3D model didn’t load: ${e.message}` : "3D needs WebGL, which this browser has turned off."; }
 }
 const nameOf = (x) => { if (x.bonk) return `Bonk, ${size(x.wide)} wide, for scale`; const p = state.builds[state.at].bom.find((y) => y.part_id === x.part)?.name; return !p || p.toLowerCase().includes(x.label.toLowerCase()) ? p ?? x.label : `${x.label}: ${p}`; };

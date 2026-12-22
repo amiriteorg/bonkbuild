@@ -88,6 +88,7 @@ def _summary(d: Draft) -> str:
 _NUMERIC = {  # requirement -> (round towards the generous side, sentence)
     "max_budget_usd": (lambda v: ceil(v / 5) * 5.0, "Raise the budget to ${:.0f} per machine"),
     "max_footprint_mm": (lambda v: ceil(v / 5) * 5.0, "Allow {:.0f} mm across"),
+    "max_mass_g": (lambda v: ceil(v / 5) * 5.0, "Allow {:.0f} g"),
     "min_flight_time_min": (lambda v: floor(v * 2) / 2, "Accept {:g} minutes of running time"),
     "min_thrust_to_weight": (lambda v: floor(v * 10) / 10, "Accept {:g}x thrust to weight"),
     "min_speed_mps": (lambda v: floor(v * 20) / 20, "Accept {:g} m/s"),

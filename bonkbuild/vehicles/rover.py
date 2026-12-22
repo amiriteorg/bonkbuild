@@ -140,6 +140,7 @@ def evaluate(spec: RequirementsSpec, items: list[tuple[Part, int]], db: PartsDB,
     if c.prop_guards_required:
         d.check("guards", "mechanical", "Prop guards", "PASS", "No props.", requirement="prop_guards_required")
     d.check_budget()
+    d.check_mass()
 
     d.solids = layout(ch, cell, mo, dr, mcu, reg, gear, c.payload_mass_g, d.made)
     cx = mech.cog(d.solids)[0]

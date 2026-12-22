@@ -78,6 +78,7 @@ def evaluate(spec: RequirementsSpec, items: list[tuple[Part, int]], db: PartsDB)
     d.check_comms(mavlink=False)
     d.check_swarm()
     d.check_budget()
+    d.check_mass()
     d.audit = {"pinout_valid": bus.s.v_min <= psu.s.out_v <= bus.s.v_max, "servo_ids": list(range(1, n + 1))}
 
     nets = [Net(net="12V", from_part=psu.id, from_pin=f"{psu.s.connector} plug", to_part=bus.id, to_pin="DC jack", kind="power")]

@@ -122,6 +122,13 @@ class Draft:
                    value=round(mm, 1), limit=limit, unit="mm",
                    requirement="max_footprint_mm" if limit else None)  # fmt: skip
 
+    def check_mass(self) -> None:
+        limit, g = self.spec.constraints.max_mass_g, self.physics.get("auw_g")
+        if limit is not None:
+            ok = g is not None and g <= limit + 0.05
+            self.check("mass", "mechanical", "Weight", "PASS" if ok else "FAIL" if g is not None else "UNKNOWN", f"{g or 0:.0f} g with battery and payload.",
+                       value=g, limit=limit, unit="g", requirement="max_mass_g")  # fmt: skip
+
     def check_time(self, minutes: float, how: str, *, published: bool = False) -> None:
         limit = self.spec.constraints.min_flight_time_min
         self.physics["time_min"] = round(minutes, 1)

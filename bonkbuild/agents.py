@@ -109,11 +109,12 @@ def mend(spec: RequirementsSpec, goal: str) -> RequirementsSpec:
         return not isinstance(v, (int, float)) or isinstance(v, bool) or v in known or any(abs(v - s * k) <= 0.01 * abs(v) for s in said for k in _SCALES)
 
     s = spec.model_copy(deep=True)
+    s.beyond, s.unread = s.beyond or plain.beyond, []
     s.constraints = Constraints(**{k: v for k, v in s.constraints.model_dump(exclude_defaults=True).items() if heard(v)})
     if s.vehicle_type != "system":
         return s
     # what else a constraint can say is about flying and driving
-    s.constraints = Constraints(**{k: getattr(s.constraints, k) for k in ("max_budget_usd", "max_footprint_mm", "min_flight_time_min")})
+    s.constraints = Constraints(**{k: getattr(s.constraints, k) for k in ("max_budget_usd", "max_footprint_mm", "max_mass_g", "min_flight_time_min")})
     if s.constraints.min_flight_time_min is None:  # models take the name literally and leave it out for what doesn't fly
         s.constraints.min_flight_time_min = plain.constraints.min_flight_time_min
     s.own_parts = []
