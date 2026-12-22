@@ -8,7 +8,7 @@ from __future__ import annotations
 import csv
 import io
 from html import escape
-from math import cos, radians, sin
+from math import cos, log, radians, sin, sqrt
 
 from . import mech
 from .db import PartsDB, default_db
@@ -183,6 +183,37 @@ def wiring_svg(b: VerifiedBuild, db: PartsDB) -> str:
 # ---------------------------------------------------------------------- firmware
 
 
+def starting_tune(prop_in: float) -> dict[str, float]:
+    """The first settings ArduPilot's tuning guide asks for, by prop size. Formulas from Mission Planner's
+    "Initial Parameters" page (ConfigInitialParams.cs). Tuned for 30 inch props, a 2 inch drone oscillates."""
+    gyro = max(20, round(289.22 * prop_in**-0.838))
+    accel = max(10_000, round(-2.613267 * prop_in**3 + 343.39216 * prop_in**2 - 15083.7121 * prop_in + 235_771, -2))
+    half = max(10, gyro / 2)
+    out = {"INS_GYRO_FILTER": gyro, "INS_ACCEL_FILTER": 10, "MOT_THST_EXPO": min(round(0.15686 * log(prop_in) + 0.23693, 2), 0.8)}
+    out |= {f"ATC_ACC_{a}_MAX": round(v / 100) for a, v in (("P", accel), ("R", accel), ("Y", max(8000, round(-900 * prop_in + 36_000, -2))))}
+    return out | {f"ATC_RAT_{a}_FLT{x}": half for a in ("RLL", "PIT") for x in "TD"} | {"ATC_RAT_YAW_FLTT": half, "ATC_RAT_YAW_FLTE": 2}
+
+
+ROLL_BANDWIDTH, YAW_BANDWIDTH = 25.0, 8.0  # rad/s the rate loops aim for; modest, because small motors lag by some 25 ms
+
+
+def starting_gains(b: VerifiedBuild, frame_mm: float) -> dict[str, float]:
+    """Rate gains from this machine's own thrust and inertia. ArduPilot's defaults suit a 3 kg quad; on a 100 g one they are
+    several times too strong. Gain = wanted bandwidth / (angular acceleration at full output)."""
+    _, _, i = mech.inertia(b.solids)
+    thrust = b.physics["max_thrust_g"] / 1000 * 9.81
+    arm = frame_mm / 1000 / 2 / sqrt(2)
+    out = {}
+    for axis, inertia in (("RLL", i[0][0]), ("PIT", i[1][1])):
+        p = ROLL_BANDWIDTH / (thrust / 2 * arm / inertia)  # full output moves every motor by half its thrust
+        out |= {f"ATC_RAT_{axis}_P": p, f"ATC_RAT_{axis}_I": p, f"ATC_RAT_{axis}_D": p * 0.0267}  # ArduPilot's own P:I:D proportions
+    p = YAW_BANDWIDTH / (thrust / 2 * TORQUE_RATIO / i[2][2])
+    out |= {"ATC_RAT_YAW_P": p, "ATC_RAT_YAW_I": p / 10}
+    hover = 1 / b.physics["twr"]
+    return {k: float(f"{v:.2g}") for k, v in out.items()} | {
+        "MOT_THST_HOVER": round(max(hover, 0.125), 2), "PSC_D_ACC_P": round(0.1 * hover, 3), "PSC_D_ACC_I": round(0.2 * hover, 3)}
+
+
 def ardupilot_param(b: VerifiedBuild, db: PartsDB) -> str:
     """Only parameters documented on ardupilot.org. Checked against its pages for flow sensors, DroneBridge and the board."""
     parts = {x.category: db[x.part_id] for x in b.bom if not x.shared}
@@ -201,6 +232,12 @@ def ardupilot_param(b: VerifiedBuild, db: PartsDB) -> str:
     if not wing:
         put("FRAME_CLASS", 1, "quad")
         put("FRAME_TYPE", fc.s.frame_type, "motor order the board expects")
+        put("MOT_PWM_TYPE", 5, "DShot300. The motor controllers on these boards only listen to digital signals")
+        for name, value in starting_tune(parts["prop"].s.diameter_mm / 25.4).items():
+            put(name, value)
+        out.append("# Starting gains, worked out from this machine's thrust and inertia. Run AutoTune once it flies.")
+        for name, value in starting_gains(b, parts["frame"].s.wheelbase_mm).items():
+            put(name, value)
     amps = b.physics.get("max_a")
     limited = any(c.id == "battery_amps" and c.status == "WARN" for c in b.checks)
     if amps and limited and not wing:
