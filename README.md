@@ -160,6 +160,6 @@ node tests/web_smoke.mjs https://bonk.codes/                             # the p
 node tests/design_smoke.mjs http://127.0.0.1:8787 picture.png logo.png   # with `bonkbuild serve` running
 ```
 
-[bonk.codes](https://bonk.codes) is the folder `web/` on Cloudflare: `python scripts/build_web.py && npx wrangler@4 deploy`. Run `python scripts/build_finished.py` first when the first example or the design step changed.
+[bonk.codes](https://bonk.codes) is the folder `web/` on Cloudflare: `python scripts/build_web.py && npx wrangler@4 deploy`. Run `python scripts/build_finished.py` first when the first example or the design step changed. The small pictures of the examples come from `node scripts/thumbs.mjs http://127.0.0.1:8787`, with `bonkbuild serve` running.
 
 MIT license. Three 3D models in [`web/models`](web/models) belong to others and keep their own: see [docs/MODELS.md](docs/MODELS.md).
