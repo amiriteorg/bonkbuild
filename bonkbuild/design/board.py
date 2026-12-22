@@ -254,15 +254,21 @@ def _rover_board(b: VerifiedBuild, parts: dict[str, Part]) -> Board | None:
 # ---------------------------------------------------------------------------- routing
 
 
-def _polygon(b: Board, inset: float = 0) -> list[tuple[float, float]]:
+def _polygon(b: Board) -> list[tuple[float, float]]:
     """The outline with its corners rounded, as points."""
     pts, n = [], len(b.outline)
     for i in range(n):
         p, a, c = b.outline[i], b.outline[i - 1], b.outline[(i + 1) % n]
         ua = [(a[k] - p[k]) / hypot(a[0] - p[0], a[1] - p[1]) for k in (0, 1)]
         uc = [(c[k] - p[k]) / hypot(c[0] - p[0], c[1] - p[1]) for k in (0, 1)]
-        for t in np.linspace(0, 1, 9):  # a quadratic curve is within 0.1 mm of an arc at these sizes
-            pts.append(tuple(p[k] + b.corner * (ua[k] * (1 - t) ** 2 + uc[k] * t**2) for k in (0, 1)))
+        half = np.arccos(np.clip(ua[0] * uc[0] + ua[1] * uc[1], -1, 1)) / 2
+        r, mid = b.corner * np.tan(half), [(ua[k] + uc[k]) for k in (0, 1)]
+        k_mid = b.corner / np.cos(half) / hypot(*mid)
+        c0 = [p[k] + mid[k] * k_mid for k in (0, 1)]
+        a0 = np.arctan2(p[1] + ua[1] * b.corner - c0[1], p[0] + ua[0] * b.corner - c0[0])
+        a1 = np.arctan2(p[1] + uc[1] * b.corner - c0[1], p[0] + uc[0] * b.corner - c0[0])
+        sweep = (a1 - a0 + np.pi) % (2 * np.pi) - np.pi
+        pts += [(float(c0[0] + r * np.cos(a0 + sweep * t)), float(c0[1] + r * np.sin(a0 + sweep * t))) for t in np.linspace(0, 1, 13)]
     return pts
 
 

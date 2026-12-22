@@ -9,7 +9,7 @@ from math import ceil, hypot, sqrt
 from .. import erc, mech
 from .. import physics as ph
 from ..db import PartsDB
-from ..draft import Draft
+from ..draft import Draft, Made
 from ..schemas import Net, Part, RequirementsSpec, Solid
 
 FW_NAMES = {"ardupilot": "ArduPilot", "px4": "PX4", "betaflight": "Betaflight", "inav": "INAV",
@@ -84,8 +84,8 @@ def pairs_up(fr: Part, mo: Part, pr: Part, fc: Part, ba: Part) -> bool:
     )
 
 
-def evaluate(spec: RequirementsSpec, items: list[tuple[Part, int]], db: PartsDB) -> Draft:
-    d = Draft(spec=spec, items=items)
+def evaluate(spec: RequirementsSpec, items: list[tuple[Part, int]], db: PartsDB, made: Made | None = None) -> Draft:
+    d = Draft(spec=spec, items=items, made=made or Made())
     return _platform(d, db) if d.part("platform") else _custom(d, db)
 
 
@@ -112,7 +112,7 @@ def _custom(d: Draft, db: PartsDB) -> Draft:
     if fr.s.battery_slot_mm:
         d.check("battery_slot", "mechanical", "Battery in slot", "PASS",
                 f"{mech.dims(ba).w:g} mm wide pack, {fr.s.battery_slot_mm:g} mm slot.")  # fmt: skip
-    d.solids = layout(fr, mo, pr, fc, ba, gear, c.payload_mass_g)
+    d.solids = layout(fr, mo, pr, fc, ba, gear, c.payload_mass_g, d.made)
     wash = _clearances(d, fr, pr)
     d.check_footprint(fr.s.wheelbase_mm / sqrt(2) + pr.s.diameter_mm + (2 * ph.DUCT_WALL_MM if fr.s.ducted else 0))
     if c.prop_guards_required:
@@ -144,7 +144,7 @@ def _custom(d: Draft, db: PartsDB) -> Draft:
     avionics = fc.supply.typ_ma / 1000 * 5 / ph.REG_EFF + sum(
         p.supply.typ_ma / 1000 * 5 / ph.REG_EFF for p in gear if p.supply
     )
-    auw = sum((p.mass_g or 0) * q for p, q in d.items) + ph.WIRING_G + c.payload_mass_g
+    auw = sum((p.mass_g or 0) * q for p, q in d.items) + ph.WIRING_G + c.payload_mass_g + d.made.mass_g
     prop = pr.s.diameter_mm
     peak_g, peak_w = ph.motor_peak(mo.s, v, prop)
     amps_full = (4 * peak_w + avionics) / v
@@ -277,7 +277,7 @@ def _nets(fc: Part, mo: Part, ba: Part, gear: list[Part], w: erc.Wiring) -> list
     return nets + erc.signal_nets(fc, gear, w, fc.i2c)
 
 
-def layout(fr: Part, mo: Part, pr: Part, fc: Part, ba: Part, gear: list[Part], payload_g: float) -> list[Solid]:
+def layout(fr: Part, mo: Part, pr: Part, fc: Part, ba: Part, gear: list[Part], payload_g: float, made: Made | None = None) -> list[Solid]:
     """Whoop stack: battery and flow sensor below, board on top of the ducts, radio above it."""
     a = fr.s.wheelbase_mm / 2 / sqrt(2)
     prop, h = pr.s.diameter_mm, 13.0
@@ -311,6 +311,9 @@ def layout(fr: Part, mo: Part, pr: Part, fc: Part, ba: Part, gear: list[Part], p
     s.append(Solid(part_id="wiring", label="Wires and screws", shape="box", size=(20, 20, 4), pos=(0, 0, h / 2),
                    mass_g=ph.WIRING_G, collides=False))  # fmt: skip
 
+    if made:
+        s = made.place(s)
+
     bd = mech.dims(ba)
     flow = by.get("flow_sensor")
     fl = mech.dims(flow) if flow else None
@@ -337,8 +340,9 @@ def _clearances(d: Draft, fr: Part, pr: Part) -> float:
             f"{tip:.0f} mm between neighbouring blade tips.", value=round(tip, 1), limit=2, unit="mm")  # fmt: skip
     props = [s for s in d.solids if s.label == "Prop"]
     worst, name = 99.0, ""
+    shells = {s.part_id for s in d.made.solids}  # a canopy encloses other parts on purpose, but it still sits in the wind
     for s in d.solids:
-        if not s.collides or s.label == "Motor":
+        if not (s.collides or s.part_id in shells) or s.label == "Motor":
             continue
         for p in props:
             dz = abs(s.pos[2] - p.pos[2]) - (s.size[2] + p.size[2]) / 2
@@ -350,7 +354,7 @@ def _clearances(d: Draft, fr: Part, pr: Part) -> float:
     d.check("prop_clear", "mechanical", "Parts clear of props",
             "PASS" if worst >= 2 else "WARN" if worst > 0.5 else "FAIL",
             f"Closest is the {name[0].lower() + name[1:]}, {worst:.0f} mm away.", value=round(worst, 1), limit=2, unit="mm")  # fmt: skip
-    bodies = [s for s in d.solids if s.collides and s.label != "Motor"]
+    bodies = [s for s in d.solids if (s.collides or s.part_id in shells) and s.label != "Motor"]
     wash = sum(mech.blocked_share(bodies, p.pos[:2], r) for p in props) / 4
     d.physics["wash_blocked_pct"] = round(wash * 100, 1)
     d.check("wash", "mechanical", "Airflow", "PASS" if wash <= 0.1 else "WARN" if wash <= 0.25 else "FAIL",
@@ -370,8 +374,11 @@ def _clearances(d: Draft, fr: Part, pr: Part) -> float:
         d.check("battery_overhang", "mechanical", "Battery length", "WARN", "The pack sticks out past the ducts.")
     zs = [z for s in d.solids for z in (s.pos[2] - s.size[2] / 2, s.pos[2] + s.size[2] / 2)]
     d.physics["height_mm"] = round(max(zs) - min(zs), 0)
-    d.check("canopy", "mechanical", "Canopy", "WARN",
-            f"The stack is {ceil(max(zs) - min(zs))} mm tall. Nobody documents a canopy for this exact set, so print or tape one.")  # noqa: E501  # fmt: skip
+    if cover := next((p for p in d.made.parts if p.id == "canopy"), None):
+        d.check("canopy", "mechanical", "Canopy", "PASS", f"Drawn around this stack. {cover.mass_g:.1f} g, printed in {cover.material}.")
+    else:
+        d.check("canopy", "mechanical", "Canopy", "WARN", f"The stack is {ceil(max(zs) - min(zs))} mm tall and nobody sells a canopy for this exact set. "
+                "`bonkbuild design` draws one.")  # fmt: skip
     return wash
 
 

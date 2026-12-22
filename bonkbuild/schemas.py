@@ -439,6 +439,17 @@ class Solid(Strict):
     collides: bool = True
 
 
+class MadePart(Strict):
+    """Something no shop sells, drawn for this machine by `bonkbuild design`."""
+
+    id: str
+    label: str
+    process: Literal["3D print", "circuit board"]
+    material: str
+    mass_g: float
+    how: list[str] = []
+
+
 class Relaxation(Strict):
     changes: dict[str, Any]
     text: str
@@ -458,6 +469,7 @@ class VerifiedBuild(Strict):
     checks: list[Check] = []
     nets: list[Net] = []
     solids: list[Solid] = []
+    made: list[MadePart] = []
     warnings: list[str] = []
     relaxations: list[Relaxation] = []
     firmware: str | None = None

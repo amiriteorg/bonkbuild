@@ -9,7 +9,7 @@ from math import atan, degrees, pi
 from .. import erc, mech
 from .. import physics as ph
 from ..db import PartsDB
-from ..draft import Draft
+from ..draft import Draft, Made
 from ..schemas import Net, Part, RequirementsSpec, Solid
 from .multirotor import report_wiring
 
@@ -17,6 +17,11 @@ SENSORS = ("lidar", "range_sensor", "gnss", "encoder")
 WIRING_G = 15.0
 LAYER_FILL = 0.7  # share of the deck you can realistically cover
 STALL_SHARE = 0.30  # keep steady torque below this share of stall
+
+
+# Romi chassis, from Pololu's own CAD file: mm above the floor, and forward of the wheel axle.
+ROMI_DECK_Z, ROMI_COVER_Z, ROMI_COVER_X = 25.0, 35.0, -13.5
+ROMI_COVER_HOLES = [(20.0, 14.5), (25.0, -41.5)]  # 2.3 mm; (sideways, both sides; forward of the axle)
 
 
 def candidates(spec: RequirementsSpec, db: PartsDB) -> Iterator[list[tuple[Part, int]]]:
@@ -40,8 +45,8 @@ def candidates(spec: RequirementsSpec, db: PartsDB) -> Iterator[list[tuple[Part,
             yield items + [(p, 1) for p in (enc, li, ra, gn) if p]
 
 
-def evaluate(spec: RequirementsSpec, items: list[tuple[Part, int]], db: PartsDB) -> Draft:
-    d, c = Draft(spec=spec, items=items), spec.constraints
+def evaluate(spec: RequirementsSpec, items: list[tuple[Part, int]], db: PartsDB, made: Made | None = None) -> Draft:
+    d, c = Draft(spec=spec, items=items, made=made or Made()), spec.constraints
     ch, cell, dr, mcu, reg = (d.part(k) for k in ("chassis", "battery", "driver", "mcu", "regulator"))
     mo = d.part("gearmotor") or db[ch.s.motors]
     gear = [p for p, _ in items if p.category in SENSORS]
@@ -66,7 +71,7 @@ def evaluate(spec: RequirementsSpec, items: list[tuple[Part, int]], db: PartsDB)
     d.check("deck", "mechanical", "Room on the deck", "PASS" if area <= deck * LAYER_FILL else "FAIL",
             f"Boards cover {area / deck:.0%} of the deck.", value=round(area / deck * 100), limit=LAYER_FILL * 100, unit="%")  # fmt: skip
     d.check_footprint(max(mech.dims(ch).l, mech.dims(ch).w))
-    mass = sum((p.mass_g or 0) * q for p, q in items) + WIRING_G + c.payload_mass_g
+    mass = sum((p.mass_g or 0) * q for p, q in items) + WIRING_G + c.payload_mass_g + d.made.mass_g
 
     # electrical
     w = erc.wire(mcu, [reg, mcu], [mcu, *gear], mcu.i2c)
@@ -135,7 +140,7 @@ def evaluate(spec: RequirementsSpec, items: list[tuple[Part, int]], db: PartsDB)
         d.check("guards", "mechanical", "Prop guards", "PASS", "No props.", requirement="prop_guards_required")
     d.check_budget()
 
-    d.solids = layout(ch, cell, mo, dr, mcu, reg, gear, c.payload_mass_g)
+    d.solids = layout(ch, cell, mo, dr, mcu, reg, gear, c.payload_mass_g, d.made)
     cx = mech.cog(d.solids)[0]
     zs = [s.pos[2] + s.size[2] / 2 for s in d.solids]
     d.physics["height_mm"] = round(max(zs))
@@ -195,7 +200,8 @@ def _nets(d: Draft, ch: Part, cell: Part, mo: Part, dr: Part, mcu: Part, reg: Pa
     return nets
 
 
-def layout(ch: Part, cell: Part, mo: Part, dr: Part, mcu: Part, reg: Part, gear: list[Part], payload_g: float) -> list[Solid]:
+def layout(ch: Part, cell: Part, mo: Part, dr: Part, mcu: Part, reg: Part, gear: list[Part], payload_g: float,
+           made: Made | None = None) -> list[Solid]:  # fmt: skip
     cd, r, t = mech.dims(ch), ch.s.effective_radius_mm, ch.s.track_mm / 2
     motors_in_kit = 2 * (mo.mass_g or 0) if ch.s.motors else 0
     body_g = (ch.mass_g or 0) - motors_in_kit
@@ -215,12 +221,17 @@ def layout(ch: Part, cell: Part, mo: Part, dr: Part, mcu: Part, reg: Part, gear:
         s.append(Solid(part_id=mo.id, label=f"{label} motor", shape="box", size=(md.w, md.l, md.h), pos=(0, side * (t - 8 - md.l / 2), r),
                        mass_g=mo.mass_g or 0, collides=False))  # fmt: skip
     n, bd = ch.s.battery_cells, mech.dims(cell)
+    romi = ch.id == "pololu_romi_chassis"
     for i in range(n):
-        s.append(Solid(part_id=cell.id, label="AA cell", shape="box", size=(bd.w, bd.l, bd.h),
-                       pos=((i - (n - 1) / 2) * (bd.w + 1), 0, z0 + 3 + bd.h / 2 + 1), mass_g=cell.mass_g or 0))  # fmt: skip
+        at = ((i - (n - 1) / 2) * (bd.w + 1), 0, z0 + 3 + bd.h / 2 + 1)
+        if romi:  # two rows of three under a cover behind the axle
+            at = (ROMI_COVER_X + (i % 3 - 1) * (bd.w + 1), (i // 3 - 0.5) * (bd.l + 1), ROMI_COVER_Z - 1.5 - bd.h / 2)
+        s.append(Solid(part_id=cell.id, label="AA cell", shape="box", size=(bd.w, bd.l, bd.h), pos=at, mass_g=cell.mass_g or 0))
     top = z0 + 3 + bd.h + 4
-    s.append(Solid(part_id=ch.id, label="Deck", shape="box", size=(ch.s.deck_mm[0] * 0.7, ch.s.deck_mm[1] * 0.7, 2), pos=(0, 0, top),
-                   mass_g=0, collides=False))  # fmt: skip
+    size, at = (ch.s.deck_mm[0] * 0.7, ch.s.deck_mm[1] * 0.7, 2), (0, 0, top)
+    if romi:
+        size, at, top = (67, 150, 1), (ROMI_COVER_X, 0, ROMI_COVER_Z - 0.5), ROMI_COVER_Z
+    s.append(Solid(part_id=ch.id, label="Battery cover" if romi else "Deck", shape="box", size=size, pos=at, mass_g=0, collides=False))
     z = top + 1
     y = -ch.s.deck_mm[1] * 0.35
     for p in (reg, dr, mcu):  # one row across the back
@@ -241,6 +252,8 @@ def layout(ch: Part, cell: Part, mo: Part, dr: Part, mcu: Part, reg: Part, gear:
             s.append(mech.box(p, (10, ch.s.deck_mm[1] * 0.35 - pd.w / 2, z + pd.h / 2), p.name))
     rest = WIRING_G + sum(p.mass_g or 0 for p in gear if p.category == "encoder")
     s.append(Solid(part_id="wiring", label="Wires and encoders", shape="box", size=(40, 40, 6), pos=(0, 0, z0 + 6), mass_g=rest, collides=False))
+    if made:
+        s = made.place(s)
     if payload_g:
         s.append(Solid(part_id="payload", label="Payload", shape="box", size=(40, 40, 25), pos=(0, 0, max(x.pos[2] + x.size[2] / 2 for x in s) + 13),
                        mass_g=payload_g))  # fmt: skip

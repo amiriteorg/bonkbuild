@@ -6,12 +6,28 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from math import ceil
 
-from .schemas import BomLine, Check, Net, Part, RequirementsSpec, Solid, Status
+from .schemas import BomLine, Check, MadePart, Net, Part, RequirementsSpec, Solid, Status
 
 NO_PART_YET = {
     "uwb": "UWB positioning",
     "vio": "visual-inertial odometry",
 }
+
+
+@dataclass
+class Made:
+    """Parts we drew ourselves. They weigh something and they decide where the bought parts really sit."""
+
+    parts: list[MadePart] = field(default_factory=list)
+    solids: list[Solid] = field(default_factory=list)
+    moved: dict[str, Solid] = field(default_factory=dict)  # part id -> its place on our board or bracket
+
+    @property
+    def mass_g(self) -> float:
+        return sum(p.mass_g for p in self.parts)
+
+    def place(self, solids: list[Solid]) -> list[Solid]:
+        return [self.moved.get(s.part_id, s) for s in solids] + self.solids
 
 
 @dataclass
@@ -26,6 +42,7 @@ class Draft:
     audit: dict = field(default_factory=dict)
     firmware: str | None = None
     name: str = ""
+    made: Made = field(default_factory=Made)
 
     @property
     def key(self) -> list[str]:

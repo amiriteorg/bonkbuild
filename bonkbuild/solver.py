@@ -10,7 +10,7 @@ from math import ceil, floor
 from typing import Any
 
 from .db import PartsDB, default_db
-from .draft import Draft
+from .draft import Draft, Made
 from .schemas import Part, Relaxation, RequirementsSpec, VerifiedBuild
 from .vehicles import fixed_wing, manipulator, multirotor, rover
 
@@ -49,7 +49,7 @@ def finish(d: Draft, *, searched: int = 1) -> VerifiedBuild:
     return VerifiedBuild(
         status="FEASIBLE" if ok else "INFEASIBLE", name=d.name, key=d.key, vehicle_type=d.spec.vehicle_type,
         summary=_summary(d), spec=d.spec, bom=d.bom(), physics=d.physics, electrical_audit=d.audit, checks=d.checks,
-        nets=d.wiring(), solids=d.solids, warnings=cautions, firmware=d.firmware, score=score(d), searched=searched,
+        nets=d.wiring(), solids=d.solids, made=d.made.parts, warnings=cautions, firmware=d.firmware, score=score(d), searched=searched,
     )  # fmt: skip
 
 
@@ -203,12 +203,13 @@ def _diverse(good: list[Draft], limit: int) -> list[Draft]:
     return out
 
 
-def rebuild(spec: RequirementsSpec, key: list[str], db: PartsDB | None = None) -> VerifiedBuild:
-    """Judge one exact set of parts, for example one the user picked from the alternatives."""
+def rebuild(spec: RequirementsSpec, key: list[str], db: PartsDB | None = None, made: Made | None = None) -> VerifiedBuild:
+    """Judge one exact set of parts, for example one the user picked, with the parts made for it if there are any."""
     db = db or default_db()
     for items in VEHICLES[spec.vehicle_type].candidates(spec, db):
         if [p.id for p, _ in items] == key:
-            return finish(VEHICLES[spec.vehicle_type].evaluate(spec, items, db))
+            v = VEHICLES[spec.vehicle_type]
+            return finish(v.evaluate(spec, items, db, made) if made else v.evaluate(spec, items, db))
     raise KeyError(f"these parts don't pair up: {', '.join(key)}")
 
 
