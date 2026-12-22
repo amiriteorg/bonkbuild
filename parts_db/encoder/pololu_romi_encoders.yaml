@@ -10,8 +10,12 @@ dimensions_mm: {l: 20, w: 18.7, h: 5}
 provides: [odometry]
 supply: {v_min: 3.5, v_max: 18, typ_ma: 10, peak_ma: 20}
 links: [{bus: gpio, role: wheel encoders, pins: [LA, LB, RA, RB]}]
+pinout:
+  drill_mm: 1.02
+  pins: [[M1, -6.35, -8.1], [M2, -3.81, -8.1], [VCC, -1.27, -8.1], [A, 1.27, -8.1], [B, 3.81, -8.1], [GND, 6.35, -8.1]]
 assumed: {supply: "Current is our allowance. It isn't printed."}
 notes: ["The outputs are open-drain. Enable the controller's pull-ups to 3.3 V, not to the encoder's own supply."]
 sources:
   - {url: "https://www.pololu.com/product/3542/specs", method: page, quote: "Maximum operating voltage: 18 V", fields: [supply, mass_g, dimensions_mm]}
   - {url: "https://www.pololu.com/product/3542", method: page, quote: "9.95", fields: [price_usd]}
+  - {url: "https://www.pololu.com/file/0J1210/romi-encoder-dimension-diagram.pdf", method: drawing, quote: "M1 M2 VCC A OUT B GND, 6× Ø1.02, 2.54 pitch", fields: [pinout]}

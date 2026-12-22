@@ -8,8 +8,12 @@ price_checked: "2026-12-22"
 mass_g: 2.3
 dimensions_mm: {l: 17.8, w: 17.8, h: 9}
 rails: [{name: 5V, v: 5.0, max_ma: 2500}]
+pinout:
+  drill_mm: 1.02
+  pins: [[EN, -3.18, -7.62], [VIN, -0.64, -7.62], [GND, 1.9, -7.62], [GND, 4.44, -7.62], [VOUT, 6.98, -7.62]]
 specs: {out_v: 5.0, in_min: 6.0, in_max: 38}
 assumed: {mass_g: Not read in this pass. Too small to matter on a rover.}
 sources:
   - {url: "https://www.pololu.com/product/2850", method: page, quote: "2.5 A", fields: [rails, dimensions_mm]}
   - {url: "https://www.pololu.com/product/2850", method: page, quote: "25.95", fields: [price_usd]}
+  - {url: "https://www.pololu.com/file/0J1414/d24v25fx-step-down-voltage-regulator.pdf", method: drawing, quote: "5× Ø1.02, first hole 1.91 from the edge, 2.54 pitch", fields: [pinout]}

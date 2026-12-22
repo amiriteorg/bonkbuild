@@ -62,10 +62,11 @@ class RequirementsSpec(Strict):
 
 class Source(Strict):
     """Where a number came from. `page`: read on the page itself. `search`: read through a search index,
-    because the shop refuses scripted reads. Only `page` quotes can be re-checked by `bonkbuild parts verify`."""
+    because the shop refuses scripted reads. `drawing`: read off a picture or a PDF drawing by eye.
+    Only `page` quotes can be re-checked by `bonkbuild parts verify`."""
 
     url: HttpUrl
-    method: Literal["page", "search"]
+    method: Literal["page", "search", "drawing"]
     quote: str
     fields: list[str]
 
@@ -118,6 +119,29 @@ class Dims(Strict):
     l: float  # noqa: E741
     w: float
     h: float
+
+
+class Pinout(Strict):
+    """Where a module's pins are: mm from the middle of its board, seen from above, y up."""
+
+    pins: list[tuple[str, float, float]]
+    drill_mm: float = Field(description="0 when it is soldered flat by its edge pads")
+    raised_mm: float = Field(0, description="gap between the board it sits on and its own underside")
+
+
+class Plug(Strict):
+    name: str
+    type: str
+    pins: list[str] = Field(description="in the maker's order; empty for a contact that isn't used")
+    side: Literal["top", "bottom", ""] = ""
+
+
+class Holes(Strict):
+    """Threaded or clear holes for mounting: mm from the middle, x forward, y left."""
+
+    d_mm: float
+    at: list[tuple[float, float]]
+    max_depth_mm: float | None = None
 
 
 class Thrust(Strict):
@@ -330,6 +354,9 @@ class Part(Strict):
     uarts: list[Uart] = []
     i2c: list[I2cBus] = []
     links: list[Link] = []
+    pinout: Pinout | None = None
+    plugs: list[Plug] = []
+    holes: Holes | None = None
     specs: dict[str, Any] = {}
     notes: list[str] = []
     assumed: dict[str, str] = Field({}, description="field -> why we had to fill it in ourselves")

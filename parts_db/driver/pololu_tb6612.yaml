@@ -9,9 +9,14 @@ mass_g: 1.5
 dimensions_mm: {l: 20.3, w: 15.2, h: 3}
 supply: {v_min: 4.5, v_max: 13.5, typ_ma: 5, peak_ma: 5}
 links: [{bus: gpio, role: motor direction and PWM, pins: [AIN1, AIN2, PWMA, BIN1, BIN2, PWMB]}]
+pinout:
+  drill_mm: 1.02
+  pins: [[GND, -6.35, 8.89], [VCC, -6.35, 6.35], [AO1, -6.35, 3.81], [AO2, -6.35, 1.27], [BO2, -6.35, -1.27], [BO1, -6.35, -3.81], [VMOT, -6.35, -6.35], [GND, -6.35, -8.89],
+         [PWMA, 6.35, 8.89], [AIN2, 6.35, 6.35], [AIN1, 6.35, 3.81], [STBY, 6.35, 1.27], [BIN1, 6.35, -1.27], [BIN2, 6.35, -3.81], [PWMB, 6.35, -6.35], [GND, 6.35, -8.89]]
 specs: {cont_a: 1.0, peak_a: 3.0, logic_v_min: 2.7, logic_v_max: 5.5}
 assumed: {supply: "Quiescent draw is our allowance. It is lost in the motor current."}
 notes: [Tie STBY to the 3.3 V rail.]
 sources:
   - {url: "https://www.pololu.com/product/713/specs", method: page, quote: "Peak output current per channel: 3 A", fields: [specs, supply, mass_g, dimensions_mm]}
   - {url: "https://www.pololu.com/product/713", method: page, quote: "4.95", fields: [price_usd]}
+  - {url: "https://www.pololu.com/file/0J1724/tb6612fng-dual-motor-driver-carrier-dimensions.pdf", method: drawing, quote: "16× Ø1.02, rows 12.70 apart, 2.54 pitch", fields: [pinout]}

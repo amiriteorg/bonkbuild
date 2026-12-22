@@ -11,9 +11,14 @@ provides: [compass]
 firmware: [ardupilot, px4]
 supply: {v_min: 2.5, v_max: 5.5, typ_ma: 3, peak_ma: 3}
 links: [{bus: i2c, role: compass, address: 0x1E, level: follows_supply}]
+pinout:
+  drill_mm: 1.02
+  raised_mm: 2.5
+  pins: [[VDD, -3.81, 10.16], [VIN, -3.81, 7.62], [GND, -3.81, 5.08], [SDA, -3.81, 2.54], [SCL, -3.81, 0], [SDO, -3.81, -2.54], [CS, -3.81, -5.08], [DRDY, -3.81, -7.62], [INT, -3.81, -10.16]]
 notes: ["The carrier pulls SDA and SCL up to its own supply. On 5 V it would put 5 V on the controller's 3.3 V bus."]
 sources:
   - {url: "https://www.pololu.com/product/2737/specs", method: page, quote: "Supply current: 3 mA", fields: [supply, mass_g, dimensions_mm]}
   - {url: "https://www.pololu.com/product/2737", method: page, quote: "The carrier board pulls SA1 to VDD through a 10 kΩ resistor", fields: [links]}
   - {url: "https://raw.githubusercontent.com/ArduPilot/ardupilot/master/libraries/AP_Compass/AP_Compass_LIS3MDL.h", method: page, quote: "HAL_COMPASS_LIS3MDL_I2C_ADDR2 0x1e", fields: [firmware]}
   - {url: "https://www.pololu.com/product/2737/specs", method: page, quote: "14.95", fields: [price_usd]}
+  - {url: "https://www.pololu.com/file/0J1094/lis3mdl-3-axis-magnetometer-carrier-with-voltage-regulator-dimension-diagram.pdf", method: drawing, quote: "9× Ø1.02, 1.27 from the edge, 2.54 pitch", fields: [pinout]}

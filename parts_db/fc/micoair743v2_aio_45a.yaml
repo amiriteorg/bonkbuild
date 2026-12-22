@@ -19,6 +19,10 @@ uarts:
   - {name: UART5, port: SERIAL5, default: user}
   - {name: UART2, port: SERIAL2, default: DisplayPort}
   - {name: UART7, port: SERIAL7, tx: false, reserved: ESC telemetry}
+plugs:
+  - {name: UART1 and UART6, type: JST SH 6, side: bottom, pins: [RX6, TX6, RX1, TX1, 5V, GND]}
+  - {name: UART3 and I2C1, type: JST SH 6, side: top, pins: [SDA, SCL, RX3, TX3, 5V, GND]}
+  - {name: UART4, type: JST SH 4, side: bottom, pins: [RX4, TX4, 5V, GND]}
 i2c: [{name: I2C1, logic_v: 3.3}]
 specs: {cells: [3, 4, 5, 6], esc_a: 45, mount_mm: 25.5, battery_connector: null, compass: false, frame_type: 1, pwm_outputs: 9}
 assumed:
@@ -33,3 +37,4 @@ sources:
   - {url: "https://micoair.com/flightcontroller_micoair743v2_aio_45a/", method: page, quote: "SERIAL6 -> UART6", fields: [uarts]}
   - {url: "https://micoair.com/flightcontroller_micoair743v2_aio_45a/", method: page, quote: "SERIAL8 -> UART8", fields: [uarts]}
   - {url: "https://raw.githubusercontent.com/ArduPilot/ardupilot/Copter-4.7.3/libraries/AP_HAL_ChibiOS/hwdef/MicoAir743v2/hwdef.dat", method: page, quote: "SERIAL_ORDER OTG1 USART1 USART2 USART3 UART4 UART5 USART6 UART7 UART8", fields: [uarts]}
+  - {url: "https://micoair.com/wp-content/uploads/2025/03/MicoAir743v2-AIO_Ports.webp", method: drawing, quote: "UART3&I2C1: SDA SCL RX3 TX3 5V GND", fields: [plugs, frame_type]}

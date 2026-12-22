@@ -19,6 +19,10 @@ uarts:
   - {name: UART5, port: SERIAL5, default: user}
   - {name: UART2, port: SERIAL2, default: DisplayPort}
   - {name: UART7, port: SERIAL7, tx: false, reserved: ESC telemetry}
+plugs:
+  - {name: UART1 and UART6, type: JST SH 6, side: bottom, pins: [RX6, TX6, RX1, TX1, 5V, GND]}
+  - {name: UART3 and I2C1, type: JST SH 6, side: top, pins: [SDA, SCL, RX3, TX3, 5V, GND]}
+  - {name: UART4, type: JST SH 4, side: bottom, pins: [RX4, TX4, 5V, GND]}
 i2c: [{name: I2C1, logic_v: 3.3}]
 specs: {cells: [2, 3, 4, 5, 6], esc_a: 35, mount_mm: 25.5, battery_connector: null, compass: false, frame_type: 1, pwm_outputs: 9}
 assumed:
@@ -34,3 +38,4 @@ sources:
   - {url: "https://micoair.com/flightcontroller_micoair743v2_aio_35a/", method: page, quote: "Dimensions: 36 x 36 x 8 mm", fields: [dimensions_mm]}
   - {url: "https://micoair.com/flightcontroller_micoair743v2_aio_35a/", method: page, quote: "BEC 5V 2A output (for controller, receiver, GPS, optical flow or other devices)", fields: [rails]}
   - {url: "https://micoair.com/flightcontroller_micoair743v2_aio_35a/", method: page, quote: "10g", fields: [mass_g]}
+  - {url: "https://micoair.com/wp-content/uploads/2026/04/MicoAir743v2-AIO-35A_port-1.webp", method: drawing, quote: "UART3 & I2C1 SH1.0-6P: SDA SCL RX3 TX3 5V GND", fields: [plugs, frame_type]}

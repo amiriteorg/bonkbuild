@@ -10,9 +10,12 @@ dimensions_mm: {l: 55.6, w: 55.6, h: 41.3}
 provides: [lidar]
 supply: {v_min: 4.8, v_max: 5.2, typ_ma: 230, peak_ma: 800}
 links: [{bus: uart, role: lidar scan data, baud: 460800}]
+plugs: [{name: cable, type: JST XH 5, pins: [VCC, TX, RX, GND, ""]}]
+holes: {d_mm: 2.5, max_depth_mm: 4, at: [[21.5, 21.5], [-21.5, 21.5], [-21.5, -21.5], [21.5, -21.5]]}
 specs: {max_range_m: 12}
 assumed: {supply: "230 mA is printed. The start-up peak wasn't in the text we read, so 800 mA is our allowance."}
 sources:
   - {url: "https://www.waveshare.com/rplidar-c1.htm", method: page, quote: "230mA", fields: [supply]}
   - {url: "https://www.waveshare.com/rplidar-c1.htm", method: page, quote: "$79.99", fields: [price_usd]}
   - {url: "https://www.slamtec.com/en/C1/Spec", method: search, quote: "Weight: 110g Size: 55.6 x 55.6 x 41.3mm ... TTL UART ... 460800", fields: [mass_g, dimensions_mm, links]}
+  - {url: "https://files.waveshare.com/wiki/RPLIDAR-C1/SLAMTEC_rplidar_datasheet_C1_v1.0_en.pdf", method: drawing, quote: "4× M2.5 on 43 mm, no deeper than 4 mm; red VCC, yellow TX, green RX, black GND", fields: [plugs, holes]}

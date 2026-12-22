@@ -56,7 +56,7 @@ def verify(db: PartsDB, pause: float = 1.0) -> list[tuple[str, str, str]]:
         for s in p.sources:
             url = str(s.url)
             if s.method != "page":
-                out.append((p.id, "skipped", f"read through a search engine: {url}"))
+                out.append((p.id, "skipped", f"{'read off a drawing' if s.method == 'drawing' else 'read through a search engine'}: {url}"))
                 continue
             if not url.startswith("https://"):
                 out.append((p.id, "unreadable", f"not https: {url}"))

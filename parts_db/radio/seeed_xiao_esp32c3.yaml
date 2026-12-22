@@ -12,6 +12,10 @@ firmware: [ardupilot, px4, inav, betaflight]
 supply: {v_min: 4.5, v_max: 5.5, typ_ma: 100, peak_ma: 350}
 rails: [{name: 3V3, v: 3.3, max_ma: 500}]
 links: [{bus: uart, role: swarm radio (MAVLink over ESP-NOW), baud: 115200}]
+pinout:
+  drill_mm: 0
+  pins: [[D0, -7.62, 7.62], [D1, -7.62, 5.08], [D2, -7.62, 2.54], [D3, -7.62, 0], [D4, -7.62, -2.54], [D5, -7.62, -5.08], [D6, -7.62, -7.62],
+         [5V, 7.62, 7.62], [GND, 7.62, 5.08], [3V3, 7.62, 2.54], [D10, 7.62, 0], [D9, 7.62, -2.54], [D8, 7.62, -5.08], [D7, 7.62, -7.62]]
 specs: {documented_firmware: DroneBridge for ESP32, pins: {tx: "D6 (GPIO21)", rx: "D7 (GPIO20)", power: 5V}}
 assumed:
   mass_g: Seeed prints no weight and shops disagree. Weigh yours.
@@ -22,3 +26,5 @@ sources:
   - {url: "https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/", method: page, quote: "Output Current: 500mA", fields: [rails]}
   - {url: "https://www.seeedstudio.com/Seeed-XIAO-ESP32C3-p-5431.html", method: page, quote: "5.39", fields: [price_usd]}
   - {url: "https://ardupilot.org/copter/docs/common-esp32-telemetry.html", method: page, quote: "This mode has no limit on how many clients are connected on the autopilot side.", fields: [provides, firmware]}
+  - {url: "https://files.seeedstudio.com/wiki/XIAO_WiFi/Resources/XIAO-ESP32C3-DXF.zip", method: drawing, quote: "rows 15.24 apart, 2.54 pitch", fields: [pinout]}
+  - {url: "https://files.seeedstudio.com/wiki/XIAO_WiFi/XIAO_ESP32-C3_front_pinout.png", method: drawing, quote: "D0 to D6 left, VBUS GND 3.3V-OUT D10 to D7 right, USB on top", fields: [pinout]}

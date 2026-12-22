@@ -11,6 +11,7 @@ provides: [optical_flow, tof]
 firmware: [ardupilot, px4, inav]
 supply: {v_min: 4.75, v_max: 5.25, typ_ma: 40, peak_ma: 40}
 links: [{bus: uart, role: optical flow and range (MAVLink), baud: 115200, needs_tx: false}]
+plugs: [{name: serial, type: JST SH 4, pins: [TX, RX, 5V, GND]}]
 specs: {max_range_m: 6, max_flow_mps_at_1m: 7}
 assumed: {supply: "The page says 5V. We allow ±5 %."}
 sources:
@@ -18,3 +19,4 @@ sources:
   - {url: "https://micoair.com/optical_range_sensor_mtf-02p/", method: page, quote: "Dimensions: 21.6 x 16 x 6.5 mm", fields: [dimensions_mm, mass_g]}
   - {url: "https://micoair.com/optical_range_sensor_mtf-02p/", method: page, quote: "Firmware Supported: Ardupilot/PX4/INAV/FMT", fields: [firmware]}
   - {url: "https://store.micoair.com/product/mtf-02p/", method: page, quote: "$16.50", fields: [price_usd]}
+  - {url: "https://micoair.com/wp-content/uploads/2024/10/MTF-02P_connecotr-jpg.webp", method: drawing, quote: "SH1.0-4P: Tx Rx 5V GND", fields: [plugs]}
