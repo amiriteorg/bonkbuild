@@ -21,6 +21,7 @@ STALL_SHARE = 0.30  # keep steady torque below this share of stall
 
 # Romi chassis, from Pololu's own CAD file: mm above the floor, and forward of the wheel axle.
 ROMI_DECK_Z, ROMI_COVER_Z, ROMI_COVER_X = 25.0, 35.0, -13.5
+ROMI_MOTOR = (48.9, 45.75)  # middle of each motor: sideways, up
 ROMI_COVER_HOLES = [(20.0, 14.5), (25.0, -41.5)]  # 2.3 mm; (sideways, both sides; forward of the axle)
 
 
@@ -206,9 +207,11 @@ def layout(ch: Part, cell: Part, mo: Part, dr: Part, mcu: Part, reg: Part, gear:
     motors_in_kit = 2 * (mo.mass_g or 0) if ch.s.motors else 0
     body_g = (ch.mass_g or 0) - motors_in_kit
     z0 = max(12.0, r * 0.55)
+    romi = ch.id == "pololu_romi_chassis"
     s = [Solid(part_id=ch.id, label="Chassis", shape="box" if ch.s.drive == "tracks" else "cylinder",
                size=(cd.l, 2 * t - 14, 6) if ch.s.drive == "tracks" else (cd.l, cd.l, 6), pos=(0, 0, z0),
                mass_g=body_g * 0.8, collides=False)]  # fmt: skip
+    behind = cd.l / 2 - r - 2 if ch.s.drive == "tracks" else 0.0  # the rear sprockets drive the tracks
     for side in (1, -1):
         label = "Left" if side > 0 else "Right"
         if ch.s.drive == "wheels":
@@ -218,27 +221,30 @@ def layout(ch: Part, cell: Part, mo: Part, dr: Part, mcu: Part, reg: Part, gear:
             s.append(Solid(part_id=ch.id, label=f"{label} track", shape="box", size=(cd.l, 14, 2 * r + 4), pos=(0, side * t, r + 2),
                            mass_g=body_g * 0.1, collides=False))  # fmt: skip
         md = mech.dims(mo)
-        s.append(Solid(part_id=mo.id, label=f"{label} motor", shape="box", size=(md.w, md.l, md.h), pos=(0, side * (t - 8 - md.l / 2), r),
-                       mass_g=mo.mass_g or 0, collides=False))  # fmt: skip
+        size, at = (md.w, md.l, md.h), (-behind, side * (t - 8 - md.l / 2), r)
+        if romi:  # its motors stand upright beside the wheels, the can on top
+            size, at = (md.w, md.h, md.l), (0, side * ROMI_MOTOR[0], ROMI_MOTOR[1])
+        s.append(Solid(part_id=mo.id, label=f"{label} motor", shape="box", size=size, pos=at, mass_g=mo.mass_g or 0, collides=False))
     n, bd = ch.s.battery_cells, mech.dims(cell)
-    romi = ch.id == "pololu_romi_chassis"
     for i in range(n):
-        at = ((i - (n - 1) / 2) * (bd.w + 1), 0, z0 + 3 + bd.h / 2 + 1)
-        if romi:  # two rows of three under a cover behind the axle
+        at = ((i - (n - 1) / 2) * (bd.w + 1) + (8 if behind else 0), 0, z0 + 3 + bd.h / 2 + 1)
+        if romi:  # two rows of three in a box behind the axle
             at = (ROMI_COVER_X + (i % 3 - 1) * (bd.w + 1), (i // 3 - 0.5) * (bd.l + 1), ROMI_COVER_Z - 1.5 - bd.h / 2)
         s.append(Solid(part_id=cell.id, label="AA cell", shape="box", size=(bd.w, bd.l, bd.h), pos=at, mass_g=cell.mass_g or 0))
     top = z0 + 3 + bd.h + 4
     size, at = (ch.s.deck_mm[0] * 0.7, ch.s.deck_mm[1] * 0.7, 2), (0, 0, top)
     if romi:
         size, at, top = (67, 150, 1), (ROMI_COVER_X, 0, ROMI_COVER_Z - 0.5), ROMI_COVER_Z
-    s.append(Solid(part_id=ch.id, label="Battery cover" if romi else "Deck", shape="box", size=size, pos=at, mass_g=0, collides=False))
+    s.append(Solid(part_id=ch.id, label="Battery box" if romi else "Deck", shape="box", size=size, pos=at, mass_g=0, collides=False))
     z = top + 1
     y = -ch.s.deck_mm[1] * 0.35
     for p in (reg, dr, mcu):  # one row across the back
         pd = mech.dims(p)
-        y += pd.w / 2
-        s.append(mech.box(p, (-ch.s.deck_mm[0] * 0.35 + 14, y, z + pd.h / 2 + 2), p.name))
-        y += pd.w / 2 + 3
+        turn = romi and p is mcu  # lengthwise it would hang over the end of the battery box
+        wide = pd.l if turn else pd.w
+        y += wide / 2
+        s.append(mech.box(p, (-34.5 if romi else -ch.s.deck_mm[0] * 0.35 + 14, y, z + pd.h / 2 + 2), p.name, yaw_deg=90 if turn else 0))
+        y += wide / 2 + 3
     for p in gear:
         pd = mech.dims(p)
         if p.category == "encoder":
