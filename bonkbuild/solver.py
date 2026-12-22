@@ -39,13 +39,18 @@ def score(d: Draft) -> float:
     return round(w[0] * cost + w[1] * time + w[2] * size + w[3] * perf - CAUTION[d.spec.optimize] * cautions, 4)
 
 
-def search(spec: RequirementsSpec, db: PartsDB, *, invent: bool | None = None) -> list[Draft]:
-    """All machines from bought parts, and those on a printed frame too if `invent` or the request allows printing."""
+def search(spec: RequirementsSpec, db: PartsDB) -> list[Draft]:
+    """All machines from bought parts, and those on a printed frame if the request allows that."""
     v = VEHICLES[spec.vehicle_type]
     out = [v.evaluate(spec, items, db) for items in v.candidates(spec, db)]
-    if spec.vehicle_type == "multirotor" and (spec.constraints.can_print if invent is None else invent):
-        out += [v.evaluate(spec, items, db) for items in v.candidates(spec, db, invent=True)]
-    return out
+    return out + (_printed(spec, db) if spec.constraints.can_print else [])
+
+
+def _printed(spec: RequirementsSpec, db: PartsDB) -> list[Draft]:
+    if spec.vehicle_type != "multirotor":
+        return []
+    v = VEHICLES[spec.vehicle_type]
+    return [v.evaluate(spec, items, db) for items in v.candidates(spec, db, invent=True)]
 
 
 def finish(d: Draft, *, searched: int = 1) -> VerifiedBuild:
@@ -168,8 +173,9 @@ def solve(spec: RequirementsSpec, db: PartsDB | None = None, *, exclude: list[st
     """Best build first, then different alternatives. If nothing fits, the nearest miss with what to change."""
     db = _without(db or default_db(), exclude)
     drafts = search(spec, db)
-    if not any(d.feasible for d in drafts):  # nothing to buy: would a printed frame do it?
-        drafts = search(spec, db, invent=True)
+    if not spec.constraints.can_print and not any(d.feasible for d in drafts):  # nothing to buy: would a printed frame do it?
+        drafts += _printed(spec, db)
+    drafts = [d for d in drafts if not set(d.key) & set(exclude)]  # printed frames aren't in the database
     if not drafts:
         return [VerifiedBuild(status="INFEASIBLE", name="No machine", vehicle_type=spec.vehicle_type, spec=spec,
                               summary="The parts list has nothing that pairs up for this kind of machine.")]  # fmt: skip

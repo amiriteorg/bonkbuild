@@ -30,6 +30,7 @@ def test_it_is_offered_only_when_asked_for_or_needed(db):
     assert p["cost_usd"] <= 150 and p["footprint_mm"] <= 120 and p["time_min"] >= 7
     assert rebuild(yes.spec, yes.key, db).physics == p
     assert parse_goal(SPEC + ". I have a 3D printer").constraints.can_print
+    assert yes.key[0] not in [b.key[0] for b in solve(yes.spec, db, exclude=[yes.key[0]])]
 
 
 class TestSolid:
