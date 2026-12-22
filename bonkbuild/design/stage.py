@@ -63,11 +63,10 @@ def draw(b: VerifiedBuild, db: PartsDB, d: Direction) -> tuple[bo.Board, shape.P
         fc_top = fc.pos[2] + fc.size[2] / 2
         printed = shape.canopy(board, d, fc_top, parts.get("receiver"))
         mid, yaw, top = (0.0, 0.0), -45.0, printed.at[2]
-        for _, m, _ in shape.riding(board, parts.get("receiver")):
+        for kind, m, size in shape.riding(board, parts.get("receiver")):
             x, y = shape.turn(m[0], m[1], yaw)
-            rx = parts["receiver"]
-            made.moved[rx.id] = Solid(part_id=rx.id, label=rx.name, shape="box", size=(rx.dimensions_mm.l, rx.dimensions_mm.w, rx.dimensions_mm.h),
-                                      pos=(x, y, top + m[2]), yaw_deg=yaw, mass_g=rx.mass_g or 0)  # fmt: skip
+            p = parts[kind]
+            made.moved[p.id] = Solid(part_id=p.id, label=p.name, shape="box", size=size, pos=(x, y, top + m[2]), yaw_deg=yaw, mass_g=p.mass_g or 0)
     else:
         printed = shape.bracket(parts["lidar"], d)
         mid, yaw, top = (45.75, 0.0), -90.0, ROMI_DECK_Z + STANDOFF + board.thickness

@@ -74,6 +74,7 @@ class Board:
     thickness: float = 1.6
     mask: str = "Black"  # solder mask colour, as board houses name them
     notes: list[str] = field(default_factory=list)
+    taped: list[tuple[Part, tuple[float, float, float]]] = field(default_factory=list)  # on foam above the board: part, its middle, y up
     tracks: list[tuple[str, int, float, float, float, float, float]] = field(default_factory=list)  # net, layer, w, x0, y0, x1, y1
     vias: list[tuple[str, float, float]] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
@@ -185,11 +186,20 @@ def _drone_board(b: VerifiedBuild, parts: dict[str, Part]) -> Board | None:
     u2 = {"VIN": "3V3", "GND": "GND", "SDA": "SDA", "SCL": "SCL"}
     comps = [
         module("U1", radio, 0, 9.5, 180, u1),
-        module("U2", comp, 0, -5.6, 90, u2),
         sh("J1", 5.2, -16.4, 180, [(p, p if p in used else "") for p in serial.pins], f"to {serial.name}"),
         sh("J2", -5.2, -16.4, 180, [(p, p if p in used else "") for p in i2c.pins], f"to {i2c.name}"),
         chip("C1", "0805", 13.6, 6.5, 90, "5V", "GND", "10 µF 10 V", "Murata GRM21BR61A106KE19"),
     ]
+    taped = []
+    notes = ["Goes on the flight controller's own screws, on M2 nylon spacers that keep it 2.5 mm clear of the tallest part below.",
+             "Needs two straight 6-contact SH cables: contact 1 to contact 1. Check them with a meter before power goes on."]  # fmt: skip
+    size = comp.dimensions_mm
+    if size and min(size.l, size.w) <= 11:  # fits flat between the screws
+        comps.insert(1, module("U2", comp, 0, -5.6, 90, u2))
+    elif size:
+        comps.append(solder_pads("J4", 16.4, -4.0, 90, [(pin, net) for pin, net in u2.items()], comp.name.split()[0]))
+        taped.append((comp, (0, 10.3, 3.5 + size.h / 2)))
+        notes.append(f"The {comp.name} sits on 3 mm foam tape above the two plugs, four short wires to J4. Solder them before the canopy goes on.")
     if rx:
         n = num[rx.id]
         comps.append(solder_pads("J3", -16.6, 2.5, 90, [("5V", "5V"), ("GND", "GND"), ("TX", f"RX{n}"), ("RX", f"TX{n}")], rx.name.split()[0]))
@@ -198,8 +208,7 @@ def _drone_board(b: VerifiedBuild, parts: dict[str, Part]) -> Board | None:
     return Board(
         "gear_board", f"Gear board for {fc.name.removesuffix(' flight controller')}", [(-20, -20), (20, -20), (20, 20), (-20, 20)], 5,
         [(sx * h, sy * h, 2.2) for sx in (-1, 1) for sy in (-1, 1)], 3.8, comps, {"5V": max(peak, 0.5), "3V3": 0.3}, thickness=0.8,
-        notes=["Goes on the flight controller's own screws, on M2 nylon spacers that keep it 2.5 mm clear of the tallest part below.",
-               "Needs two straight 6-contact SH cables: contact 1 to contact 1. Check them with a meter before power goes on."],
+        notes=notes, taped=taped,
     )  # fmt: skip
 
 
@@ -587,6 +596,8 @@ def missing_links(b: VerifiedBuild, board: Board, db: PartsDB) -> list[str]:
                 plugs[fc.id, p.label] = p.net or plugs.get((fc.id, p.label), "")
             elif c.ref == "J3" and fc and "receiver" in parts:
                 plugs[parts["receiver"], p.label] = p.net
+            elif c.ref == "J4" and fc and board.taped:
+                plugs[board.taped[0][0].id, p.label] = p.net
             elif c.ref in ("J1", "J2") and "encoder" in parts and p.label in ("A", "B"):
                 plugs[parts["encoder"], ("L" if c.ref == "J1" else "R") + p.label] = p.net
             elif c.ref in ("J1", "J2") and "encoder" in parts:

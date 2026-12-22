@@ -1,0 +1,26 @@
+id: adafruit_qmc5883p
+category: compass
+name: QMC5883P compass board
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/6388
+price_usd: 5.95
+price_checked: "2026-12-22"
+mass_g: 1.7
+dimensions_mm: {l: 25.4, w: 17.78, h: 4.7}
+provides: [compass]
+firmware: [ardupilot]
+supply: {v_min: 3.0, v_max: 5.5, typ_ma: 3, peak_ma: 5}
+links: [{bus: i2c, role: compass, address: 0x2C, level: follows_supply}]
+pinout:
+  drill_mm: 1.0
+  raised_mm: 2.5
+  pins: [[VIN, -5.08, -6.35], [3Vo, -2.54, -6.35], [GND, 0, -6.35], [SCL, 2.54, -6.35], [SDA, 5.08, -6.35]]
+notes: ["The board pulls SDA and SCL up to its own supply. On 5 V it would put 5 V on the controller's 3.3 V bus."]
+assumed:
+  supply: The chip needs well under 1 mA and the board has a power light. 3 mA typical is our allowance.
+sources:
+  - {url: "https://www.adafruit.com/product/6388", method: page, quote: "$5.95", fields: [price_usd]}
+  - {url: "https://www.adafruit.com/product/6388", method: page, quote: "Product Weight: 1.7g / 0.1oz", fields: [mass_g]}
+  - {url: "https://learn.adafruit.com/adafruit-qmc5883p-triple-axis-magnetometer/pinouts", method: page, quote: "It can be powered by 3V or 5V.", fields: [supply, links]}
+  - {url: "https://raw.githubusercontent.com/ArduPilot/ardupilot/Copter-4.7.3/libraries/AP_Compass/AP_Compass_QMC5883P.h", method: page, quote: "#define HAL_COMPASS_QMC5883P_I2C_ADDR 0x2C", fields: [firmware, links]}
+  - {url: "https://github.com/adafruit/Adafruit-QMC5883P-Triple-Axis-Magnetometer-PCB", method: drawing, quote: "Board outline 25.4 x 17.78, JP2 1x05 at 2.54 pitch, 2.54 from the edge", fields: [pinout, dimensions_mm]}

@@ -37,7 +37,7 @@ def test_missing_tools_are_never_a_pass(made):
 
 
 def test_the_whole_way_to_approved_and_back(made):
-    _, folder = made
+    folder = made[1]
     for c in ("erc", "drc", "parity", "slice", "flight"):
         qa.waive(folder, c, "Ada", "Checked by hand on another computer.")
     assert qa.state(qa.load(folder), folder) == "machine-checked"
@@ -57,7 +57,8 @@ def test_the_whole_way_to_approved_and_back(made):
     assert qa.state(qa.load(folder), folder) == "changed"
     f.write_text(was, encoding="utf-8")
     assert qa.state(qa.load(folder), folder) == "approved"
-    qa.measure(folder, "weight", "126", "Ada")  # a new measurement after signing needs a new signature
+    grams = made[0].build.physics["auw_g"] + 1
+    qa.measure(folder, "weight", f"{grams:.0f}", "Ada")  # a new measurement after signing needs a new signature
     assert qa.state(qa.load(folder), folder) == "bench-tested"
 
 
@@ -106,7 +107,7 @@ def test_a_lost_wire_fails_the_design(solved, db, tmp_path, offline, monkeypatch
         real(b, step)
         for c in b.comps:
             for p in c.pads:
-                if p.net == "SDA" and c.part:
+                if p.net == "SDA" and (c.part or c.ref == "J4"):  # the compass, soldered in or on its pads
                     p.net = ""
         return b
 

@@ -153,12 +153,15 @@ def _extent(b: Board) -> tuple[float, float]:
 
 
 def riding(b: Board, rx: Part | None) -> list[tuple[str, tuple, tuple]]:
-    """The receiver has no holes. It is taped on top of the compass, the one flat spot with nothing hot below."""
+    """What is taped above the board: a compass too big to fit between the screws, and the receiver, which has no holes.
+    It goes on top of the compass, the one flat spot with nothing hot below."""
+    out = [(p.category, mid, (p.dimensions_mm.l, p.dimensions_mm.w, p.dimensions_mm.h)) for p, mid in b.taped if p.dimensions_mm]
     comp = next((c for c in b.comps if c.part and c.part.category == "compass"), None)
-    if not (rx and rx.dimensions_mm and comp):
-        return []
-    z, d = comp.z + comp.body[2] + 0.5, rx.dimensions_mm
-    return [("receiver", (comp.x, -comp.y, z + d.h / 2), (d.l, d.w, d.h))]
+    spot = (comp.x, -comp.y, comp.z + comp.body[2]) if comp else (*out[0][1][:2], out[0][1][2] + out[0][2][2] / 2) if out else None
+    if rx and rx.dimensions_mm and spot:
+        d = rx.dimensions_mm
+        out.append(("receiver", (spot[0], spot[1], spot[2] + 0.5 + d.h / 2), (d.l, d.w, d.h)))
+    return out
 
 
 def canopy(b: Board, d: Direction, fc_top: float, rx: Part | None = None, material: str = "PETG") -> Printed:
