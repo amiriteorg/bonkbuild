@@ -1,0 +1,14 @@
+*.egg-info/
+.DS_Store
+.env
+.pytest_cache/
+.ruff_cache/
+.taste-skill/
+.venv/
+.wrangler/
+__pycache__/
+build/
+dist/
+web/engine.zip
+web/example.json
+web/vendor/pyodide/

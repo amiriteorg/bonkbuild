@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "bonkbuild"
+version = "0.1.0"
+description = "Say what the robot must do. Get a machine that fits, wires up and flies, with every part linked."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2.10,<3", "pyyaml>=6.0,<7"]
+
+[project.optional-dependencies]
+agents = ["pydantic-ai-slim[anthropic]>=1.0"]
+dev = ["pytest>=8", "ruff>=0.8", "mujoco>=3.2"]
+
+[project.scripts]
+bonkbuild = "bonkbuild.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["bonkbuild"]
+[tool.hatch.build.targets.wheel.force-include]
+"parts_db" = "bonkbuild/_data/parts_db"
+"web" = "bonkbuild/_data/web"
+
+[tool.ruff]
+line-length = 160
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
