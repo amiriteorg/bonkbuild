@@ -10,7 +10,7 @@ Bonkbuild belongs to [Bonk](https://github.com/amiriteorg/bonk), which simulates
 
 ## Start
 
-Python 3.11 or newer.
+Try it at [bonk.codes](https://bonk.codes). It runs in your browser and does everything except the design step. For that, install it with Python 3.11 or newer:
 
 ```sh
 pip install -e ".[design,strength,sim]"
@@ -121,7 +121,10 @@ pytest tests/test_parts.py
 pip install -e ".[design,strength,sim,agents,dev]"
 ruff check . && pytest
 python scripts/build_web.py && node tests/web_smoke.mjs                  # the page without a server
+node tests/web_smoke.mjs https://bonk.codes/                             # the page as it is online
 node tests/design_smoke.mjs http://127.0.0.1:8787 picture.png logo.png   # with `bonkbuild serve` running
 ```
+
+[bonk.codes](https://bonk.codes) is the folder `web/` on Cloudflare: `python scripts/build_web.py && npx wrangler@4 deploy`. Run `python scripts/build_finished.py` first when the first example or the design step changed.
 
 MIT license. Three 3D models in [`web/models`](web/models) belong to others and keep their own: see [docs/MODELS.md](docs/MODELS.md).

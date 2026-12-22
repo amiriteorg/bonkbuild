@@ -1,0 +1,13 @@
+{
+  // bonk.codes: the static page in web/, nothing else. Build it first: python scripts/build_web.py && npx wrangler@4 deploy
+  "name": "bonkbuild",
+  "account_id": "0f555f1dabb5cf4e16b44d5843d2a8e5",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./web", "not_found_handling": "404-page" },
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "bonk.codes", "custom_domain": true },
+    { "pattern": "www.bonk.codes", "custom_domain": true }
+  ]
+}
