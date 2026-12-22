@@ -11,7 +11,7 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 
 ## Parts
 
-- The database is small: a few dozen parts, picked for four kinds of machine. "Best" means best of those.
+- The database is small: about 140 parts for drones, rovers, planes, arms and small systems. "Best" means best of those.
 - Some shops block automated reading. Those numbers were read through a search engine and say so. `bonkbuild parts verify` can't check them and counts them as skipped.
 - Prices and stock are from the day in each file. Shipping, tax, chargers and tools are not included, and neither is having the board made.
 
@@ -24,6 +24,18 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 ## Build order
 
 - The steps come from the parts list and the wiring, not from anyone's workbench. Nobody has followed them yet.
+
+## Systems
+
+- No cameras, microphones, music, e-paper, memory cards, card or fingerprint readers, gas or pH sensors, radar, infrared or solar power. The page names what is missing in the headline. A part of your own can stand in, but we only check its power, its pin and its place in the case, and only simple on/off, dimming and voltage signals get firmware.
+- Mains voltage is refused, always. Batteries are single lithium cells of up to 6600 mAh, so strong motors need a plug.
+- One controller, one servo board, so 16 servos at most. No circuit board, no motor synchronization, and nothing that needs fast control such as balancing or CNC paths.
+- Only motors and their power are checked. Frames, hinges, belts, couplings and hoses are yours.
+- The generated firmware passes `esphome config`, and samples were compiled for the real chip. None has run on one. The tests here only check its structure, because ESPHome isn't installed with them.
+- The case is sized from the makers' outer dimensions. Parts sit in shallow corners without screws of their own. It isn't waterproof.
+- Battery life counts the sleep current of the controller and the parts, not the aging or the cold.
+- The LoRa radio sends plain packets without encryption, and the receiver isn't part of the machine.
+- Rules are simple: one condition, one action. There is no "and", and nothing learns.
 
 ## Design step
 

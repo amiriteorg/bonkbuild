@@ -1,6 +1,6 @@
 # Bonkbuild
 
-Say what a robot must do. Bonkbuild picks real parts, checks that they fit together, wire up and carry their own weight, and links every one to a shop. For some machines it then designs what no shop sells: the circuit board, the printed parts and the firmware, each checked by a separate program. If no drone frame you can buy meets the request, it works out one to print.
+Say what a machine must do: a drone, a rover, a robot arm, or any small thing that senses, shows, moves or switches something. Bonkbuild picks real parts, checks that they fit together and wire up, and links every one to a shop. For some machines it then designs what no shop sells: the circuit board, the printed parts and the firmware, each checked by a separate program. If no drone frame you can buy meets the request, it works out one to print.
 
 ![The page with a designed drone](docs/page.png)
 
@@ -36,7 +36,7 @@ bonkbuild design "Small research drone for an indoor swarm of 5, ESP-NOW" -o my-
 | `report.md`, `bom.csv` | Parts with shop links, prices, which numbers we had to fill in, and the order to build it in |
 | `wiring.svg`, `wiring.csv` | Every wire, pin to pin |
 | `ardupilot.param` or `pins.h` | Settings for the flight controller, or pin numbers for a sketch |
-| `robot.urdf`, `robot.mjcf.xml` | Models for ROS, Bonk and MuJoCo |
+| `robot.urdf`, `robot.mjcf.xml` | Models for ROS, Bonk and MuJoCo. Vehicles and arms only |
 | `verified_build.json` | All of it, for other programs |
 | `machine.glb` | The 3D model, for Blender and most viewers. Only from the page |
 
@@ -53,6 +53,22 @@ If nothing meets the request it says why, shows the closest machine and names th
 | `QA.md`, `qa.json` | The quality record |
 
 The design step covers two families so far: drones built around the MicoAir743 V2 with a radio and a compass, and the Romi rover with a TB6612 driver, a Pico 2 W and a lidar. For other machines it says that there is nothing to design.
+
+## Any other machine
+
+```sh
+bonkbuild build "Water my tomato plants when the soil is dry. Battery, and it should last a month" -o waterer
+bonkbuild build "A CO2 monitor with a screen that lights up red above 1200 ppm" -o co2
+```
+
+Anything that isn't a vehicle or an arm becomes a system: what it must do, and rules for what happens by itself. Bonkbuild knows 39 functions so far, from soil moisture and weight to pumps, locks, steppers and long range radio. It picks the controller, the power supply, the converters and the motor drivers around them, gives every wire a pin, and checks voltages, currents, addresses, pins and battery life. You get two more things:
+
+| File | |
+|---|---|
+| `firmware.yaml`, `secrets.example.yaml` | A complete [ESPHome](https://esphome.io) program with your rules in it. They run on the controller, without a server |
+| `case.stl`, `lid.stl` | A printable case with a place for every board and openings for screens, plugs and cables |
+
+If a part isn't in the list, add your own on the page: its voltage, current, size and how it connects. The circuit is checked with your numbers, and the result says that they are yours. [docs/GAPS.md](docs/GAPS.md) lists what systems can't do.
 
 ## Design direction
 
