@@ -90,7 +90,7 @@ def evaluate(spec: RequirementsSpec, items: list[tuple[Part, int]], db: PartsDB)
     plug = ba.s.connector
     nets = [Net(net="VBAT", from_part=ba.id, from_pin=f"{plug} +", to_part=fc.id, to_pin="BAT +", kind="power"),
               Net(net="GND", from_part=ba.id, from_pin=f"{plug} −", to_part=fc.id, to_pin="BAT −", kind="ground")]  # fmt: skip
-    outs = ["left motor ESC", "right motor ESC", "left aileron", "right aileron", "left tail servo", "right tail servo"]
+    outs = ["left motor ESC", "right motor ESC", "left aileron", "right aileron", "elevator", "rudder, if yours has one"]
     for i in range(need):
         what = outs[i] if i < len(outs) else f"servo {i}"
         nets.append(Net(net=f"S{i + 1}", from_part=fc.id, from_pin=f"S{i + 1}", to_part=af.id, to_pin=what, kind="motor" if i < af.s.motors else "signal"))
@@ -106,8 +106,8 @@ def layout(af: Part, fc: Part, ba: Part, gear: list[Part], payload_g: float) -> 
         return Solid(part_id=part, label=label, shape=shape, size=size, pos=pos, mass_g=m * share, collides=False)
 
     s = [
-        add("Fuselage", "box", (length * 0.62, 62, 60), (0, 0, 0), 0.35),
-        add("Wing", "box", (125, span, 12), (10, 0, 34), 0.35),
+        add("Fuselage", "box", (length * 0.5, 84, 84), (length * 0.06, 0, 0), 0.35),
+        add("Wing", "box", (125, span, 12), (10, 0, 9), 0.35),
         add("Tail boom", "rod", (length * 0.36, 14, 14), (-length * 0.45, 0, 10), 0.05),
         add("Tail", "box", (60, 230, 6), (-length * 0.6, 0, 30), 0.09),
     ]
