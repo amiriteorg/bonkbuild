@@ -48,11 +48,28 @@ button:disabled { opacity: .55; cursor: progress; }
 .spec h2 { font-size: 16px; margin-bottom: 10px; }
 .spec fieldset { border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
 .spec legend { padding: 0; margin-bottom: 4px; }
-.field { display: grid; grid-template-columns: 1fr 128px; align-items: center; gap: 10px; margin-bottom: 7px; }
+.field { display: grid; grid-template-columns: 1fr 142px; align-items: center; gap: 10px; margin-bottom: 7px; }
 .field label { font-weight: 400; }
 .field .unit { position: relative; }
 .field .unit input { padding-right: 46px; }
 .field .unit span { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--dim); font-size: 13px; pointer-events: none; }
+.list { list-style: none; margin: 0 0 8px; padding: 0; }
+.does { display: grid; grid-template-columns: 1fr 58px auto; align-items: center; gap: 10px; margin-bottom: 7px; }
+.does input, .rule input { width: 100%; background: var(--bg); border: 1px solid var(--edge); border-radius: 8px; padding: 9px 11px; }
+.lack { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; margin: 10px 0; }
+.lack p { margin: 0; }
+.lack span { display: block; color: var(--dim); font-size: 13px; }
+.need { padding-left: 14px; color: var(--dim); }
+.rule { display: grid; grid-template-columns: 38px 1.35fr 1fr; align-items: center; gap: 7px; padding: 0 0 14px; }
+.rule > span { grid-column: 1; color: var(--dim); font-size: 14px; }
+.rule > .all { grid-column: 2 / -1; }
+.rule > :last-child { grid-column: 2 / -1; justify-self: start; }
+.field.wide { grid-template-columns: 1fr; gap: 5px; }
+.rule .unit, .own .unit, .need .unit { position: relative; }
+.rule .unit input { padding-right: 40px; }
+.rule .unit span { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--dim); font-size: 13px; pointer-events: none; }
+.own summary { cursor: pointer; padding: 6px 0; }
+.own .field input[type="text"], .own .field input[type="url"] { min-width: 0; }
 .tick { display: flex; align-items: center; gap: 9px; font-weight: 400; padding: 5px 0; cursor: pointer; }
 .tick input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
 .ticks { display: grid; grid-template-columns: 1fr 1fr; }
@@ -207,7 +224,7 @@ code { overflow-wrap: anywhere; }
   .tools input { width: 120px; }
   .tabs { margin: 0 -16px; padding: 0 8px; }
   .tabs button { min-height: 44px; }
-  textarea, .field input, select, .looks input[type="text"], .name input, .measured input, .measured select { font-size: 16px; }
+  textarea, .field input, .does input, .rule input, select, .looks input[type="text"], .name input, .measured input, .measured select { font-size: 16px; }
   summary { padding: 6px 0; }
   .link { min-height: 36px; }
   .examples { margin-bottom: 10px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding: 2px 16px; }

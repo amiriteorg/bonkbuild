@@ -1,5 +1,6 @@
 import { design } from "./design.js";
 import { call, warm } from "./engine.js";
+import { editor } from "./system.js";
 
 const $ = (id) => document.getElementById(id);
 /** Build DOM from strings as text, never as HTML: part names and quotes come from contributors and shops. */
@@ -66,36 +67,43 @@ async function open(hash) {
 // --------------------------------------------------------------------------- the request
 
 const LIMITS = [
-  ["max_budget_usd", "Cost up to", "$", null], ["max_footprint_mm", "Size up to", "mm", null], ["min_flight_time_min", "Runs at least", "min", null],
-  ["min_thrust_to_weight", "Thrust to weight", "×", "multirotor"], ["payload_mass_g", "Carries", "g", null], ["min_speed_mps", "Drives at least", "m/s", "rover"],
+  ["max_budget_usd", "Cost up to", "$", null], ["max_footprint_mm", "Size up to", "mm", null], ["min_flight_time_min", "Runs at least", "min", "moves"],
+  ["min_thrust_to_weight", "Thrust to weight", "×", "multirotor"], ["payload_mass_g", "Carries", "g", "moves"], ["min_speed_mps", "Drives at least", "m/s", "rover"],
   ["max_slope_deg", "Climbs", "°", "rover"], ["min_reach_mm", "Reaches", "mm", "manipulator"],
 ];
 const SENSES = [["optical_flow", "Optical flow"], ["tof", "Range sensor"], ["gps", "GPS"], ["lidar", "Lidar"], ["mocap", "Motion capture"]];
 const RADIOS = [["esp_now", "ESP-NOW"], ["wifi", "Wi-Fi"], ["elrs", "RC remote"], ["mavlink", "MAVLink"], ["ros2_dds", "ROS 2"]];
 
-function renderSpec() {
-  const s = state.spec, c = s.constraints, v = s.vehicle_type, flies = v === "multirotor";
+let words = null; // what a system can do, asked for once
+async function renderSpec() {
+  const s = state.spec, c = s.constraints, v = s.vehicle_type, flies = v === "multirotor", free = v === "system";
+  if (free && !words) { try { words = await call({ op: "functions" }, () => {}); } catch (e) { return say(e.message, true); } if (s !== state.spec) return; }
   const pick = (id, label, value, options, set) => h("div", { className: "field" }, h("label", { htmlFor: id }, label),
     h("select", { id, onchange: (e) => change((x) => set(x, e.target.value)) }, options.map(([k, t]) => h("option", { value: k, selected: k === value }, t))));
   const tick = (label, on, set) => h("label", { className: "tick" }, h("input", { type: "checkbox", checked: on, onchange: (e) => change((x) => set(x, e.target.checked)) }), label);
   const many = (name, list) => h("div", { className: "ticks" }, list.map(([k, t]) => tick(t, c[name].includes(k), (x, on) => { const a = x.constraints[name].filter((y) => y !== k); x.constraints[name] = on ? [...a, k] : a; })));
-  const limit = ([k, label, unit, only]) => (!only || only === v) && h("div", { className: "field" }, h("label", { htmlFor: k }, label), h("div", { className: "unit" },
+  const limit = ([k, label, unit, only]) => (!only || only === v || (only === "moves" && !free)) && h("div", { className: "field" }, h("label", { htmlFor: k }, label), h("div", { className: "unit" },
     h("input", { id: k, type: "number", min: k === "min_thrust_to_weight" ? 1 : 0, step: "any", inputMode: "decimal", placeholder: "any", value: c[k] || "",
       onchange: (e) => { const n = e.target.valueAsNumber; if (e.target.validity.valid) change((x) => { x.constraints[k] = n > 0 ? n : k === "payload_mass_g" ? 0 : k === "min_thrust_to_weight" ? 1 : null; }); } }), h("span", {}, unit)));
+  const day = (id, label, value, scale, unit, set) => h("div", { className: "field" }, h("label", { htmlFor: id }, label), h("div", { className: "unit" }, h("input", { id, type: "number", min: 0, step: "any", inputMode: "decimal", placeholder: "any", value: value ? +value.toFixed(2) : "",
+    onchange: (e) => e.target.validity.valid && change((x) => set(x, e.target.valueAsNumber > 0 ? e.target.valueAsNumber * scale : null)) }), h("span", {}, unit)));
   $("spec").replaceChildren(...[
     h("fieldset", {},
-      pick("vehicle", "Machine", v, [["multirotor", "Quadcopter"], ["rover", "Rover"], ["fixed_wing", "Plane"], ["manipulator", "Robot arm"]], (x, y) => { x.vehicle_type = y; }),
+      pick("vehicle", "Machine", v, [["multirotor", "Quadcopter"], ["rover", "Rover"], ["fixed_wing", "Plane"], ["manipulator", "Robot arm"], ["system", "Anything else"]], (x, y) => { if (free !== (y === "system")) { x.constraints = {}; x.mission_tags = []; } x.vehicle_type = y; }),
       pick("place", "Where", s.environment, [["indoor", "Indoors"], ["outdoor", "Outdoors"], ["mixed", "Both"]], (x, y) => { x.environment = y; }),
       pick("best", "Best means", s.optimize, [["balanced", "Balanced"], ["cost", "Cheapest"], ["endurance", "Runs longest"], ["light", "Lightest"]], (x, y) => { x.optimize = y; }),
       h("div", { className: "field" }, h("label", { htmlFor: "fleet" }, "How many"), h("input", { id: "fleet", type: "number", min: 1, max: 500, value: s.fleet_size, onchange: (e) => e.target.validity.valid && change((x) => { x.fleet_size = e.target.valueAsNumber || 1; }) }))),
+    ...(free ? editor(h, s, change, words, say) : []),
+    free && h("fieldset", {}, h("legend", {}, "Power"), pick("power", "Runs on", s.power, [["any", "Either"], ["battery", "A battery"], ["plug", "A plug"]], (x, y) => { x.power = y; }),
+      day("report", "Reports every", s.report_every_min, 1, "min", (x, n) => { x.report_every_min = n; }), day("lasts", "Lasts at least", c.min_flight_time_min && c.min_flight_time_min / 1440, 1440, "days", (x, n) => { x.constraints.min_flight_time_min = n; })),
     h("fieldset", {}, h("legend", {}, "Limits"), LIMITS.map(limit)),
-    v !== "manipulator" && h("fieldset", {}, h("legend", {}, "Must have"),
+    v !== "manipulator" && !free && h("fieldset", {}, h("legend", {}, "Must have"),
       flies && tick("Prop guards", c.prop_guards_required, (x, on) => { x.constraints.prop_guards_required = on; }),
       flies && tick("Holds position by itself", c.position_hold, (x, on) => { x.constraints.position_hold = on; }),
       tick("One radio network for the swarm", s.mission_tags.includes("swarm"), (x, on) => { x.mission_tags = x.mission_tags.filter((t) => t !== "swarm").concat(on ? ["swarm"] : []); })),
     flies && h("fieldset", {}, h("legend", {}, "In your workshop"), tick("A 3D printer, to print the frame", c.can_print, (x, on) => { x.constraints.can_print = on; })),
-    v !== "manipulator" && h("fieldset", {}, h("legend", {}, "Senses"), many("localization", SENSES)),
-    v !== "manipulator" && h("fieldset", {}, h("legend", {}, "Talks over"), many("comms_protocol", RADIOS)),
+    v !== "manipulator" && !free && h("fieldset", {}, h("legend", {}, "Senses"), many("localization", SENSES)),
+    v !== "manipulator" && !free && h("fieldset", {}, h("legend", {}, "Talks over"), many("comms_protocol", RADIOS)),
     s.assumptions_made.length > 0 && h("div", {}, h("h2", {}, "What we assumed"), h("ul", { className: "said" }, s.assumptions_made.map((t) => h("li", {}, t)))),
     s.clarifying_questions.length > 0 && h("div", {}, h("h2", {}, "Worth answering"), h("ul", { className: "said" }, s.clarifying_questions.map((t) => h("li", {}, t)))),
   ].filter(Boolean));
@@ -107,20 +115,24 @@ $("spec").addEventListener("submit", (e) => e.preventDefault());
 const WHY = { budget: "it costs too much", time: "it runs too short", footprint: "it is too big", twr: "it is too weak", payload: "it can't carry that", torque: "it can't lift that", tow: "it is too heavy",
   speed: "it is too slow", slope: "it can't climb that", reach: "it can't reach that far", guards: "no sure prop guards", position_hold: "it can't hold position", drive: "it has the wrong drive", made_frame: "you would have to print its frame" };
 const MARK = { PASS: "OK", WARN: "Check", FAIL: "Fails", UNKNOWN: "Not known" };
-const FIRMWARE = { ardupilot: "ArduPilot", px4: "PX4", betaflight: "Betaflight", inav: "INAV", crazyflie: "Crazyflie firmware", stampfly: "StampFly firmware", arduino: "Arduino", micro_ros: "micro-ROS", lerobot: "LeRobot" };
+const FIRMWARE = { ardupilot: "ArduPilot", px4: "PX4", betaflight: "Betaflight", inav: "INAV", crazyflie: "Crazyflie firmware", stampfly: "StampFly firmware", arduino: "Arduino", micro_ros: "micro-ROS", lerobot: "LeRobot", esphome: "ESPHome" };
+
+const soft = (t) => (/^[A-Z][A-Z0-9]/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
+const span = (v) => (v >= 2880 ? `${Math.round(v / 1440)} days` : v > 180 ? `${(v / 60).toFixed(1)} h` : `${Math.round(v)} min`);
 
 function render() {
   const b = state.builds[state.at], p = b.physics;
   renderSpec();
   const bad = b.checks.filter((x) => x.requirement && (x.status === "FAIL" || x.status === "UNKNOWN"));
   const watch = b.checks.filter((x) => x.status === "WARN").length;
-  $("verdict").textContent = b.status === "FEASIBLE" ? "This can be built" : b.bom.length ? `Not quite: ${listed(bad.map((x) => WHY[x.id] ?? `no ${x.label.toLowerCase()}`))}` : b.summary;
+  $("verdict").textContent = b.status === "FEASIBLE" ? `This can be built${state.spec.missing.length ? `, but without ${listed(state.spec.missing.map(soft))}` : ""}` : b.bom.length ? `Not quite: ${listed(bad.map((x) => WHY[x.id] ?? (x.id.startsWith("need_") ? `${soft(x.label)} isn’t enough` : `no ${soft(x.label)}`)))}` : b.summary;
   $("machine").replaceChildren(...(b.bom.length ? [h("b", {}, b.name), b.status === "FEASIBLE" ? ". " : ` comes closest. ${bad.map((x) => x.detail).join(" ")} `,
     b.status === "FEASIBLE" && watch ? h("button", { type: "button", className: "link", onclick: () => show("checks") }, `${watch} ${watch > 1 ? "things" : "thing"} to check while building`) : "",
     h("button", { type: "button", className: "link", onclick: (e) => copy(e.target) }, "Copy link")].filter(Boolean) : []));
-  $("tab-checks").textContent = b.checks.length && watch + bad.length ? `Checks ${watch + bad.length}` : "Checks"; $("tab-others").hidden = state.builds.length < 2;
+  $("tab-checks").textContent = b.checks.length && watch + bad.length ? `Checks ${watch + bad.length}` : "Checks"; $("tab-others").hidden = state.builds.length < 2; $("bench").hidden = !b.key.length; $("tab-design").hidden = b.vehicle_type === "system";
+  if (document.querySelector("[role=tab][aria-selected=true]").hidden) show("parts");
   document.title = b.bom.length ? `${b.name}. Bonkbuild` : "Bonkbuild"; step = -1; stop();
-  $("fixes").replaceChildren(...(b.relaxations.length ? [h("p", {}, "Change one of these and it works:"), ...b.relaxations.map((r) => h("button", { type: "button", title: r.build_name, onclick: () => change((s) => { for (const [k, v] of Object.entries(r.changes)) (k === "mission_tags" ? s : s.constraints)[k] = v; }) }, r.text))] : []));
+  $("fixes").replaceChildren(...(b.relaxations.length ? [h("p", {}, "Change one of these and it works:"), ...b.relaxations.map((r) => h("button", { type: "button", title: r.build_name, onclick: () => change((s) => { for (const [k, v] of Object.entries(r.changes)) (k in s.constraints ? s.constraints : s)[k] = v; }) }, r.text))] : []));
   numbers(p, new Set(bad.map((x) => x.requirement)));
   renderParts(b); renderChecks(b); renderOthers(); renderFiles();
   draw(b);
@@ -129,7 +141,7 @@ function render() {
 
 function numbers(p, miss) {
   const c = state.spec.constraints;
-  const n = [["cost_usd", "Each", (v) => money(v), "max_budget_usd"], ["time_min", state.spec.vehicle_type === "rover" ? "Driving" : "In the air", (v) => (v > 180 ? `${(v / 60).toFixed(1)} h` : `${Math.round(v)} min`), "min_flight_time_min"],
+  const n = [["cost_usd", "Each", (v) => money(v), "max_budget_usd"], ["time_min", { rover: "Driving", system: "On one charge" }[state.spec.vehicle_type] ?? "In the air", span, "min_flight_time_min"],
     ["auw_g", "Weight", (v) => `${Math.round(v)} g`], ["footprint_mm", "Across", (v) => `${Math.round(v)} mm`, "max_footprint_mm"], ["twr", "Thrust to weight", (v) => `${v.toFixed(1)}×`, "min_thrust_to_weight"],
     ["speed_mps", "Speed", (v) => `${v.toFixed(v < 3 ? 2 : 0)} m/s`, "min_speed_mps"], ["max_slope_deg", "Climbs", (v) => `${v}°`, "max_slope_deg"], ["reach_mm", "Reach", (v) => `${v} mm`, "min_reach_mm"],
     ["payload_full_reach_g", "At full stretch", (v) => `${v} g`, "payload_mass_g"], ["payload_half_reach_g", "At half reach", (v) => `${v} g`]];
@@ -162,7 +174,7 @@ function renderParts(b) {
       h("td", {}, h("a", { href: web(x.url), target: "_blank", rel: "noopener noreferrer" }, x.name),
         h("p", { className: "quiet" }, x.shared ? "One for the whole fleet" : [x.qty > 1 && `${x.qty} per machine`, (fleet > 1 || x.pack_qty > 1) && `buy ${x.pack_qty > 1 ? `${x.packs_for_fleet} ${x.packs_for_fleet > 1 ? "packs" : "pack"} of ${x.pack_qty}` : x.packs_for_fleet}`].filter(Boolean).join(", ").replace(/^b/, "B")),
         h("details", {}, h("summary", {}, guesses.length ? `Source, and ${guesses.length} ${guesses.length > 1 ? "numbers" : "number"} we filled in` : "Source"),
-          h("p", {}, x.source_method === "made" ? `${x.source_quote}. The link says how, and what is still untested.` : `“${x.source_quote}”, ${x.source_method === "page" ? "read on the page." : x.source_method === "drawing" ? "read off the maker’s drawing." : "read through a search engine, because the shop blocks automated reading."}`),
+          h("p", {}, x.source_method === "yours" ? x.source_quote : x.source_method === "made" ? `${x.source_quote}. The link says how, and what is still untested.` : `“${x.source_quote}”, ${x.source_method === "page" ? "read on the page." : x.source_method === "drawing" ? "read off the maker’s drawing." : "read through a search engine, because the shop blocks automated reading."}`),
           guesses.map(([k, t]) => h("p", {}, `${k.replace("specs.", "").replaceAll("_", " ")}: ${t}`)))),
       h("td", { className: "n" }, money(x.fleet_usd), !x.shared && h("button", { type: "button", className: "link", "aria-label": `Leave out ${x.name}`, onclick: () => { state.out.push(x.part_id); state.edited = true; solve({ spec: state.spec }); } }, "Leave out")));
   });
@@ -182,10 +194,10 @@ function renderChecks(b) {
 
 let order = [], placed = () => [];
 function renderSteps(b, made) {
-  const names = Object.fromEntries([...b.bom.map((x) => [x.part_id, x.name]), ...(made?.made ?? []).map((m) => [m.id, m.label])]), name = (id) => names[id] ?? "Drive motors";
+  const names = Object.fromEntries([...b.bom.map((x) => [x.part_id, x.name]), ...b.made.map((m) => [m.id, m.label]), ...(made?.made ?? []).map((m) => [m.id, m.label])]), name = (id) => names[id] ?? "Drive motors";
   order = made?.steps ?? b.steps;
   // What gets printed or ordered first goes on last, so it counts from the last step that names it.
-  const own = new Set((made?.made ?? []).map((m) => m.id)), from = (id) => (own.has(id) ? order.findLastIndex((s) => s.parts.includes(id)) : order.findIndex((s) => s.parts.includes(id))), wired = order.findIndex((s) => s.wires.length);
+  const own = new Set([...b.made, ...(made?.made ?? [])].map((m) => m.id)), from = (id) => (own.has(id) ? order.findLastIndex((s) => s.parts.includes(id)) : order.findIndex((s) => s.parts.includes(id))), wired = order.findIndex((s) => s.wires.length);
   const all = [...new Set(order.flatMap((s) => s.parts))]; placed = (i) => [...all.filter((id) => from(id) <= i), ...(wired >= 0 && wired <= i ? ["wiring"] : [])];
   const slot = `built ${b.key.join(" ")}`, done = new Set(recall(slot)), count = h("span", { className: "quiet" });
   const tally = () => { count.textContent = done.size ? `${done.size} of ${order.length} done` : ""; };
@@ -218,10 +230,10 @@ function renderOthers() {
   $("othersBody").replaceChildren(h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Machine"), ["Each", "Runs", "Weight"].map((t) => h("th", { className: "n" }, t)))),
     h("tbody", {}, state.builds.map((b, i) => h("tr", { className: i === state.at ? "lit" : "" },
       h("td", {}, h("b", {}, b.name), h("p", { className: "quiet" }, i === state.at ? "In view" : other(b)), i !== state.at && h("button", { type: "button", className: "link", "aria-label": `Show ${b.name}`, onclick: () => { state.at = i; state.files = null; render(); loadFiles().catch((e) => say(e.message, true)); } }, "Show this one")),
-      h("td", { className: "n" }, money(b.physics.cost_usd)), h("td", { className: "n" }, b.physics.time_min ? (b.physics.time_min > 180 ? `${(b.physics.time_min / 60).toFixed(1)} h` : `${Math.round(b.physics.time_min)} min`) : ""), h("td", { className: "n" }, `${Math.round(b.physics.auw_g)} g`))))));
+      h("td", { className: "n" }, money(b.physics.cost_usd)), h("td", { className: "n" }, b.physics.time_min ? span(b.physics.time_min) : b.vehicle_type === "system" ? "plugged in" : ""), h("td", { className: "n" }, `${Math.round(b.physics.auw_g)} g`))))));
 }
 
-const ABOUT = { "report.md": "Everything on this page as text", "bom.csv": "Shopping list for a spreadsheet", "wiring.csv": "Every wire, pin to pin", "wiring.svg": "The wiring drawing", "robot.urdf": "Model for ROS, Gazebo and Bonk", "robot.mjcf.xml": "Model for MuJoCo", "ardupilot.param": "Settings for the flight controller", "pins.h": "Pin numbers for your sketch", "verified_build.json": "All data, for other programs" };
+const ABOUT = { "report.md": "Everything on this page as text", "bom.csv": "Shopping list for a spreadsheet", "wiring.csv": "Every wire, pin to pin", "wiring.svg": "The wiring drawing", "robot.urdf": "Model for ROS, Gazebo and Bonk", "robot.mjcf.xml": "Model for MuJoCo", "ardupilot.param": "Settings for the flight controller", "pins.h": "Pin numbers for your sketch", "verified_build.json": "All data, for other programs", "firmware.yaml": "The program. Load it with ESPHome, no coding needed", "secrets.example.yaml": "For your Wi-Fi and a password. Save it as secrets.yaml", "case.stl": "The case, for a 3D printer", "lid.stl": "Its lid, already the right way up for printing" };
 
 function save(name, data, type = "text/plain") { const u = URL.createObjectURL(new Blob([data], { type })), a = h("a", { href: u, download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
 
