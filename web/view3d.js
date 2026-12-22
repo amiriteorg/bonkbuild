@@ -54,13 +54,13 @@ export class View {
       g.add(body); g.rotation.set(...(i.turn ?? [0, 0, 0]).map((d) => (d * Math.PI) / 180)); g.userData = { part: i.part, label: i.label, from: model.shape_from[i.src] };
       this.root.add(g); const pos = new THREE.Vector3(...i.pos); this.items.push({ g, mats, look: "", pos, mid: pos.clone().add(new THREE.Vector3(0, 0, i.mid ?? 0)), part: i.part });
     }
-    this.base = () => ""; this.fit(); return true;
+    this.base = () => ""; this.view = model.view; this.fit(); return true;
   }
 
   place() {
     const c = this.mid;
     for (const { g, pos, mid } of this.items) g.position.set(pos.x + (mid.x - c.x) * 0.55 * this.k, pos.y + (mid.y - c.y) * 0.55 * this.k, pos.z + (mid.z - c.z) * 2.6 * this.k);
-    this.root.position.z = 0; this.root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(this.root); this.root.position.z = -b.min.z; this.box = b; this.wake();
+    this.root.position.z = 0; this.root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(this.root); this.root.position.z = -b.min.z; this.root.updateMatrixWorld(true); this.box = b.translate(this.root.position); this.wake();
   }
 
   /** Stands back just far enough that every corner of every part is in the picture. */
@@ -68,7 +68,7 @@ export class View {
     this.size(); this.still = true;
     this.mid = this.items.reduce((v, i) => v.add(i.mid), new THREE.Vector3()).divideScalar(this.items.length || 1); this.place();
     const size = this.box.getSize(new THREE.Vector3()), r = Math.max(size.x, size.y, size.z) / 2, t = new THREE.Vector3((this.box.min.x + this.box.max.x) / 2, (this.box.min.y + this.box.max.y) / 2, size.z / 2);
-    const back = new THREE.Vector3(0.62, 0.62, 0.47).normalize(), side = new THREE.Vector3(0, 0, 1).cross(back).normalize(), up = back.clone().cross(side), high = Math.tan((this.camera.fov * Math.PI) / 360) * 0.86, wide = high * (this.camera.aspect || 1.6);
+    const back = new THREE.Vector3(...(this.view ?? [0.62, 0.62, 0.47])).normalize(), side = new THREE.Vector3(0, 0, 1).cross(back).normalize(), up = back.clone().cross(side), high = Math.tan((this.camera.fov * Math.PI) / 360) * 0.86, wide = high * (this.camera.aspect || 1.6);
     const seen = []; for (const { g } of this.items) { const b = new THREE.Box3().setFromObject(g); for (let i = 0; i < 8; i++) seen.push(new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z)); }
     let d = 0, sx = [Infinity, -Infinity], sy = [Infinity, -Infinity];
     for (const p of seen) { const q = p.clone().sub(t); sx = [Math.min(sx[0], q.dot(side)), Math.max(sx[1], q.dot(side))]; sy = [Math.min(sy[0], q.dot(up)), Math.max(sy[1], q.dot(up))]; }
@@ -90,7 +90,7 @@ export class View {
     return new GLTFExporter().parseAsync(out, { binary: true });
   }
 
-  explode(k) { this.k = k; this.place(); }
+  explode(k) { this.k = k; if (this.still) this.fit(); else this.place(); }
 
   /** `look` says for a part: "on" stands out, "new" glows a little, "dim" fades, "ghost" isn't there yet, "" is as it is. */
   paint(look) {
