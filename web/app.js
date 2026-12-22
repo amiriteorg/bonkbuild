@@ -1,5 +1,6 @@
 import { design } from "./design.js";
 import { call, warm } from "./engine.js";
+import { prose, reader, readers } from "./reader.js";
 import { editor } from "./system.js";
 
 const $ = (id) => document.getElementById(id);
@@ -188,8 +189,21 @@ function renderChecks(b) {
   const groups = [["mission", "What you asked for"], ["mechanical", "Fit"], ["electrical", "Electronics"], ["physics", "Physics"]], rank = { FAIL: 0, UNKNOWN: 1, WARN: 2 };
   const row = (x) => h("div", { className: `check ${x.status}` }, h("span", { className: "mark" }, MARK[x.status]), h("b", {}, x.label), h("span", {}, x.detail.split("`").map((t, i) => (i % 2 ? h("code", {}, t) : t))));
   const open = b.checks.filter((x) => x.status !== "PASS").sort((x, y) => rank[x.status] - rank[y.status]), fine = b.checks.filter((x) => x.status === "PASS");
-  $("checksBody").replaceChildren(...[open.length && h("h2", {}, b.status === "FEASIBLE" ? "Look at these while building" : "Not solved yet"), ...open.map(row), fine.length && h("h2", {}, `${fine.length} checks passed`),
+  $("checksBody").replaceChildren(...[explain(b), open.length && h("h2", {}, b.status === "FEASIBLE" ? "Look at these while building" : "Not solved yet"), ...open.map(row), fine.length && h("h2", {}, `${fine.length} checks passed`),
     ...groups.flatMap(([g, t]) => { const list = fine.filter((x) => x.group === g); return list.length ? [h("h3", {}, t), ...list.map(row)] : []; })].filter(Boolean));
+}
+
+/** With a language model at hand: the same facts in plain words. The engine throws the text away if it holds a number the build doesn't. */
+function explain(b) {
+  const model = reader();
+  if (b.words) return h("div", { className: "words" }, prose(h, b.words));
+  if (!model || !b.key.length) return null;
+  const note = h("p", { className: "status", role: "status" });
+  const go = h("button", { type: "button", id: "explain", onclick: async () => {
+    go.disabled = true; note.classList.remove("bad"); note.textContent = `${model.label.split(",")[0]} is writing`;
+    try { b.words = (await call({ op: "explain", spec: state.spec, key: b.key, model: model.id })).text; if (b === state.builds[state.at]) renderChecks(b); } catch (e) { note.textContent = e.message; note.classList.add("bad"); go.disabled = false; }
+  } }, "Explain it in plain words");
+  return h("div", { className: "words" }, go, note);
 }
 
 let order = [], placed = () => [];
@@ -269,7 +283,21 @@ function zip(files) {
 
 // ---------------------------------------------------------------------------------- start
 
-function ask(goal, keep = false) { Object.assign(state, { goal, out: [], edited: false }); $("goal").value = goal; return solve({ goal }, keep); }
+/** A link (`keep`) is always read by the built-in reader: opening one shouldn't use up anybody's plan. */
+async function ask(goal, keep = false) {
+  Object.assign(state, { goal, out: [], edited: false }); $("goal").value = goal;
+  const model = keep ? null : reader(), mine = ++turn;
+  if (!model) return solve({ goal }, keep);
+  let spec, trouble;
+  busy(true); say(`${model.label.split(",")[0]} is reading your goal`);
+  try { ({ spec } = await call({ op: "read", goal, model: model.id })); } catch (e) { trouble = e.message; }
+  if (mine !== turn) return true;
+  state.edited = !!spec; // the address then holds what the model understood, so the link shows the same machine without asking it again
+  const ok = await solve(spec ? { spec } : { goal });
+  if (trouble) say(`${trouble.replace(/[.\s]*$/, "")}. So Bonkbuild’s own reader read it.`, true);
+  return ok;
+}
+readers($("readers"), h, () => $("goal").value.trim(), () => { if (state.builds.length) renderChecks(state.builds[state.at]); }).catch((e) => console.error(e));
 $("goalForm").addEventListener("submit", (e) => { e.preventDefault(); const g = $("goal").value.trim(); if (g) ask(g).then(() => { if (innerWidth < 861) $("result").scrollIntoView(); }); });
 $("goal").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("goalForm").requestSubmit(); });
 $("explode").addEventListener("input", (e) => view?.explode(e.target.value / 100));

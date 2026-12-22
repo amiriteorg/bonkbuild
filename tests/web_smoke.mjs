@@ -25,6 +25,9 @@ try {
   await until("the example is there before Python has loaded", h1("This can be built"));
   await until("the engine loads in the tab", `document.getElementById("status").textContent === "Ready"`);
   await until("the design step says it runs on your own computer", `document.getElementById("designBody").textContent.includes("bonkbuild serve")`);
+  await js(`document.querySelector(".plan summary").click(); document.querySelector(".plan p:last-child a").addEventListener("click", (e) => e.preventDefault()); document.querySelector(".plan p:last-child a").click()`);
+  await until("your own plan works on your own computer, and the goal comes along", `document.querySelector(".plan pre").textContent.includes("bonkbuild serve") && /^http:\\/\\/127\\.0\\.0\\.1:8787\\/#goal=Small/.test(document.querySelector(".plan p:last-child a").href)`);
+  await js(`document.querySelector(".plan summary").click()`);
   await js(`document.getElementById("finished").click()`);
   await until("the hosted page can show a finished design", `document.querySelector("#designBody .state")?.textContent === "Machine-checked" && [...document.querySelectorAll("#designBody .pics img")].every((i) => i.naturalWidth > 300) && document.querySelector(".steps").textContent.includes("board")`);
   await js(`document.getElementById("finished").click()`);

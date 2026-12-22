@@ -1,0 +1,59 @@
+// Who reads the goal: the built-in reader, or a language model you already have. Models only run behind `bonkbuild serve`,
+// on your own computer, where your own Claude Code and Codex are signed in. The hosted page never sees a login or a key.
+import { call, warm } from "./engine.js";
+
+const RUN = `uvx --from "bonkbuild[agents] @ git+https://github.com/amiriteorg/bonkbuild" bonkbuild serve`;
+const OWN = { id: "", label: "Bonkbuild’s own reader", lacks: "" };
+let models = [OWN], picked = "";
+try { picked = localStorage.getItem("reader") ?? ""; } catch { /* storage is off */ }
+
+/** The model to use, or null for the built-in reader. */
+export const reader = () => { const m = models.find((x) => x.id === picked); return m?.id && !m.lacks ? m : null; };
+
+export async function readers(root, h, goal, changed) {
+  if ((await warm()) !== "native") return root.replaceChildren(hosted(h, goal));
+  const load = async (req) => { models = [OWN, ...(await call(req)).models]; };
+  await load({ op: "models" });
+
+  const hint = h("div", { className: "hint", id: "readerHint" });
+  const select = h("select", { id: "reader", "aria-describedby": "readerHint", onchange: () => { picked = select.value; try { localStorage.setItem("reader", picked); } catch { /* fine */ } tell(); } });
+  root.replaceChildren(h("label", { htmlFor: "reader" }, "Who reads it"), select, hint);
+  fill(); tell();
+
+  function fill() { select.replaceChildren(...models.map((m) => h("option", { value: m.id, selected: m.id === picked }, m.label))); if (select.value !== picked) picked = select.value; }
+
+  function tell(bad = "") {
+    const m = models.find((x) => x.id === picked) ?? OWN, line = (t, wrong) => h("p", { className: wrong ? "bad" : "", role: wrong ? "alert" : null }, t);
+    changed();
+    if (!m.id) return hint.replaceChildren(line("Looks for words it knows. A language model understands more."));
+    if (!m.lacks) return hint.replaceChildren(line(m.to ? `When you press Build it, your words go to ${m.to}.` : "Your words stay on this computer."));
+    const again = async (req) => { try { await load(req); fill(); tell(); select.focus(); } catch (e) { tell(e.message); } };
+    if (!m.key || !/key/.test(m.lacks)) return hint.replaceChildren(line(m.lacks), h("button", { type: "button", onclick: () => again({ op: "models" }) }, "Check again"));
+    const key = h("input", { type: "password", id: "readerKey", autocomplete: "off", spellcheck: false, onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); use(); } } });
+    const use = () => again({ op: "key", model: m.id, key: key.value });
+    hint.replaceChildren(h("label", { htmlFor: "readerKey" }, "API key"), h("div", { className: "key" }, key, h("button", { type: "button", onclick: use }, "Use it")),
+      bad ? line(bad, true) : line("Stays in the program on this computer until you stop it. It isn’t saved."));
+  }
+}
+
+function hosted(h, goal) {
+  const there = h("a", { href: "http://127.0.0.1:8787/", onclick: () => { there.href = `http://127.0.0.1:8787/#goal=${encodeURIComponent(goal())}`; } }, "open this page there");
+  return h("details", { className: "plan" }, h("summary", {}, "Use your Claude or ChatGPT plan"),
+    h("p", {}, "Your plan works where you are signed in: in Claude Code or Codex on your own computer. Run Bonkbuild there. It needs ", h("a", { href: "https://docs.astral.sh/uv/", target: "_blank", rel: "noopener noreferrer" }, "uv"), "."),
+    h("pre", {}, RUN),
+    h("p", {}, "Then ", there, " and choose who reads your goal. An API key, such as one from DeepSeek, and models in Ollama work there too."));
+}
+
+/** The little Markdown a model writes, as elements. Everything else stays text. */
+export function prose(h, text) {
+  const inline = (t) => t.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((x) => (/^\*\*/.test(x) ? h("b", {}, x.slice(2, -2)) : /^`/.test(x) ? h("code", {}, x.slice(1, -1)) : x));
+  const out = [];
+  let list = null;
+  for (const line of text.split("\n").map((x) => x.trim())) {
+    const item = line.match(/^(?:[-*]|\d+[.)])\s+(.*)/), head = line.match(/^#+\s+(.*)/);
+    if (!line) continue;
+    if (item) { if (!list) out.push(list = h("ul", {})); list.append(h("li", {}, inline(item[1]))); continue; }
+    list = null; out.push(h(head ? "h3" : "p", {}, inline(head?.[1] ?? line)));
+  }
+  return out;
+}

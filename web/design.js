@@ -1,6 +1,7 @@
 // The design stage: how it should look goes in, a board, printed parts, checks and a bench list come out.
 // It needs KiCad, a CAD kernel and a compiler, so it only runs behind `bonkbuild serve`.
 import { call, warm } from "./engine.js";
+import { reader } from "./reader.js";
 
 const RESULT = { pass: ["PASS", "OK"], fail: ["FAIL", "Fails"], "not run": ["UNKNOWN", "Not run"] };
 const FOLDERS = [["", "The machine"], ["board", "Circuit board"], ["print", "Printed parts"], ["model", "3D model"], ["firmware", "Firmware"]];
@@ -39,7 +40,7 @@ export async function design(root, h, { spec, build, onDone }) {
       h("p", {}, "This step draws the circuit board and the printed parts for a drone or rover, checks them and writes the firmware. It uses KiCad and other programs, so it runs on your own computer:"),
       h("pre", {}, `pip install "bonkbuild[design] @ git+https://github.com/amiriteorg/bonkbuild"\nbonkbuild serve`), quiet("Then open the address it prints and come back to this tab.")].filter(Boolean));
   }
-  const w = await call({ op: "workshop", spec, key: build.key });
+  const w = await call({ op: "workshop", spec, key: build.key, model: reader()?.id });
   if (!here()) return;
   if (!w.installed) return root.replaceChildren(h("p", {}, "The design step isn't installed yet. Run this, then start the server again:"), h("pre", {}, `pip install "bonkbuild[design]"`));
   if (!w.covers) return root.replaceChildren(quiet("There is nothing to design for this machine yet. This step covers drones built around a MicoAir743 V2 board with a radio and a compass, and the Romi rover with a TB6612 driver and a lidar."));
@@ -64,7 +65,7 @@ export async function design(root, h, { spec, build, onDone }) {
     e.preventDefault(); go.disabled = true; say("Reading the look"); out.replaceChildren(); onDone(null);
     try {
       const [image, mark] = await Promise.all(["image", "mark"].map((x) => load(form.querySelector(`#${x}`)?.files[0])));
-      const { job } = await call({ op: "design", spec, key: build.key, look: draft.look, image, mark, llm: draft.llm });
+      const { job } = await call({ op: "design", spec, key: build.key, look: draft.look, image, mark, llm: draft.llm, model: reader()?.id });
       jobs.set(id, job); await follow(job);
     } catch (x) { go.disabled = false; say(x.message, true); }
   }
