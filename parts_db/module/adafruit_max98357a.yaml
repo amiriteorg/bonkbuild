@@ -10,7 +10,7 @@ dimensions_mm:
   l: 19.4
   w: 17.8
   h: 11
-provides: [speaker]
+provides: [speaker, music]
 supply:
   v_min: 2.7
   v_max: 5.5
@@ -21,6 +21,63 @@ links:
   role: amplifier
   pins: [BCLK, LRC, DIN]
 specs:
+  esphome_for:
+    music: |
+      i2s_audio:
+        - id: <id>_i2s
+          i2s_lrclk_pin: <pin:LRC>
+          i2s_bclk_pin: <pin:BCLK>
+      speaker:
+        - platform: i2s_audio
+          i2s_audio_id: <id>_i2s
+          dac_type: external
+          i2s_dout_pin: <pin:DIN>
+          sample_rate: 44100
+          channel: mono
+          id: <id>_out
+      media_player:
+        - platform: speaker
+          id: <id>_music
+          name: "Music<#>"
+          buffer_size: 200000
+          volume_initial: 50%
+          announcement_pipeline:
+            speaker: <id>_out
+            format: MP3
+            sample_rate: 44100
+            num_channels: 1
+    music+speaker: |
+      i2s_audio:
+        - id: <id>_i2s
+          i2s_lrclk_pin: <pin:LRC>
+          i2s_bclk_pin: <pin:BCLK>
+      speaker:
+        - platform: i2s_audio
+          i2s_audio_id: <id>_i2s
+          dac_type: external
+          i2s_dout_pin: <pin:DIN>
+          sample_rate: 44100
+          channel: mono
+          id: <id>_out
+        - platform: mixer
+          output_speaker: <id>_out
+          source_speakers:
+            - id: <id>_songs
+            - id: <id>_tones
+      media_player:
+        - platform: speaker
+          id: <id>_music
+          name: "Music<#>"
+          buffer_size: 200000
+          volume_initial: 50%
+          announcement_pipeline:
+            speaker: <id>_songs
+            format: MP3
+            sample_rate: 44100
+            num_channels: 1
+      rtttl:
+        - id: <id>_speaker
+          speaker: <id>_tones
   extra:
     part: adafruit_speaker_3in
     wires: [[speaker +, +], [speaker −, −]]

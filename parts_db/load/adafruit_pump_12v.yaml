@@ -21,6 +21,7 @@ specs:
   v_nom: 12
   ratings:
     ml_min: 100
+notes: ["It comes with two half-meter tubes, about 4 mm outside and 2 mm inside. Measure yours before you buy more hose."]
 sources:
 - url: https://www.adafruit.com/product/1150
   method: page
@@ -46,3 +47,7 @@ sources:
   method: page
   quote: 27mm diameter motor, 72mm total length
   fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/1150
+  method: page
+  quote: 'Uses approx 4mm outer diameter, 2mm inner silicone tubing'
+  fields: [specs]

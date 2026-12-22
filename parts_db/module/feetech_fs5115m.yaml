@@ -1,0 +1,73 @@
+id: feetech_fs5115m
+category: module
+name: FS5115M servo, 14 kg·cm
+manufacturer: Feetech
+vendor_url: https://www.pololu.com/product/3426
+price_usd: 32.06
+price_checked: '2026-12-22'
+mass_g: 62
+dimensions_mm:
+  l: 40.8
+  w: 20.1
+  h: 39
+provides: [servo]
+supply:
+  v_min: 4.8
+  v_max: 6
+  typ_ma: 250
+  peak_ma: 3000
+links:
+- bus: pwm
+  role: servo
+  pins: [orange wire]
+specs:
+  mount: {body_mm: [40.2, 20.2], cut_mm: [40.8, 20.8], holes: [[-24.75, -5], [-24.75, 5], [24.75, -5], [24.75, 5]], hole_mm: 4.4, screws: 4 × M4 × 12 with nuts}
+  place: outside
+  ratings:
+    kgcm: 4.6
+  esphome: |
+    output:
+      - platform: <pwm>
+        id: <id>_out
+    servo:
+      - id: <id>_servo
+        output: <id>_out
+        transition_length: 1s
+    number:
+      - platform: template
+        name: "Servo<#>"
+        id: <id>_servo_target
+        min_value: -100
+        max_value: 100
+        step: 1
+        initial_value: 0
+        optimistic: true
+        set_action:
+          - servo.write:
+              id: <id>_servo
+              level: !lambda "return x / 100.0;"
+assumed:
+  specs.mount: The hole pattern of a standard servo, from the drawing of the FS5103R. Hold yours against it before you print.
+  supply: The page says more than 3 A at 6 V. At 5 V we count 3 A.
+  specs.ratings: A third of the stall torque, so it holds without burning.
+sources:
+- url: https://www.pololu.com/product/3426/specs
+  method: page
+  quote: Unit price (US$) 1 32.06
+  fields: [price_usd]
+- url: https://www.pololu.com/product/3426/specs
+  method: page
+  quote: 'Weight: 62 g'
+  fields: [mass_g]
+- url: https://www.pololu.com/product/3426/specs
+  method: page
+  quote: 'Size: 40.8 × 20.1 × 39 mm'
+  fields: [dimensions_mm]
+- url: https://www.pololu.com/product/3426/specs
+  method: page
+  quote: 'Stall torque @ 4.8V: 14 kg·cm'
+  fields: [specs]
+- url: https://www.pololu.com/product/3426
+  method: page
+  quote: This servo can draw bursts of current in excess of 3 A at 6 V
+  fields: [supply]

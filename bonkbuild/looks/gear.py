@@ -504,6 +504,120 @@ def own(p: Part) -> Pen:
     return o.text("YOURS", min(ln * 0.16, w * 0.3), "black", (0, 0, h + 0.05))
 
 
+def card_reader(p: Part) -> Pen:
+    ln, w, _ = _d(p)
+    o = Pen().box(ln, w, 1.6, "mask_blue", r=2)
+    for k in range(4):  # the antenna is a flat coil on the board
+        a, b = 62 - k * 3, w - 8 - k * 3
+        o.ext(rect(a, b, 3), 1.66, "gold", (ln / 2 - 36, 0, -0.03), [rect(a - 1.4, b - 1.4, 2.4)])
+    o.put(e.qfn(6, 6), (-ln / 2 + 26, 0, 1.6)).put(e.header(8, up=0, down=0.5), (-ln / 2 + 4, 0, 1.6, 0, 0, 90)).put(e.can(4, 2.2), (-ln / 2 + 14, 12, 1.6))
+    return o.box(5, 2.4, 2.2, "black", [[-ln / 2 + 14, -10, 1.6], [-ln / 2 + 14, -15, 1.6]]).text("NFC", 8, "white", (ln / 2 - 36, 0, 1.64))
+
+
+def finger(p: Part) -> Pen:
+    ln, w, h = _d(p)
+    o = Pen().box(ln, w, h - 8, "black", r=2, b=0.6).box(22, w, 8.4 + LID, "black", (ln / 2 - 14, 0, h - 8.4), r=1.5, b=0.4)
+    o.box(18, 14, 0.4, "glass", (ln / 2 - 14, 0, h + LID)).box(16, 12, 0.05, "#7fd1ff", (ln / 2 - 14, 0, h + LID + 0.4))
+    return o.tube([[-ln / 2, 0, 6], [-ln / 2 - 12, 3, 3], [-ln / 2 - 26, 0, 1.4]], 2.4, "white")
+
+
+def infrared(p: Part) -> Pen:
+    o, ln, w, t = _pcb(p, qt=False)
+    bulb = Pen().box(5.6, 4.4, 5, "chip", b=0.4).cyl(4.2, 1.2, "glass", (0, 0, 4.6), b=0.5)
+    return o.put(bulb, (2, 1.5, t)).put(e.xh(3), (-ln / 2 + 4, 0, t, 0, 0, -90)).box(6, 2.6, 1.6, "tin", (ln / 2 - 6, -4, t)).put(e.led("red"), (8, 5, t))
+
+
+def remote(p: Part) -> Pen:
+    ln, w, h = _d(p)
+    o = Pen().box(ln, w, h, "satin", r=4, b=1)
+    for i in range(7):
+        for j in range(3):
+            o.cyl(7, 1, "red" if (i, j) == (0, 0) else "grey", (ln / 2 - 12 - i * 10.4, (j - 1) * 11, h - 0.2), b=0.3)
+    return o
+
+
+def radar(p: Part) -> Pen:
+    ln, w, h = _d(p)
+    o = Pen().box(ln, w, 1.4, "mask_black", r=1).box(0.05, 0.05, 0.05, "gold")
+    for x in (-8, -2.5, 3, 8.5):
+        o.box(3.4, 3.4, 0.08, "gold", [[x, y, 1.4] for y in (-8, -2.6, 2.8, 8.2)])
+    return o.put(e.qfn(5, 5), (12, 0, 1.4)).put(e.header(5, up=0, down=0), (0, -w / 2 + 1.4, h - 2.6))
+
+
+def gas(p: Part) -> Pen:
+    o, _, _, t = _pcb(p, "mask_blue", qt=False)
+    _, _, h = _d(p)
+    o.cyl(9.6, h - t - 1, "tin", (4, 0, t), b=0.6).cyl(6.6, 0.2, "dark", (4, 0, h - 1)).put(e.xh(4), (-13, 0, t, 0, 0, -90))
+    return o.put(e.qfn(4, 4), (-5, 5, t))
+
+
+def gas_big(p: Part) -> Pen:
+    o, _, w, t = _pcb(p, "mask_blue", qt=False)
+    _, _, h = _d(p)
+    o.cyl(20, h - t - 0.6, "white", (3, 0, t), b=0.8).cyl(12, 0.4, "dark", (3, 0, h - 0.7)).put(e.xh(4), (-14, 0, t, 0, 0, -90))
+    return o.text("CO", 4, "dark", (3, 7.6, h - 0.5)).box(5, 3, 2.2, "red", (-12, w / 2 - 5, t))
+
+
+def ph_probe(p: Part) -> Pen:
+    o, ln, _, t = _pcb(p, "mask_blue", qt=False)
+    o.cyl(9.6, 12, "tin", (ln / 2 - 10, 0, 7, 0, 90, 0), b=0.4).put(e.xh(3), (-ln / 2 + 5, 0, t, 0, 0, -90)).put(e.soic(4, 5, 8), (-6, 3, t))
+    o.tube([[ln / 2 + 2, 0, 7], [ln / 2 + 20, 0, 5], [ln / 2 + 28, -20, 3], [ln / 2 + 10, -34, 6]], 3, "black")
+    return o.tube([[ln / 2 + 10, -34, 6], [-ln / 2 - 30, -34, 6]], 12, "clear").tube([[ln / 2 + 12, -34, 6], [ln / 2 - 12, -34, 6]], 13, "black")
+
+
+def paper(p: Part) -> Pen:
+    o, ln, w, t = _pcb(p, "mask_black", qt=False)
+    _, _, h = _d(p)
+    o.box(59, 29, h - t - 0.2, "satin", (0, 2.6, t), b=0.2).box(49, 24, 0.06, "label", (-1.5, 2.6, h - 0.2))
+    z = h - 0.1
+    for i, (a, b) in enumerate((("Air", "21.4 °C"), ("Humidity", "48 %"), ("Soil", "36 %"))):
+        o.text(a, 4, "black", (-14, 10 - i * 7.4, z)).text(b, 4.4, "black", (9, 10 - i * 7.4, z))
+    return o
+
+
+def sense(p: Part) -> Pen:
+    """The small board below, the one with the camera on top."""
+    ln, w, h = _d(p)
+    o = Pen().box(ln, w, 1.2, "mask_black", r=1.8).put(e.usb_c(), (-ln / 2, 0, 1.2, 0, 0, 90)).put(e.shield(12, 13, 2, ("ESP32-S3",), 1.4), (3, 0, 1.2))
+    for x, y, d, c in e.pins([(-ln / 2 + 3 + 2.54 * i, s * (w / 2 - 1.2)) for i in range(7) for s in (-1, 1)]):
+        o.ext(circle(c), 1.26, "gold", (x, y, -0.03), [circle(d)])
+    o.box(ln - 4, 3, 3, "black", (0, 0, 3.6)).box(ln - 0.6, w - 0.6, 1.0, "mask_black", (0, 0, 6.6), r=1.8).box(12, 12, 1.6, "tin", (2, 0, 7.6))
+    return o.box(8.5, 8.5, 2.4, "black", (0, 0, 9.2), b=0.3).cyl(7, h - 11.6, "black", (0, 0, 11.6), b=0.3).cyl(3.6, 0.2, "glass", (0, 0, h - 0.1))
+
+
+def sun_panel(p: Part) -> Pen:
+    ln, w, h = _d(p)
+    o = Pen().box(ln, w, h - 0.4, "black", r=2, b=0.3)
+    nx, ny = max(2, round(ln / 38)), max(2, round(w / 34))
+    a, b = (ln - 8) / nx, (w - 8) / ny
+    for i in range(nx):
+        for j in range(ny):
+            x, y = (i - (nx - 1) / 2) * a, (j - (ny - 1) / 2) * b
+            o.box(a - 1.4, b - 1.4, 0.3, "#1b2b52", (x, y, h - 0.4), r=2).box(0.4, b - 2, 0.05, "tin", [[x + d * a, y, h - 0.1] for d in (-0.25, 0, 0.25)])
+    return o.tube([[-ln / 2 + 2, 0, 1], [-ln / 2 - 14, 4, 1.4], [-ln / 2 - 40, -3, 1.4]], 3, "red")
+
+
+def sun_charger(p: Part) -> Pen:
+    o, ln, w, t = _pcb(p, qt=False)
+    _, _, h = _d(p)
+    o.box(14, 9, h - t, "black", (-ln / 2 + 6, 7, t), b=0.4).cyl(6.4, 0.3, "dark", (-ln / 2 - 1.2, 7, t + 6, 0, 90, 0))
+    o.put(e.usb_c(), (-ln / 2, -7, t, 0, 0, 90)).put(e.xh(2), [[ln / 2 - 4, 6, t, 0, 0, 90], [ln / 2 - 4, -6, t, 0, 0, 90]])
+    return o.put(e.qfn(3, 3), (4, 0, t)).put(e.led("#ffbd2e"), (2, -9, t)).put(e.led(), (6, -9, t))
+
+
+def plug(p: Part) -> Pen:
+    ln, w, h = _d(p)
+    o = Pen().box(16, w, h, "green", (-ln / 2 + 8, 0, 0), b=0.4).cyl(4, 0.3, "tin", [[-ln / 2 + 8, s * 3.6, h - 0.1] for s in (-1, 1)])
+    return o.cyl(10, 11, "black", (-ln / 2 + 16, 0, h / 2, 0, 90, 0), b=0.4).cyl(5.5, 10, "tin", (-ln / 2 + 27, 0, h / 2, 0, 90, 0), b=0.3)
+
+
+def lead(p: Part) -> Pen:
+    ln, _, h = _d(p)
+    o = Pen().cyl(h, 24, "black", [[-ln / 2, 0, h / 2, 0, 90, 0], [ln / 2 - 32, 0, h / 2, 0, 90, 0]], b=0.6)
+    o.cyl(5.5, 9, "tin", (ln / 2 - 9, 0, h / 2, 0, 90, 0), b=0.3)
+    return o.tube([[-ln / 2 + 24, 0, h / 2], [-10, 5, 2], [20, -5, 2], [ln / 2 - 32, 0, h / 2]], 3, "black")
+
+
 LOOKS: dict[str, Callable[[Part], Pen]] = {
     "adafruit_sht41": _sensor(_can(1.6, 1.6, 0.6, 0.7, "chip")),
     "adafruit_bme280": _sensor(_can(2.5, 2.5, 0.95, 0.5)),
@@ -525,6 +639,7 @@ LOOKS: dict[str, Callable[[Part], Pen]] = {
     "adafruit_neopixel_jewel": jewel, "adafruit_neopixel_ring24": pixel_ring, "adafruit_neopixel_strip150": strip,
     "adafruit_mini_relay": relay, "adafruit_rfm95w": lora, "adafruit_pca9685": hub,
     "towerpro_sg92r": _servo("clear_blue", "white"), "towerpro_mg92b": _servo("satin", "brass"), "adafruit_standard_servo": _servo("black", "brass"),
+    "feetech_fs5115m": _servo("black", "brass"),
     "feetech_fs5103r": _servo("black", "white"),
     "adafruit_pump_5v": pump, "adafruit_pump_12v": pump, "adafruit_valve_12v": valve, "adafruit_lock_12v": lock, "adafruit_fan_5v": fan,
     "adafruit_heating_pad": heating, "adafruit_tt_motor": tt_motor, "pololu_37d_30": gearmotor, "pololu_37d_70": gearmotor, "pololu_37d_131": gearmotor,
@@ -534,6 +649,10 @@ LOOKS: dict[str, Callable[[Part], Pen]] = {
     "adafruit_lipo_500": lipo, "adafruit_lipo_2500": lipo, "adafruit_liion_6600": lipo, "adafruit_dc_jack": jack,
     "adafruit_miniboost_5v": _power(), "pololu_u3v16f12": _power("mask_green", 3), "adafruit_mpm3610_5v": _power("mask_blue"),
         "pololu_d36v50f5": _power("mask_green", 9),
+    "adafruit_pn532": card_reader, "adafruit_fingerprint": finger, "adafruit_ir_receiver": infrared, "adafruit_mini_remote": remote,
+    "adafruit_mic_sph0645": _sensor(_can(3.5, 2.7, 1.0), qt=False), "dfrobot_radar_c4001": radar, "dfrobot_mics4514": gas, "dfrobot_co_sensor": gas_big,
+    "dfrobot_ph": ph_probe, "adafruit_epaper_213": paper, "seeed_xiao_s3_sense": sense,
+    "adafruit_bq24074": sun_charger, "adafruit_plug_terminal": plug, "adafruit_solar_adapter": lead,
     "adafruit_feather_s3": feather, "adafruit_qtpy_s3": qtpy, "espressif_devkitc_s3": devkit,
 }  # fmt: skip
 
@@ -541,6 +660,8 @@ LOOKS: dict[str, Callable[[Part], Pen]] = {
 def draw(p: Part) -> Pen | None:
     if p.id.startswith("own_"):
         return own(p)
+    if p.category == "panel":
+        return sun_panel(p)
     if p.id.startswith("glideforce_"):
         return actuator(p)
     return LOOKS[p.id](p) if p.id in LOOKS else None

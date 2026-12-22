@@ -114,7 +114,7 @@ def design(items: list[Item], cables: int) -> Case:
     for i in floor:  # openings are in the left wall, so those rows start there
         i.x, i.y = i.x - x / 2 + 1, i.y - a[1] / 2  # type: ignore[index]
     for i in lid:
-        i.x, i.y = i.x - b[0] / 2, i.y - b[1] / 2  # type: ignore[index]
+        i.x, i.y = i.x - (x / 2 - 2 if any(k.port for k in lid) else b[0] / 2), i.y - b[1] / 2  # type: ignore[index]
     h = max((i.size[2] for i in floor), default=0) + WIRES + max((i.size[2] for i in lid), default=0)
     return Case((round(x, 1), round(y, 1), round(max(h, 14), 1)), items, cables)
 
@@ -159,7 +159,8 @@ def body(c: Case) -> list[tuple[bool, Box]]:
     for i in c.items:
         if i.port:
             w, h = i.port
-            mid = FLOOR + (i.size[2] / 2 if i.port_z is None else i.port_z)
+            under = FLOOR if i.place == "inside" else c.z(i) - i.size[2] / 2
+            mid = under + (i.size[2] / 2 if i.port_z is None else i.port_z)
             z0, z1 = max(FLOOR + 0.4, mid - h / 2), mid + h / 2
             ops.append((False, (-a, i.y - w / 2, z0, -x / 2, i.y + w / 2, z1)))
     n = min(c.cables, max(1, int((y - 2 * POST) // 8)))
@@ -188,7 +189,7 @@ def lid(c: Case) -> list[tuple[bool, Box]]:
     for i in c.items:
         if i.place != "lid":
             continue
-        flip = Item(i.part_id, i.label, i.size, "lid", x=i.x, y=-i.y, turned=i.turned)  # mirrored, because it is printed face down
+        flip = Item(i.part_id, i.label, i.size, "lid", port=i.port, x=i.x, y=-i.y, turned=i.turned)  # mirrored, because it is printed face down
         ops += [(True, k) for k in _corners(flip, LID, LID + min(RIB_H, i.size[2]))]
         if i.window:
             w, d = (i.window[1], i.window[0]) if i.turned else i.window

@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import re
 
-from .functions import CAN_DO, DOES, found
-from .schemas import Constraints, Function, RequirementsSpec, Rule
+from .functions import CAN_DO, DOES, ON_OFF, found
+from .schemas import Also, Constraints, Function, RequirementsSpec, Rule
 
 NUM = r"(\d+(?:[.,]\d+)?)"
 LESS = r"(?:<|≤|under|below|less than|at most|max(?:imum)?(?: of)?|up to|within|smaller than|no more than)\s*"
@@ -228,7 +228,7 @@ WORDS = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
 SPAN = {"s": 1 / 60, "sec": 1 / 60, "min": 1, "h": 60, "hour": 60, "hr": 60, "day": 1440, "week": 10080, "month": 43200, "year": 525600}
 FEELS = {  # what people say instead of a sensor: (function, comparison)
     r"\bdry\b|thirsty|dries out": ("soil", "below"), r"\bhot(?:ter)?\b|\bwarmer\b|too warm|overheat": ("temperature", "above"),
-        r"\bcold(?:er)?\b|freez|\bfrost": ("temperature", "below"),
+        r"\bcold(?:er)?\b|freez|\bfrost": ("temperature", "below"), r"\bdegrees\b|\d ?°": ("temperature", "above"),
     r"\bdark\b|at night|sunset|dusk": ("light", "below"), r"\bbright\b|(?:gets?|is|becomes) light\b|sunrise|dawn|sunny": ("light", "above"),
         r"\bstuffy\b|bad air": ("co2", "above"),
     r"\bdamp\b|\bmuggy\b|steam": ("humidity", "above"), r"\bcode\b": ("keypad", "on"),
@@ -239,13 +239,21 @@ UNDER = r"below|under|less than|drops?|falls?|lower|colder|darker|<|closer|neare
 STOP = r"\bstops?\b|\b(?:turn|switch)(?:es|s)? (?:\w+ ){0,3}off\b|\bshuts?\b"
 USUAL = {"soil": "below", "light": "below", "distance": "below"}
 HOLD = {"pump": 8, "lock": 4, "lights": 60, "buzzer": 3, "speaker": 3, "valve": 600, "servo": 2, "relay": 60, "fan": 600, "spin": 5, "push": 20, "step": 5,
-    "heater": 600}
-NOT_YET = {"A camera": r"camera|\bvideo\b|photo", "A microphone": r"microphone|voice|\bmic\b|speech|noise level", "A fingerprint reader": r"fingerprint",
-    "A card reader": r"\brfid\b|\bnfc\b|key ?card|\btags?\b",
-           "A memory card": r"\bsd card|memory card", "An e-paper screen": r"e-?ink|e-?paper", "Solar power": r"\bsolar",
-               "Gas detection": r"\bgas (?:leak|detector|sensor)|carbon monoxide|propane|methane",
-           "pH": r"\bph\b", "Radar": r"\bradar\b", "Infrared remote": r"infrared remote|\bir remote|tv remote"}  # fmt: skip
-PAIRS = [("soil", "pump"), ("soil", "valve"), ("keypad", "lock"), ("motion", "lights"), ("motion", "buzzer"), ("door", "buzzer"), ("button", "buzzer"),
+    "heater": 600, "music": 600}
+NOT_YET = {"A memory card": r"\bsd card|memory card",
+    "Saving photos and films": r"(?:tak|sav|stor|record|send)\w* (?:me )?(?:a |the )?(?:photo|picture|video|snapshot|film)|"
+        r"time ?lapse",
+    "Recognizing what a camera sees": r"recogni[sz]|(?:face|license plate|object|person) (?:detect|scan)|identif",
+    "Understanding whole sentences": r"voice (?:command|control|assistant)|speech recognition|talk to|chat ?bot",
+    "Recording sound": r"record\w* (?:sound|audio|voice|call)|"
+        r"intercom|voice (?:message|memo)",
+    "Bluetooth sound": r"bluetooth (?:speaker|audio|sound|music|head)"}  # fmt: skip
+LIDS, LEVERS = r"lid|flap|hatch|cover|door|window", r"arm|lever|boom|crank"
+PAIRS = [("soil", "pump"), ("soil", "valve"), ("keypad", "lock"), ("card", "lock"), ("finger", "lock"), ("co", "speaker"), ("co", "buzzer"), ("gas", "speaker"),
+    ("gas", "buzzer"), ("gas", "fan"), ("gas", "push"), ("co", "fan"), ("co", "push"), ("button", "music"), ("remote", "music"), ("remote", "lights"),
+    ("remote", "fan"), ("word", "music"), ("word", "lights"),
+    ("presence", "lights"), ("presence", "fan"), ("loud", "buzzer"), ("loud", "lights"), ("motion", "lights"), ("motion", "buzzer"),
+    ("door", "buzzer"), ("button", "buzzer"),
     ("button", "speaker"),
          ("temperature", "fan"), ("humidity", "fan"), ("co2", "fan"), ("light", "push"), ("light", "lights"), ("co2", "lights"), ("temperature", "heater"),
              ("probe", "heater"),
@@ -281,6 +289,17 @@ def _needs(k: str, t: str) -> dict[str, float]:
         take("kgcm", rf"{NUM} ?n[ ·*-]?m\b", 10.2)
         if k == "spin":
             take("rpm", rf"{NUM} ?rpm")
+        lead = r"(?:weigh\w*|lift\w*|hold\w*|carr\w*|rais\w*) (?:(?:about|up to|around|an?) )*"
+        thing = rf" (?:\w+ )?(?:{LIDS}|{LEVERS}|load|weight|camera|plate)"
+        for unit, scale in ((r"kg\b(?![ ·*-]?cm)", 1), (r"g(?:rams?)?\b", 0.001)):
+            if re.search(r"\blift|\brais", t) or not re.search(r"\bdoor|\bgate|turntable|\bspin|rotat", t):  # those turn level, so nothing pulls on the shaft
+                take("kg", rf"{lead}{NUM} ?{unit}", scale)
+                take("kg", rf"{NUM} ?{unit}{thing}", scale)
+        if "kg" in out:
+            half = 0.5 if re.search(rf"\b(?:{LIDS})\b", t) and not re.search(rf"\b(?:{LEVERS})\b", t) else 1.0  # a lid's weight sits in its middle
+            for unit, scale in ((r"cm\b", 1), (r"mm\b", 0.1)):
+                take("cm", rf"{NUM} ?{unit}(?: away)? (?:from|away|out|radius)", scale)
+                take("cm", rf"{NUM} ?{unit}[ -](?:long|deep|wide|high|tall|{LIDS}|{LEVERS})", scale * half)
     elif k == "push":
         take("kg", rf"{NUM} ?kg\b(?![ ·*-]?cm)")
         take("mm", rf"{NUM} ?mm\b(?! ?/)")
@@ -300,6 +319,8 @@ def _qty(k: str, t: str) -> int:
     units = r"(?!(?:v|volts?|kg|g|a|amps?|w|watts?|mm|cm|m|min\w*|hours?|days?|sec\w*|ppm|ml|percent|degrees|leds?|and|or|with|at|over|every)\b)"
     n = 1
     for m in re.finditer(DOES[k].rx, t):
+        if m[0] == "db":
+            continue
         if before := re.search(rf"(?:^|\s)(\d+|{'|'.join(WORDS)})\s+(?:{units}[a-z-]+\s+){{0,2}}$", t[: m.start()]):
             n = max(n, int(before[1]) if before[1].isdigit() else WORDS[before[1]])
     return min(64, n)
@@ -333,7 +354,7 @@ def _system(t: str) -> RequirementsSpec:
     if not rules:
         rules = _obvious([k for k in does if k != "buzzer" or "speaker" not in does], said, bool(re.search(r"thermostat|heat|boiler|radiator", t)))
     for r in rules:  # "when it gets dark" names no sensor, but it needs one
-        for k in (r.when, r.then):
+        for k in (r.when, r.then, *(a.when for a in r.also)):
             if k in DOES and k not in does:
                 does.append(k)
     drop: set[str] = set()
@@ -345,9 +366,22 @@ def _system(t: str) -> RequirementsSpec:
     if {"speaker", "buzzer"} <= set(does) and not re.search(r"buzz|beep", t):
         drop.add("buzzer")
     does = [k for k in does if k not in drop]
-    rules = list({(r.when, r.is_, r.value, r.then): r for r in rules if r.then not in drop and r.when not in drop}.values())
-    if "color_screen" in does and "screen" in does:
+    rules = [r.model_copy(update={"also": [a for a in r.also if a.when not in drop]}) for r in rules if r.then not in drop and r.when not in drop]
+    rules = list({(r.when, r.is_, r.value, r.then, str(r.also)): r for r in rules}.values())
+    if "screen" in does and {"color_screen", "paper"} & set(does):
         does.remove("screen")
+    if {"music", "speaker"} <= set(does) and not re.search(r"\btones?\b|melody|beep|siren|alarm", t):
+        does.remove("speaker")
+        rules = [r for r in rules if r.then != "speaker"]
+    if {"music", "knob"} <= set(does) and not any(r.when == "knob" for r in rules):
+        rules.append(Rule(when="knob", is_="sets", then="music"))
+    heard = {k for r in rules for k in (r.when, *(a.when for a in r.also))}
+    if "weight" in does and "weight" not in heard and {"servo", "spin", "step", "push"} & set(does) and not re.search(
+        r"\bscale\b|load cell|how heavy|measur|\bweighs? (?:the|my|it|what|each)|weighing", t):
+        does.remove("weight")  # it says how heavy the thing is
+    if "door" in does and "door" not in heard and {"servo", "spin", "push"} & set(does) and not re.search(
+        r"sensor|contact|reed|alarm|(?:is|left) open|warn", t):
+        does.remove("door")  # it is what moves
     if {"door", "lock"} <= set(does) and not re.search(r"door (?:is )?(?:open|sensor|contact|alarm)", t):
         does.remove("door")
 
@@ -361,24 +395,28 @@ def _system(t: str) -> RequirementsSpec:
         rf"years?)\b", t):
         c["min_flight_time_min"] = _minutes(m[1] or str(WORDS[m[2]]), m[3])
 
-    power = "battery" if re.search(r"batter(?:y|ies)|\blipo\b|portable|off[- ]grid|cordless|no (?:outlet|socket|plug)",
+    power = "solar" if re.search(r"\bsolar", t) else "battery" if re.search(r"batter(?:y|ies)|\blipo\b|portable|off[- ]grid|cordless|no (?:outlet|socket|plug)",
         t) and not re.search(r"battery monitor", t) else "any"
     if power == "any" and re.search(r"\busb\b|plug(?:ged|s)? in(?:to)?|wall (?:plug|socket|adapter)|power adapter", t):
         power = "plug"
     every = None
     if m := re.search(rf"(?:measur|report|log|send|check|read|updat|record)\w*[^.;]{{0,40}}?every {NUM}? ?(min|h)\w*", t):
         every = _minutes(m[1] or "1", m[2])
-    elif power == "battery" and does and not any(k in does for k in ("screen", "color_screen", "button", "motion", "door", "keypad", "knob", "joystick",
-        "position")):
+    elif power in ("battery", "solar") and does and not any(k in does for k in ("screen", "color_screen", "button", "motion", "door", "keypad", "knob",
+        "joystick",
+        "position", "presence", "card", "finger", "remote", "word", "camera", "music", "loud", "co", "gas")):
         every = 30.0
         said.append("On a battery it sleeps and wakes up every 30 minutes, so it lasts.")
 
     outside = re.search(r"outdoor|outside|garden|field\b|farm|balcony|greenhouse|\broof|chicken|mailbox|letterbox", t)
+    if power == "solar":
+        outside = True  # that is where the sun is
     inside = re.search(r"indoor|inside|office|\broom|house\b|kitchen|bedroom|class ?room", t)
     missing = [name for name, rx in NOT_YET.items() if re.search(rx, t)]
-    if "speaker" in does and re.search(r"music|bluetooth|spotify|radio|podcast|audio", t):
-        missing.append("Playing music")
-        said.append("The speaker plays tones and simple tunes, not music.")
+    if "music" in does:
+        said.append("It plays MP3 streams from the network, such as internet radio. Spotify only works through Home Assistant.")
+    if "word" in does:
+        said.append("It listens for one fixed phrase, “okay nabu”.")
     said = list(dict.fromkeys(said))
     if not does:
         said.append("We found nothing in there to measure, show, move or switch. Pick it below.")
@@ -410,9 +448,69 @@ def _secs(text: str) -> float | None:
     return round(_minutes(m[1] or "1", m[2]) * 60, 1) if m else None
 
 
+PARTS_OF_DAY = {  # hours, ours
+    r"at night|by night|(?:during|in) the night|overnight": ("night", 22, 6), r"by day\b|daytime|(?:during|in) the day": ("day", 8, 20),
+    r"in the morning|mornings": ("morning", 6, 12), r"in the evening|evenings": ("evening", 18, 23), r"in the afternoon": ("afternoon", 12, 18),
+}  # fmt: skip
+ONLY = (
+    r",? ?\b(?:but |and )?(only (?:if|when|while|at|by|in|between|during|from|after|before)|"
+    r"unless|(?:except|not) (?:when|if|at|between|during|in|after|before|while))\b"
+)
+
+
+def _hour(h: str, m: str | None, half: str | None) -> float:
+    return round((int(h) % 12 + (12 if half == "pm" else 0) if half else int(h)) + int(m or 0) / 60, 4)
+
+
+def _too(text: str, does: list[str], said: list[str], turned: bool = False) -> Also | None:
+    """A condition besides the first one. `turned`: it was introduced with "unless"."""
+    if a := _span(text, does, said, turned):
+        return a
+    k = _hears(text)
+    if k is None:
+        return None
+    if DOES[k].usual is None:
+        no = bool(re.search(r"\bno(?:body|t|r)?\b|\bno one|n't\b|\bclosed\b|\bempty\b|\baway\b", text))
+        return Also(when=k, is_="off" if no != turned else "on") if k in ON_OFF else None
+    way, value, given = _threshold(k, text)
+    if not given and not any(re.search(rx, text) for rx in FEELS):
+        return None
+    if not given and value is not None:
+        said.append(f"{DOES[k].label}: we start with {value:g}{' ' + DOES[k].unit if DOES[k].unit else ''} as the limit.")
+    return Also(when=k, is_=("below" if way == "above" else "above") if turned else way, value=value)  # type: ignore[arg-type]
+
+
+def _span(text: str, does: list[str], said: list[str], turned: bool = False) -> Also | None:
+    """A part of the day."""
+    t = r"(\d{1,2})(?::(\d\d))? ?(am|pm|o'clock)?"
+    span: tuple[float, float] | None = None
+    if m := re.search(rf"\b(?:between|from) {t} ?(?:and|to|until|till|-|–) ?{t}", text):
+        span = _hour(m[1], m[2], m[3] or (m[6] if m[6] == "am" else None)), _hour(m[4], m[5], m[6])
+    elif m := re.search(rf"\bafter {t}(?! ?(?:min|sec|h\b|hour|day))", text):
+        span = _hour(m[1], m[2], m[3]), 24
+    elif m := re.search(rf"\b(?:before|until) {t}(?! ?(?:min|sec|h\b|hour|day))", text):
+        span = 0, _hour(m[1], m[2], m[3])
+    elif not ("light" in does and "night" in text):
+        for rx, (name, a, b) in PARTS_OF_DAY.items():
+            if re.search(rx, text):
+                said.append(f"We read the {name} as {a}:00 to {b}:00.")
+                span = a, b
+                break
+    if span and all(0 <= x <= 24 for x in span):
+        return Also(when="clock", value=span[1] % 24 if turned else span[0], until=(span[0] or 24) if turned else span[1])
+    return None
+
+
 def _rules(part: str, does: list[str], said: list[str]) -> list[Rule]:
     """The rules one sentence states: "when ... , ...", "... when ...", "... at 8:00", "... every 4 hours"."""
     out: list[Rule] = []
+    for m in re.finditer(ONLY, part):  # "..., but only at night". In "water only when it's dry" it is the first condition instead
+        rest = part[m.end() :]
+        more = re.search(r"\b(?:when(?:ever)?|if)\b", rest)  # "only at night, when ..."
+        ends = more.start() if more and "," in rest[: more.start()] else len(rest)
+        first = _rules(f"{part[: m.start()]}{', ' + rest[ends:] if ends < len(rest) else ''}", does, said)
+        if first and (a := _too(m[1].split(" ")[-1] + rest[:ends], does, said, not m[1].startswith("only"))):
+            return [r.model_copy(update={"also": [a]}) if a.when != r.when else r for r in first]
     secs = _secs(part)
     if m := re.search(r"\b(when(?:ever)?|if|once|as soon as|while)\b", part):
         before, after = part[: m.start()], part[m.end() :]
@@ -424,12 +522,31 @@ def _rules(part: str, does: list[str], said: list[str]) -> list[Rule]:
         else:
             verb = re.search(r"\b(?:turn|switch|open|start|run|sound|light|play|pump|water|feed|unlock|beep|buzz|ring|warn|alert)s?\b", after)
             cond, act = (after[: verb.start()], after[verb.start() :]) if verb else (after, before)
+        pieces = [p for p in re.split(r"\band\b|\bwhile\b", cond) if _hears(p) or any(re.search(rx, p) for rx in PARTS_OF_DAY)]
+        heard: list[str] = []
+        both = [(p, a) for p in pieces if (a := _too(p, does, heard))] if len(pieces) > 1 else []
+        extra: list[Also] = []
+        if len({a.when for _, a in both}) > 1:  # what happens comes first, what has to be true meanwhile second
+            both.sort(key=lambda x: (x[1].when == "clock", x[1].when not in ON_OFF or x[1].is_ == "off"))
+            cond, extra = both[0][0], [a for _, a in both[1:]]
+            said += heard
+        elif m := re.search(
+                r"\b(?:between|from|after|before) \d{1,2}(?::\d\d| ?(?:am|pm|o'clock)\b|(?= (?:and|to|until) \d{1,2} ?(?:am|pm|o'clock|:))).*", cond):
+            extra = [a] if (a := _span(m[0], does, said)) else []
+            cond = cond[: m.start()] if _hears(cond[: m.start()]) else cond
         when = _hears(cond)
+        if when and DOES[when].usual is not None and (m := re.search(rf"\bbetween {NUM}(.*?)\band {NUM}(.*)", cond)):  # "between 20 and 30 degrees"
+            low, high = (_threshold(when, f"{way} {n}{m[4] or m[2]}")[1] for way, n in (("above", m[1]), ("below", m[3])))
+            cond = f"{cond[: m.start()]} above {m[1]}{m[4] or m[2]}"
+            if low is not None and high is not None and low < high:
+                extra.append(Also(when=when, is_="below", value=high))
+        if not extra and when in ON_OFF and (a := _span(cond, does, said)):  # "when someone comes at night"
+            extra = [a]
         targets = _can(act) or [k for k in _can(part) if k != when]
         if when:
             for then in targets:
                 if DOES[when].usual is None:
-                    out.append(Rule(when=when, then=then, seconds=secs or HOLD.get(then, 5)))
+                    out.append(Rule(when=when, then=then, seconds=secs or HOLD.get(then, 5), also=extra))
                     continue
                 way, value, given = _threshold(when, cond)
                 if re.search(STOP, act):
@@ -438,7 +555,7 @@ def _rules(part: str, does: list[str], said: list[str]) -> list[Rule]:
                 if not given and value is not None:
                     said.append(f"{DOES[when].label}: we start with {value:g}{' ' + unit if unit else ''} as the limit.")
                 out.append(Rule(when=when, is_=way, value=value, then=then, seconds=secs or (HOLD[then] if then in ("pump", "buzzer", "speaker", "lock")
-                    else None)))  # type: ignore[arg-type]
+                    else None), also=extra))  # type: ignore[arg-type]
         return out
     acts = [k for k in _can(part)]
     hears = next((k for k in found(part) if DOES[k].group in ("sense", "input") and DOES[k].usual is not None), None)

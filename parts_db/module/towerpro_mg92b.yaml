@@ -21,6 +21,7 @@ links:
   role: servo
   pins: [orange wire]
 specs:
+  mount: {body_mm: [23, 12.4], cut_mm: [23.4, 12.8], holes: [[-14, 0], [14, 0]], hole_mm: 2, slot_mm: 1, screws: 2 × M2 × 10 with nuts}
   place: outside
   ratings:
     kgcm: 1.0
@@ -46,6 +47,7 @@ specs:
               id: <id>_servo
               level: !lambda "return x / 100.0;"
 assumed:
+  specs.mount: The holes of a 9 g servo, 28 mm apart. Sellers give different numbers, so they are slots.
   supply: No stall current on the page. This is our allowance for a servo this strong.
   specs.ratings: A third of the stall torque, so it holds without burning.
 sources:

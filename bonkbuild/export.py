@@ -49,13 +49,17 @@ def files(b: VerifiedBuild, db: PartsDB | None = None) -> dict[str, str]:
 
 def _system(b: VerifiedBuild, db: PartsDB) -> dict[str, str]:
     """The program and the case. Nothing here has joints, so there is no model for a simulator."""
-    from . import case, esphome
-    from .vehicles.system import again
+    from . import case, esphome, mount
+    from .vehicles.system import again, mounts
 
     if not b.key:
         return {}
     plan, c = again(b.spec, b.key, db)
     prints = {"case.stl": case.stl(case.mesh(case.body(c)), "case"), "lid.stl": case.stl(case.mesh(case.lid(c)), "lid")}
+    for id, (p, _) in mounts(plan).items():
+        prints[f"mount_{id}.stl"] = case.stl(case.mesh(mount.bracket(p.s.mount)), f"mount_{id}")
+    if any({"servo", "push"} & set(u.does) for u in plan.units):
+        prints["hinge.stl"] = case.stl(case.mesh(mount.hinge()), "hinge")
     return (esphome.firmware(plan, b.name) if b.status == "FEASIBLE" else {}) | prints
 
 

@@ -21,6 +21,7 @@ links:
   role: continuous servo
   pins: [white wire]
 specs:
+  mount: {body_mm: [40.2, 20.2], cut_mm: [40.8, 20.8], holes: [[-24.75, -5], [-24.75, 5], [24.75, -5], [24.75, 5]], hole_mm: 4.4, screws: 4 × M4 × 12 with nuts}
   place: outside
   ratings:
     kgcm: 1.0
@@ -73,4 +74,8 @@ sources:
 - url: https://www.adafruit.com/product/154
   method: page
   quote: ~0.18sec/60°
+  fields: [specs]
+- url: https://cdn-shop.adafruit.com/product-files/154/P154+C50-003+FS5103R+SPEC.pdf
+  method: drawing
+  quote: '49.5, 10, 4-ø4.5, 40.15 × 20.15'
   fields: [specs]

@@ -17,6 +17,7 @@ supply:
   typ_ma: 1500
   peak_ma: 5500
 specs:
+  mount: {body_mm: [36.8, 36.8], cut_mm: [13, 13], cut_at: [0, 7], round: true, holes: [[15.50, 0.00], [7.75, 13.42], [-7.75, 13.42], [-15.50, 0.00], [-7.75, -13.42], [7.75, -13.42]], screws: '6 × M3 × 6, no longer, they would hit the gears'}
   drive: hbridge
   v_nom: 12
   ratings:
@@ -50,4 +51,8 @@ sources:
 - url: https://www.pololu.com/product/4742/specs
   method: page
   quote: 'Stall torque @ 12V: 14 kg·cm'
+  fields: [specs]
+- url: https://www.pololu.com/file/0J1735/37d-metal-gearmotors-dimension-diagram.pdf
+  method: drawing
+  quote: '6×M3, 31.0, 15.5, 7.0, ⌀12.0, ⌀36.8'
   fields: [specs]

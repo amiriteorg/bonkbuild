@@ -22,7 +22,7 @@ specs:
   ratings: {}
 assumed:
   dimensions_mm: Not on the page. Typical for this kind of valve.
-notes: [It needs at least 0.02 MPa of water pressure to open. A tank on a shelf isn't enough.]
+notes: [It needs at least 0.02 MPa of water pressure to open. A tank on a shelf isn't enough., "Both ends have a 1/2 inch thread. Buy two 1/2 inch hose fittings and seal them with PTFE tape."]
 sources:
 - url: https://www.adafruit.com/product/997
   method: page
@@ -40,3 +40,7 @@ sources:
   method: page
   quote: 'Weight: 4.3 oz'
   fields: [mass_g]
+- url: https://www.adafruit.com/product/997
+  method: page
+  quote: 'There are two 1/2" (Nominal non-taped National Pipe) outlets'
+  fields: [specs]

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .db import PartsDB, default_db
-from .functions import known, label
+from .functions import known, label, too
 from .schemas import VerifiedBuild
 from .steps import steps
 from .vehicles.multirotor import FW_NAMES
@@ -89,6 +89,7 @@ def rule_text(spec, r) -> str:
     if r.is_ == "sets":
         return f"{when} turns {then} up and down."
     lead = lead or (f"When {when} is {r.is_} {r.value:g}" if r.value is not None and r.is_ != "on" else f"When {when} says yes")
+    lead += "".join(f", and only if {too(spec, a)}" if a.when != "clock" else f", and only {too(spec, a)}" for a in r.also)
     return f"{lead}: {then}" + (f" for {r.seconds:g} seconds" if r.seconds else "") + "."
 
 

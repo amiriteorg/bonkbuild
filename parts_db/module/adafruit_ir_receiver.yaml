@@ -1,0 +1,82 @@
+id: adafruit_ir_receiver
+category: module
+name: Infrared receiver
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/5939
+price_usd: 4.95
+price_checked: '2026-12-22'
+mass_g: 2.1
+dimensions_mm:
+  l: 25.3
+  w: 17.7
+  h: 7.1
+provides: [remote]
+supply:
+  v_min: 3.0
+  v_max: 5.5
+  typ_ma: 3
+  peak_ma: 10
+links:
+- bus: gpio
+  role: infrared receiver
+  pins: [Signal]
+specs:
+  place: lid
+  window_mm: [10, 10]
+  awake: true
+  extra:
+    part: adafruit_mini_remote
+    wires: []
+  esphome: |
+    remote_receiver:
+      - id: <id>_ir
+        pin:
+          number: <pin:Signal>
+          inverted: true
+        on_nec:
+          then:
+            - if:
+                condition:
+                  lambda: "return (x.address & 0xFF) == 0;"
+                then:
+                  - text_sensor.template.publish: {id: <id>_last, state: !lambda "return to_string(x.command & 0xFF);"}
+                  - if:
+                      condition:
+                        lambda: "return ${remote_button} < 0 || (x.command & 0xFF) == ${remote_button};"
+                      then:
+                        - binary_sensor.template.publish: {id: <id>_remote, state: true}
+                        - delay: 300ms
+                        - binary_sensor.template.publish: {id: <id>_remote, state: false}
+    text_sensor:
+      - platform: template
+        name: "Last remote button<#>"
+        id: <id>_last
+    binary_sensor:
+      - platform: template
+        name: "Remote pressed<#>"
+        id: <id>_remote
+assumed:
+  supply: The page gives no current. This is our allowance.
+notes: [Slide its switch to the receiver that looks out of the lid., 'Any button of the remote works. To pick one, put its number in place of -1 at the
+    top of firmware.yaml. The page of your system shows the number of the last button.']
+sources:
+- url: https://www.adafruit.com/product/5939
+  method: page
+  quote: $4.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/5939
+  method: page
+  quote: 'Product Weight: 2.1g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/5939
+  method: page
+  quote: 'Product Dimensions: 25.3mm x 17.7mm x 7.1mm'
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/5939
+  method: page
+  quote: Power the board by connecting V+ and ground to 3~5VDC
+  fields: [supply]
+- url: https://www.adafruit.com/product/5939
+  method: page
+  quote: The demodulated IR envelope is piped out the Signal pin into your microcontroller
+  fields: [links]

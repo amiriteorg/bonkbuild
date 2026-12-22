@@ -21,6 +21,7 @@ links:
   role: servo
   pins: [orange wire]
 specs:
+  mount: {body_mm: [40.2, 20.2], cut_mm: [40.8, 20.8], holes: [[-24.75, -5], [-24.75, 5], [24.75, -5], [24.75, 5]], hole_mm: 4.4, screws: 4 × M4 × 12 with nuts}
   place: outside
   ratings:
     kgcm: 2.8
@@ -46,6 +47,7 @@ specs:
               id: <id>_servo
               level: !lambda "return x / 100.0;"
 assumed:
+  specs.mount: The hole pattern of a standard servo, from the drawing of the FS5103R. Hold yours against it before you print.
   supply: No stall current on the page. This is our allowance for a servo this strong.
   specs.ratings: A third of the stall torque, so it holds without burning.
   dimensions_mm: The usual size of a standard servo.

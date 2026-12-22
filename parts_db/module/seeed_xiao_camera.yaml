@@ -1,0 +1,40 @@
+id: seeed_xiao_camera
+category: module
+name: Camera on the XIAO Sense board
+manufacturer: Seeed
+vendor_url: https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/
+price_usd: 0
+price_checked: '2026-12-22'
+mass_g: 0
+provides: [camera]
+specs:
+  'on': seeed_xiao_s3_sense
+  psram: true
+  awake: true
+  esphome: |
+    esp32_camera:
+      id: <id>_camera
+      name: "Camera"
+      external_clock: {pin: GPIO10, frequency: 20MHz}
+      i2c_pins: {sda: GPIO40, scl: GPIO39}
+      data_pins: [GPIO15, GPIO17, GPIO18, GPIO16, GPIO14, GPIO12, GPIO11, GPIO48]
+      vsync_pin: GPIO38
+      href_pin: GPIO47
+      pixel_clock_pin: GPIO13
+      resolution: 800x600
+      max_framerate: 5 fps
+      idle_framerate: 0.1 fps
+assumed:
+  price_usd: Comes with the board.
+  mass_g: Comes with the board.
+notes: ['You see its picture in Home Assistant. To see it without, take away the # in front of the last lines of firmware.yaml. Everyone on your Wi-Fi can
+    then look too, there is no password.']
+sources:
+- url: https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/
+  method: page
+  quote: 1x OV5640 camera sensor (fixed-focus)
+  fields: [provides]
+- url: https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/
+  method: page
+  quote: GPIO10 Camera-related clock pin GPIO11 Camera video data pin (Y8) GPIO12 Camera video data pin (Y7) GPIO13 Camera pixel clock pin
+  fields: [specs]

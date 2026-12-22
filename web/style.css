@@ -63,7 +63,8 @@ button:disabled { opacity: .55; cursor: progress; }
 .rule { display: grid; grid-template-columns: 38px 1.35fr 1fr; align-items: center; gap: 7px; padding: 0 0 14px; }
 .rule > span { grid-column: 1; color: var(--dim); font-size: 14px; }
 .rule > .all { grid-column: 2 / -1; }
-.rule > :last-child { grid-column: 2 / -1; justify-self: start; }
+.rule > .link, .rule > .ends { grid-column: 2 / -1; justify-self: start; }
+.rule > .ends { display: flex; gap: 18px; }
 .field.wide { grid-template-columns: 1fr; gap: 5px; }
 .rule .unit, .own .unit, .need .unit { position: relative; }
 .rule .unit input { padding-right: 40px; }

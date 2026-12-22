@@ -10,13 +10,14 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from itertools import product
-from math import ceil, prod
+from math import ceil, floor, prod
 
 from .. import case as box
 from .. import functions as fn
+from .. import mount
 from ..db import PartsDB
 from ..draft import Draft
-from ..schemas import MadePart, Net, Part, RequirementsSpec, Solid
+from ..schemas import Also, MadePart, Net, Part, RequirementsSpec, Solid
 
 LEDC = 8  # PWM channels of an ESP32-S3
 RMT = 4  # its channels for addressable LEDs
@@ -24,8 +25,11 @@ HEADROOM = 0.8
 WIFI_S = 20  # awake for this long to join the Wi-Fi and report
 BED_MM = 210
 NOMINAL = {"3V3": 3.3, "5V": 5.0, "12V": 12.0}
+SUN_H = 1.0  # hours of full sun a day we plan with: a gray winter. Ours, not measured
+CHARGE = 0.85  # share of the panel's current that ends up in the battery
 COMBOS = 48  # sets of parts tried on every controller and every supply
-AIR = {"temperature", "humidity", "co2", "voc", "dust", "pressure"}
+TURNS = ("servo", "spin", "step")
+AIR = {"temperature", "humidity", "co2", "voc", "dust", "pressure", "co", "gas"}
 Row = tuple[Part, str, float, float]  # part, rail, usual mA, extra mA when it starts
 
 
@@ -70,6 +74,9 @@ class Plan:
     hub_addr: int | None = None
     bus2: tuple[str, str] | None = None  # SDA and SCL of a second pair, if it takes one
     jack: Part | None = None
+    charger: Part | None = None  # solar only, with the panel and what joins the two
+    panel: Part | None = None
+    lead: Part | None = None
     main: str = "5V"  # the rail everything comes from
     main_a: float = 0
     problems: list[tuple[str, str, str, str | None]] = field(default_factory=list)  # id, label, text, what to give up
@@ -104,12 +111,12 @@ def _fits(p: Part, f: fn.Function) -> bool:
     if p.id.startswith("own_"):
         return True
     have = p.s.ratings
-    return all(have.get(k, 0) >= v - 1e-9 for k, v in f.needs.items() if k != "leds")
+    return all(have.get(k, 0) >= v - 1e-9 for k, v in fn.pull(f).items() if k != "leds")
 
 
 def _short(p: Part, f: fn.Function) -> float:
     """How far a part is from what was asked, for picking the nearest."""
-    return sum(max(0, 1 - p.s.ratings.get(k, 0) / v) for k, v in f.needs.items() if k != "leds")
+    return sum(max(0, 1 - p.s.ratings.get(k, 0) / v) for k, v in fn.pull(f).items() if k != "leds")
 
 
 def _options(f: fn.Function, spec: RequirementsSpec, db: PartsDB) -> list[Part]:
@@ -156,9 +163,13 @@ def candidates(spec: RequirementsSpec, db: PartsDB, *, invent: bool = False) -> 
     db = fn.known(db, spec)
     if not spec.functions or invent:
         return
-    sources = ([] if spec.power == "battery" else db.of("adapter")) + ([] if spec.power == "plug" else db.of("pack"))
+    sources = ([] if spec.power in ("battery", "solar") else db.of("adapter")) + ([] if spec.power == "plug" else db.of("pack"))
+    extras = {p.s.on for p in db.of("module")}  # controllers with a camera and a microphone on board: only for who wants those
     for parts in _sets(spec, db):
+        used = {p.s.on for p in parts if p.category == "module"}
         for ctrl in db.of("controller"):
+            if ctrl.id in extras - used or not all(_goes_on(p, ctrl, spec) for p in parts):
+                continue
             for src in sources:
                 if src.category == "pack" and ctrl.s.battery is None:
                     continue
@@ -166,6 +177,14 @@ def candidates(spec: RequirementsSpec, db: PartsDB, *, invent: bool = False) -> 
                 if src.category == "adapter" and src.s.out_v > 6 and "12V" not in plan.volts:
                     continue  # nothing in it wants 12 V
                 yield plan.items
+
+
+def _goes_on(p: Part, ctrl: Part, spec: RequirementsSpec) -> bool:
+    """Some parts are soldered to one controller, and some need its extra memory."""
+    if p.category != "module":
+        return True
+    big = p.s.psram or "music" in p.provides and any(f.does == "music" for f in spec.functions)
+    return p.s.on in (None, ctrl.id) and bool(ctrl.s.psram or not big)
 
 
 # ------------------------------------------------------------------------------- planning
@@ -184,6 +203,11 @@ def make(spec: RequirementsSpec, parts: tuple[Part, ...], ctrl: Part, src: Part,
     _addresses(pl)
     _pins(pl, db)
     _tell_apart(pl)
+    if pl.charger:
+        need = average(pl)[0] * 24 / CHARGE / SUN_H
+        panels = sorted(db.of("panel"), key=lambda p: p.s.peak_ma)
+        pl.panel = next((p for p in panels if p.s.peak_ma >= need), panels[-1])
+        pl.lead = db[pl.panel.s.plug]
     count: dict[str, list] = {}
 
     def add(p: Part | None, n: int = 1) -> None:
@@ -192,7 +216,8 @@ def make(spec: RequirementsSpec, parts: tuple[Part, ...], ctrl: Part, src: Part,
 
     add(ctrl)
     add(src)
-    add(pl.jack)
+    for p in (pl.jack, pl.charger, pl.panel, pl.lead):
+        add(p)
     for _, conv, _ in pl.made_from.values():
         add(None if conv is ctrl else conv)
     for u in pl.units:
@@ -244,6 +269,9 @@ def _supplies(pl: Plan, db: PartsDB) -> None:
     if pl.battery:
         pl.main, pl.main_a, pl.volts["BAT"] = "BAT", src.s.max_a, 3.6
         pl.feeds["BAT"] = (c, c.s.battery.pin, "GND")
+        if pl.spec.power == "solar":
+            pl.charger = db["adafruit_bq24074"]
+            pl.main_a = min(pl.main_a, 1.5)  # what its load output gives
     elif src.s.connector == "usb_c":
         pl.main_a, pl.volts["5V"] = min(src.s.out_a, c.s.pass_a + 0.4), 5.0
         pl.feeds["5V"] = (c, c.s.supply_pin, "GND")
@@ -442,7 +470,8 @@ def _name(spec: RequirementsSpec, pl: Plan) -> str:
     words = [fn.label(spec, f.does) for f in _ask(spec)]
     head = ", ".join([words[0], *(w if w.isupper() or w[:3] in ("CO2", "UV") else w[0].lower() + w[1:] for w in words[1:3])]) if words else "Empty"
     more = f" and {len(words) - 3} more" if len(words) > 3 else ""
-    how = "on battery" if pl.battery else "on a USB-C charger" if pl.src.s.connector == "usb_c" else f"on a {pl.src.s.out_v:g} V adapter"
+    how = "on solar power" if pl.charger else "on battery" if pl.battery else "on a USB-C charger" if pl.src.s.connector == "usb_c" else ""
+    how = how or f"on a {pl.src.s.out_v:g} V adapter"
     return f"{head}{more}, {how}"
 
 
@@ -457,7 +486,11 @@ def _check_functions(d: Draft, pl: Plan) -> None:
         d.check(f"do_{key}", "mission", name, "PASS", f"{many}{u.part.name}.", requirement=f"functions:{f.does}")
         if u.part.id.startswith("own_") or f.does not in fn.DOES:
             continue
+        if f.does in TURNS and {"kg", "cm"} & set(f.needs):
+            _check_pull(d, f, u, name)
         for k, v in f.needs.items():
+            if f.does in TURNS and k in ("kg", "cm"):
+                continue
             n = fn.DOES[f.does].needs.get(k)
             if n is None:
                 d.check(f"need_{key}_{k}", "mission", f"{name}: {k}", "UNKNOWN", f"We can't check {k} for this.", requirement=f"needs:{f.does}.{k}")
@@ -479,6 +512,18 @@ def _check_functions(d: Draft, pl: Plan) -> None:
                         requirement=f"needs:{f.does}.{k}")  # fmt: skip
 
 
+def _check_pull(d: Draft, f: fn.Function, u: Unit, name: str) -> None:
+    kg, cm, have = f.needs.get("kg"), f.needs.get("cm"), u.part.s.ratings.get("kgcm")
+    if not (kg and cm) or have is None:
+        text = "Not published for this part." if have is None else f"We also need {'how far that weight sits from the shaft' if kg else 'how much it lifts'}."
+        d.check(f"pull_{f.does}", "mission", f"{name}: the weight on it", "WARN", text)
+        return
+    want, most = kg * cm * fn.SPARE, floor(have / fn.SPARE / cm * 1000) / 1000
+    d.check(f"pull_{f.does}", "mission", f"{name}: the weight on it", "PASS" if have >= want - 1e-9 else "FAIL",
+            f"{kg:g} kg at {cm:g} cm from the shaft pulls with {kg * cm:.3g} kg·cm. To get it moving we count {want:.3g}. {u.part.name} keeps up {have:g}.",
+            value=most, limit=kg, unit="kg", requirement=f"needs:{f.does}.kg")  # fmt: skip
+
+
 def rule_ok(spec: RequirementsSpec, r: fn.Rule) -> str:
     """Empty if the firmware can do it, otherwise why not."""
     have = {f.does for f in spec.functions}
@@ -494,9 +539,25 @@ def rule_ok(spec: RequirementsSpec, r: fn.Rule) -> str:
     if r.when in fn.DOES and r.when not in fn.ON_OFF and fn.DOES[r.when].group not in ("sense", "input"):
         return f"{fn.label(spec, r.when)} doesn't measure anything"
     if r.is_ == "sets":
+        if r.also:
+            return f"{fn.label(spec, r.when)} turns things up and down directly, without a second condition"
         return "" if r.when in fn.DIALS and r.then in fn.FOLLOWS else f"{fn.label(spec, r.when)} can't turn {fn.label(spec, r.then)} up and down"
     if r.value is None and r.when not in fn.ON_OFF and own.get(r.when) != "input":
         return f"{fn.label(spec, r.when)} needs a number to compare with"
+    return next((w for a in r.also if (w := _also_ok(spec, a, own))), "")
+
+
+def _also_ok(spec: RequirementsSpec, a: Also, own: dict[str, str]) -> str:
+    name = fn.label(spec, a.when)
+    if a.when == "clock":
+        return "" if a.value is not None and a.until is not None else "a part of the day needs a start and an end"
+    if a.when not in {f.does for f in spec.functions}:
+        return f"{name} isn't on the list"
+    yes_no = a.when in fn.ON_OFF or own.get(a.when) == "input"
+    if not (yes_no or own.get(a.when) == "analog" or a.when in fn.DOES and fn.DOES[a.when].usual is not None):
+        return f"{name} doesn't measure anything"
+    if yes_no != (a.is_ in ("on", "off")) or not yes_no and a.value is None:
+        return f"{name} needs {'yes or no' if yes_no else 'a number to compare with'}"
     return ""
 
 
@@ -578,6 +639,9 @@ def _check_circuit(d: Draft, pl: Plan) -> None:
     danger = {"heater": "Add a thermal fuse to the heater and never leave it alone", "lock": "Make sure people can always get out when the power fails",
               "push": "Keep fingers out of the way, it doesn't feel them", "relay": "Low voltage only. For mains buy a finished, certified switch",
               "pump": "Keep the electronics higher than the water", "valve": "Keep the electronics higher than the water"}  # fmt: skip
+    danger |= dict.fromkeys(("co", "gas"), "This is no alarm to trust your life to. Buy a certified one as well")
+    danger |= {"card": "The number of a card can be copied, so don't guard anything valuable with it alone", "camera": "Tell people that a camera is running",
+               "word": "Tell people that a microphone is listening"}  # fmt: skip
     say = dict.fromkeys(t for u in pl.units for k, t in danger.items() if k in u.does)
     if say:
         d.check("safety", "mission", "Safety", "WARN", ". ".join(say) + ".")
@@ -616,10 +680,8 @@ def _duty(pl: Plan, u: Unit) -> float:
     return 0.25
 
 
-def _check_time(d: Draft, pl: Plan) -> None:
-    if not pl.battery:
-        d.physics["time_min"] = None
-        return d.check("time", "physics", "Running time", "PASS", "As long as it is plugged in.")
+def average(pl: Plan) -> tuple[float, str]:
+    """What it draws from the battery over the day, in mA, and how that comes about."""
     k = {"3V3": 1.0, "BAT": 1.0} | {r: v[2] for r, v in pl.made_from.items()}
     loads = [u for u in pl.units if u.rail]
     on = sum(u.part.supply.typ_ma * k.get(u.rail, 1) * _duty(pl, u) for u in loads) + pl.ctrl.supply.typ_ma
@@ -637,8 +699,29 @@ def _check_time(d: Draft, pl: Plan) -> None:
         how += f". It can't sleep, because {why[0]} has to stay on"
     if any(_duty(pl, u) < 1 for u in loads):
         how += ". We assume each load runs only as long as its rule needs"
+    return on, how
+
+
+def _check_time(d: Draft, pl: Plan) -> None:
+    if not pl.battery:
+        d.physics["time_min"] = None
+        return d.check("time", "physics", "Running time", "PASS", "As long as it is plugged in.")
+    on, how = average(pl)
     minutes = pl.src.s.capacity_mah * 0.85 / on * 60
-    return d.check_time(minutes, how + ". Estimate, give or take 30 %.")
+    if pl.panel is None:
+        return d.check_time(minutes, how + ". Estimate, give or take 30 %.")
+    hours, days = on * 24 / CHARGE / pl.panel.s.peak_ma, minutes / 1440
+    text = (
+        f"{how}. The panel gives a day's use back in {hours:.1f} hours of full sun, and without any sun the battery lasts {days:.1f} days. "
+        f"We plan with {SUN_H:g} hour a day, which is a gray winter. Estimate, give or take 30 %."
+    )
+    if hours <= SUN_H * 1.02:
+        status = "PASS" if days >= 3 else "WARN"
+    else:
+        status = "WARN" if hours <= 3 else "FAIL"
+        text += " It will run dry in winter." if status == "WARN" else " That is more than the sun gives on most days."
+    d.physics["time_min"] = None if hours <= 3 else round(minutes, 1)
+    d.check("time", "physics", "Running on the sun", status, text, value=round(hours, 1), limit=SUN_H, unit="h of sun")
 
 
 # ------------------------------------------------------------------------------------ case
@@ -662,12 +745,17 @@ def _items(pl: Plan, db: PartsDB) -> tuple[list[box.Item], list[tuple[Part, str]
             inside.append(box.Item(p.id, p.name + mark, (long, w, m.h), place, window=window, port=port, vent=vent))  # type: ignore[arg-type]
 
     usb = pl.ctrl.s.usb_mm or (13, 8, None)
-    put(pl.ctrl, port=usb[:2])
+    eye = any("camera" in u.does and u.part.s.on for u in pl.units)  # then the whole board hangs in the lid and looks out
+    put(pl.ctrl, pl.ctrl.s.place if eye else "inside", port=usb[:2], window=pl.ctrl.s.window_mm if eye else None)
     inside[-1].port_z = usb[2]
     if pl.jack:
         put(pl.jack, port=(12, 12))
     if pl.battery:
         put(pl.src)
+    if pl.charger and pl.panel and pl.lead:
+        put(pl.charger, port=(12, 12))
+        put(pl.panel, "outside")
+        put(pl.lead, "outside")
     for _, conv, _ in pl.made_from.values():
         if conv is not pl.ctrl:
             put(conv)
@@ -706,12 +794,15 @@ def _check_case(d: Draft, pl: Plan) -> None:
         d.solids.append(Solid(part_id=i.part_id, label=i.label, shape="box", size=i.size, pos=(i.x, i.y, c.z(i)), yaw_deg=90 if i.turned else 0,
                               mass_g=by[i.part_id].mass_g or 0))  # fmt: skip
     at, col, row = x / 2 + 25, 0.0, -y / 2
-    for p, name in outside:  # beside it, in columns
-        m = p.dimensions_mm
-        long, w = min(m.l, 180), min(m.w, 180)
+    beside = [(p.id, name, (p.dimensions_mm.l, p.dimensions_mm.w, p.dimensions_mm.h), p.mass_g or 0) for p, name in outside]
+    for id, (p, n) in mounts(pl).items():
+        ops = mount.stands(p.s.mount)
+        beside += [(f"mount_{id}", f"Bracket for {p.name}", mount.size(ops), mount.mass_g(ops))] * n
+    for id, name, (long, w, h), grams in beside:  # in columns
+        long, w = min(long, 180), min(w, 180)
         if row > -y / 2 and row + w > max(y / 2, 60):
             at, row, col = at + col + 12, -y / 2, 0.0
-        d.solids.append(Solid(part_id=p.id, label=name, shape="box", size=(long, w, m.h), pos=(at + long / 2, row + w / 2, m.h / 2), mass_g=p.mass_g or 0))
+        d.solids.append(Solid(part_id=id, label=name, shape="box", size=(long, w, h), pos=(at + long / 2, row + w / 2, h / 2), mass_g=grams))
         row, col = row + w + 10, max(col, long)
     d.physics["auw_g"] = round(c.mass_g + sum((p.mass_g or 0) * n for p, n in pl.items))
     d.physics["height_mm"] = round(z)
@@ -733,8 +824,45 @@ def _check_case(d: Draft, pl: Plan) -> None:
             "WARN",
             "The controller warms the air in the case. Compare with a thermometer once and set the difference in the firmware.",
         )
-    if any({"servo", "spin", "step", "push"} & set(u.does) for u in pl.units):
-        d.check("structure", "mechanical", "What it moves", "WARN", "We check the motor and its power. The frame, hinges and couplings are yours to build.")
+    _check_mounts(d, pl)
+
+
+def mounts(pl: Plan) -> dict[str, tuple[Part, int]]:
+    """Every motor that gets a bracket, and how many of them there are."""
+    out: dict[str, tuple[Part, int]] = {}
+    for u in pl.units:
+        if u.part.category in ("module", "load") and mount.of(u.part):
+            out[u.part.id] = (u.part, out.get(u.part.id, (u.part, 0))[1] + 1)
+    return out
+
+
+def _check_mounts(d: Draft, pl: Plan) -> None:
+    held = mounts(pl)
+    for id, (p, n) in held.items():
+        m = p.s.mount
+        mpa = mount.stress_mpa(m, p.s.ratings.get("kgcm", 0))
+        d.made.parts.append(
+            MadePart(id=f"mount_{id}", label=f"{f'{n} brackets' if n > 1 else 'Bracket'} for {p.name}", process="3D print", material="PLA",
+                     mass_g=round(n * mount.mass_g(mount.bracket(m)), 1),
+                     how=[f"Print mount_{id}.stl lying as it is, without supports{f', {n} times' if n > 1 else ''}.", f"Holds the motor with {m.screws}."])
+        )  # fmt: skip
+        warm = " Stepper motors get hot, so print it in PETG." if "step" in p.provides else ""
+        d.check(f"mount_{id}", "mechanical", f"Bracket: {p.name}", "PASS" if mpa <= mount.LAYERS_MPA else "FAIL",
+                f"Even with the motor blocked, the bracket feels {mpa:.2g} MPa. We count on {mount.LAYERS_MPA:g} between printed layers. "
+                f"It takes {m.screws}.{warm}", value=round(mpa, 2), limit=mount.LAYERS_MPA, unit="MPa")  # fmt: skip
+    does = {k for u in pl.units for k in u.does}
+    if not {"servo", "spin", "step", "push"} & does:
+        return
+    text = "The bracket for the motor is in the print files. " if len(held) == 1 else "The brackets for the motors are in the print files. " if held else ""
+    if {"servo", "push"} & does:
+        text += "hinge.stl is a hinge for a lid or a flap. "
+    if "push" in does:
+        text += "The rod has a hole for a bolt at each end, so it can swing with what it pushes. "
+    asked = {f.does: f.needs for f in d.spec.functions}
+    loose = [fn.DOES[k].label.lower() for k in TURNS if k in does and not {"kg", "kgcm"} & set(asked.get(k, {}))]
+    if loose:
+        text += "If it lifts something, enter the weight, and we pick a motor for it. "
+    d.check("structure", "mechanical", "What it moves", "WARN", text + "The frame around it is yours to build, and we can't check that.")
 
 
 class _DB:
@@ -767,16 +895,15 @@ def groups(pl: Plan, db: PartsDB) -> dict[str, list[Net]]:
         net(rail, who, plus, p, pin + mark, "power", note)
         net("GND", who, minus, p, gnd + mark, "ground")
 
-    if pl.battery:
-        net(
-            "BAT",
-            pl.src,
-            "plug",
-            c,
-            f"battery socket ({c.s.battery.connector})",
-            "power",
-            "check plus and minus first, plugs of other makers are often swapped",
-        )
+    swap, sock = "check plus and minus first, plugs of other makers are often swapped", f"battery socket ({c.s.battery.connector})" if pl.battery else ""
+    if pl.charger and pl.panel and pl.lead:
+        net("SUN", pl.panel, "+", pl.lead, "+", "power")
+        net("GND", pl.panel, "−", pl.lead, "−", "ground")
+        net("SUN", pl.lead, "plug", pl.charger, "DC socket", "power")
+        net("CELL", pl.src, "plug", pl.charger, "Lipo Batt socket", "power", swap)
+        net("BAT", pl.charger, "Load Out socket", c, sock, "power", "pull it before you plug in USB")
+    elif pl.battery:
+        net("BAT", pl.src, "plug", c, sock, "power", swap)
     elif pl.jack:
         net(pl.main, pl.src, "plug", pl.jack, "socket", "power")
     else:

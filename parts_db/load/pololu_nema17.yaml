@@ -17,6 +17,7 @@ supply:
   typ_ma: 900
   peak_ma: 1700
 specs:
+  mount: {body_mm: [42.3, 42.3], cut_mm: [23, 23], round: true, holes: [[-15.5, -15.5], [-15.5, 15.5], [15.5, -15.5], [15.5, 15.5]], screws: 4 × M3 × 8}
   drive: stepper
   v_nom: 12
   ratings:
@@ -47,4 +48,8 @@ sources:
 - url: https://www.pololu.com/product/2267/specs
   method: page
   quote: 1.7 A/Phase
+  fields: [specs]
+- url: https://www.pololu.com/file/0J714/SY42STH38-1684A.pdf
+  method: drawing
+  quote: '31±0.2, φ22, 42.3Max'
   fields: [specs]

@@ -1,0 +1,60 @@
+id: dfrobot_radar_c4001
+category: module
+name: 24 GHz radar for people
+manufacturer: DFRobot
+vendor_url: https://www.dfrobot.com/product-2793.html
+price_usd: 13.9
+price_checked: '2026-12-22'
+mass_g: 5
+dimensions_mm:
+  l: 30
+  w: 26
+  h: 5
+provides: [presence]
+supply:
+  v_min: 3.3
+  v_max: 5.5
+  typ_ma: 80
+  peak_ma: 120
+links:
+- bus: gpio
+  role: radar
+  pins: [OUT]
+specs:
+  place: lid
+  awake: true
+  ratings:
+    max_m: 16
+  esphome: |
+    binary_sensor:
+      - platform: gpio
+        pin: <pin:OUT>
+        name: "Someone there<#>"
+        id: <id>_presence
+        device_class: occupancy
+assumed:
+  mass_g: Adafruit prints no weight. Typical for a board this size.
+  supply: The page gives no current. Its older sister is listed with 90 mA.
+  dimensions_mm: The height is ours.
+notes: ['It sees through the plastic of the case, so it needs no opening. Metal in front of it blinds it.']
+sources:
+- url: https://www.dfrobot.com/product-2793.html
+  method: page
+  quote: $13.90
+  fields: [price_usd]
+- url: https://www.dfrobot.com/product-2793.html
+  method: page
+  quote: 'Operating Voltage: 3.3V / 5V'
+  fields: [supply]
+- url: https://www.dfrobot.com/product-2793.html
+  method: page
+  quote: 'Human Presence Detection Range: 16m'
+  fields: [specs]
+- url: https://www.dfrobot.com/product-2793.html
+  method: page
+  quote: 'Dimensions: 26mm x 30mm'
+  fields: [dimensions_mm]
+- url: https://www.dfrobot.com/product-2793.html
+  method: page
+  quote: 'Communication: I/O, UART'
+  fields: [links]

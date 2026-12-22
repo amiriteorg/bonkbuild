@@ -17,6 +17,7 @@ supply:
   typ_ma: 400
   peak_ma: 700
 specs:
+  mount: {body_mm: [42.3, 42.3], cut_mm: [23, 23], round: true, holes: [[-15.5, -15.5], [-15.5, 15.5], [15.5, -15.5], [15.5, 15.5]], screws: 4 × M3 × 8}
   drive: stepper
   v_nom: 12
   ratings:
@@ -48,4 +49,8 @@ sources:
 - url: https://www.adafruit.com/product/324
   method: page
   quote: 20 N*cm
+  fields: [specs]
+- url: https://www.adafruit.com/product/324
+  method: page
+  quote: '31mm/1.22" square mounting holes, 3mm metric screws (M3)'
   fields: [specs]

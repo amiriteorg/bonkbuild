@@ -1,0 +1,82 @@
+id: seeed_xiao_s3_sense
+category: controller
+name: XIAO ESP32-S3 Sense
+manufacturer: Seeed
+vendor_url: https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/
+price_usd: 19.9
+price_checked: '2026-12-22'
+mass_g: 6.6
+dimensions_mm:
+  l: 21
+  w: 17.8
+  h: 15
+provides: [wifi, ble]
+supply:
+  v_min: 4.5
+  v_max: 5.5
+  typ_ma: 140
+  peak_ma: 350
+  sleep_ma: 3.0
+rails:
+- name: 3V3
+  v: 3.3
+  max_ma: 300
+i2c:
+- name: I2C
+  sda: GPIO5
+  scl: GPIO6
+specs:
+  gpio: [GPIO1, GPIO2, GPIO3, GPIO4, GPIO43, GPIO44]
+  adc: [GPIO1, GPIO2, GPIO3, GPIO4]
+  spi:
+    clk: GPIO7
+    mosi: GPIO9
+    miso: GPIO8
+  board: seeed_xiao_esp32s3
+  supply_pin: 5V
+  pass_a: 0.5
+  psram: octal
+  battery:
+    pin: BAT
+    connector: two pads underneath, solder a JST PH socket on
+    charges: true
+  sleep_ma: 3.0
+  place: lid
+  window_mm: [14, 12]
+  usb_mm: [13, 8, 2.8]
+assumed:
+  mass_g: No weight on the page. A guess.
+  specs.window_mm: The page doesn't say where exactly the camera sits, so the opening is larger than its lens.
+  specs.usb_mm: The socket is on the lower of the two boards.
+  rails: Our allowance, with the camera on the same regulator.
+  specs.pass_a: How much 5 V may pass through the board from its own USB socket. Our limit.
+notes: ['Screw its small antenna on, or it has no Wi-Fi.', Leave its memory card slot empty when a screen or a radio is connected. They share pins.]
+sources:
+- url: https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/
+  method: page
+  quote: 21 x 17.8 x 15mm (with expansion board)
+  fields: [dimensions_mm]
+- url: https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/
+  method: page
+  quote: On-chip 8MB PSRAM & 8MB Flash
+  fields: [specs]
+- url: https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/
+  method: page
+  quote: 'Average power Consumption: 5V/~140mA -- Peak power consumption(Image Capture): 5V/~347mA'
+  fields: [supply]
+- url: https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/
+  method: page
+  quote: 'Deep Sleep Mode: 3mA'
+  fields: [specs]
+- url: https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/
+  method: page
+  quote: D4 Analog, SDA GPIO5 TOUCH5 GPIO, I2C Data, ADC D5 Analog, SCL GPIO6
+  fields: [i2c]
+- url: https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/
+  method: page
+  quote: D8 Analog, SCK GPIO7 TOUCH7 GPIO, SPI Clock, ADC D9 Analog, MISO GPIO8 TOUCH8 GPIO, SPI Data, ADC D10 Analog, MOSI GPIO9
+  fields: [specs]
+- url: https://files.seeedstudio.com/Bazaar/product_pdf/102010635.pdf
+  method: drawing
+  quote: $19.90(Excl. VAT)
+  fields: [price_usd]

@@ -1,19 +1,20 @@
 """Any small machine: what it must do goes in, parts, a circuit, a case and firmware come out."""
 
+import math
 import re
 from collections import Counter
 
 import pytest
 import yaml
 
-from bonkbuild import case, esphome, mech
+from bonkbuild import case, esphome, mech, mount
 from bonkbuild import functions as fn
 from bonkbuild.db import default_db
 from bonkbuild.export import files
 from bonkbuild.intake import parse_goal
 from bonkbuild.looks import scene
-from bonkbuild.report import verdict
-from bonkbuild.schemas import Constraints, Function, OwnPart, RequirementsSpec, Rule
+from bonkbuild.report import rule_text, verdict
+from bonkbuild.schemas import Also, Constraints, Function, OwnPart, RequirementsSpec, Rule
 from bonkbuild.solver import solve
 from bonkbuild.steps import steps
 from bonkbuild.vehicles.system import again
@@ -29,6 +30,7 @@ def spec(*names, **kw):
     return RequirementsSpec(vehicle_type="system", functions=F(*names), **kw)
 
 
+NIGHT = Also(when="clock", value=22, until=6)
 SYSTEMS = {
     "waterer": spec("soil", "pump", rules=[Rule(when="soil", is_="below", value=35, then="pump", seconds=8)], power="battery", report_every_min=60),
     "co2": spec("co2", "temperature", "screen", "lights", rules=[Rule(when="co2", is_="above", value=1200, then="lights")]),
@@ -39,6 +41,15 @@ SYSTEMS = {
     "conveyor": spec(("spin", 1, {"kgcm": 5, "rpm": 60}), "distance", rules=[Rule(when="distance", is_="above", value=0.1, then="spin")]),
     "coop": spec(("push", 1, {"kg": 10, "mm": 200}), "light", rules=[Rule(when="light", is_="above", value=50, then="push")]),
     "dials": spec("knob", "lights", "joystick", ("servo", 2), rules=[Rule(when="knob", is_="sets", then="lights"), Rule(when="joystick", is_="sets", then="servo")]),
+    "door": spec("card", "finger", "remote", "lock", "buzzer", rules=[Rule(when="card", then="lock", seconds=4), Rule(when="finger", then="lock", seconds=4), Rule(when="remote", then="buzzer")]),
+    "ears": spec("loud", "word", "music", "button", "lights", rules=[Rule(when="word", then="lights", seconds=60), Rule(when="loud", is_="above", value=80, then="lights"), Rule(when="button", then="music", seconds=600)]),
+    "eye": spec("camera", "presence"),
+    "gases": spec("co", "gas", "ph", "speaker", rules=[Rule(when="co", is_="above", value=30, then="speaker", seconds=3)]),
+    "paper": spec("paper", "temperature", power="battery", report_every_min=30),
+    "sun": spec("soil", "pump", rules=[Rule(when="soil", is_="below", value=35, then="pump", seconds=8, also=[NIGHT])], power="solar", report_every_min=60),
+    "hall": spec("motion", "light", "lights", "buzzer", "door", rules=[Rule(when="motion", then="lights", seconds=60, also=[Also(when="light", is_="below", value=50)]),
+                 Rule(when="door", then="buzzer", also=[Also(when="motion", is_="off"), NIGHT])]),
+    "lid": spec(("servo", 1, {"kg": 0.3, "cm": 10}), "button", rules=[Rule(when="button", then="servo", seconds=2)]),
     "much": spec("color_screen", "lora", "position", "fan", "heater", "speaker", "hot", "relay", "weight", "dust", "voc", "light", "probe"),
     "own": spec("own:my_fan", "own:float_switch", "temperature", rules=[Rule(when="own:float_switch", then="own:my_fan")],
                 own_parts=[OwnPart(name="My fan", v_min=10, v_max=13, ma=300, connects="on_off"), OwnPart(name="Float switch", v_min=3, v_max=5, ma=3, connects="input")]),
@@ -151,8 +162,8 @@ def test_the_case_opens_where_it_must(made):
     for b in made.values():
         c, body, _ = cuts(b)
         for i in (i for i in c.items if i.port):
-            usb = getattr(DB.parts[i.part_id].specs, "usb_mm", None)
-            z = case.FLOOR + (usb[2] if usb else i.size[2] / 2)
+            usb = getattr(DB.parts[i.part_id].s, "usb_mm", None)
+            z = (case.FLOOR if i.place == "inside" else c.z(i) - i.size[2] / 2) + (usb[2] if usb else i.size[2] / 2)
             assert any(o[0] == pytest.approx(-c.inner[0] / 2 - case.WALL) and o[1] < i.y < o[4] and o[2] < z < o[5] and o[5] >= z + i.port[1] / 2 - 0.1 for o in body), (
                 f"{b.name}: the plug can't reach the {i.label}"
             )
@@ -181,7 +192,9 @@ def test_the_firmware_is_whole(one):
 def test_firmware_and_wiring_name_the_same_pins(one):
     wired = {p for n in one.nets for p in re.findall(r"GPIO\d+", f"{n.from_pin} {n.to_pin}")}
     coded = set(re.findall(r"GPIO\d+", re.sub(r"#.*", "", firmware(one)["firmware.yaml"])))
-    own = {again(one.spec, one.key, DB)[0].ctrl.s.gate}  # a switch on the controller board itself
+    pl = again(one.spec, one.key, DB)[0]
+    there = " ".join(str(u.part.s.model_dump()) for u in pl.units if u.part.category == "module" and u.part.s.on)
+    own = {pl.ctrl.s.gate, *re.findall(r"GPIO\d+", there)}  # a switch on the controller board itself, and the parts soldered to it
     assert coded - own <= wired, f"in the firmware but not wired: {coded - own - wired}"
 
 
@@ -324,9 +337,9 @@ def test_sentences(goal, does, rules):
 
 
 def test_what_we_lack_is_said_up_front():
-    s = parse_goal("a security camera with motion detection")
-    assert s.missing == ["A camera"] and [f.does for f in s.functions] == ["motion"]
-    assert verdict(solve(s)[0]).startswith("This can be built, but without a camera")
+    s = parse_goal("a security camera with motion detection that records videos on a memory card")
+    assert s.missing == ["A memory card", "Saving photos and films"] and {f.does for f in s.functions} == {"camera", "motion"}
+    assert verdict(solve(s)[0]).startswith("This can be built, but without a memory card")
 
 
 @pytest.mark.parametrize(
@@ -348,6 +361,150 @@ def test_every_function_has_a_part_and_code():
 
 
 def test_parts_that_need_each_other_exist():
-    for p in DB.parts.values():
-        for e in getattr(p.specs, "extra", None) or []:
-            assert e.part in DB.parts, f"{p.id} wants {e.part}"
+    need = [(p.id, p.s.extra.part) for p in DB.of("module") if p.s.extra]
+    assert need and all(part in DB.parts for _, part in need), need
+
+
+# ------------------------------------------------------------------------- a second condition
+
+
+CONDITIONS = [
+    ("Beep when the door opens after 22:00", ("door", "buzzer"), [("clock", "on", 22, 24)]),
+    ("Turn on the light when someone walks by and it's dark", ("motion", "lights"), [("light", "below", 50, None)]),
+    ("Water the plants when the soil is dry except between 10 and 18", ("soil", "pump"), [("clock", "on", 18, 10)]),
+    ("Turn on the fan when it's hotter than 26 degrees unless the window is open", ("temperature", "fan"), [("door", "off", None, None)]),
+    ("Turn on the fan when the temperature is between 20 and 30 degrees", ("temperature", "fan"), [("temperature", "below", 30, None)]),
+    ("Heat when it is below 5 degrees and nobody is in the room", ("temperature", "heater"), [("presence", "off", None, None)]),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("goal", "what", "also"), CONDITIONS, ids=[g[:30] for g, *_ in CONDITIONS])
+def test_sentences_with_two_conditions(goal, what, also):
+    (r,) = parse_goal(goal).rules
+    assert (r.when, r.then) == what and [(a.when, a.is_, a.value, a.until) for a in r.also] == also
+
+
+def test_the_firmware_checks_the_second_condition(made):
+    text = firmware(made["hall"])["firmware.yaml"]
+    assert "< 50.0f" in text and ">= 1320 ||" in text and "< 360" in text
+    assert "and only if" in rule_text(made["hall"].spec, made["hall"].spec.rules[0]) and "between 22:00 and 6:00" in rule_text(made["hall"].spec, made["hall"].spec.rules[1])
+    assert "sntp" in text, "a time of day needs a clock"
+
+
+def test_every_time_of_day_sits_under_one_clock():
+    """ESPHome refuses a second one with another name."""
+    b = solve(spec("servo", rules=[Rule(when="clock", value=7, then="servo", seconds=2), Rule(when="clock", value=18.5, then="servo", seconds=2, also=[Also(when="clock", value=8, until=20)])]))[0]
+    (clock,) = yaml.load(firmware(b)["firmware.yaml"], Loose)["time"]
+    assert [(t["hours"], t["minutes"]) for t in clock["on_time"]] == [(7, 0), (18, 30)]
+
+
+def test_long_names_stay_within_what_esphome_takes():
+    s = spec("own:f", "door", "temperature", "humidity", own_parts=[OwnPart(name="ф" * 80, v_min=4, v_max=6, ma=100, connects="on_off")])
+    s.functions[0].does = "own:" + s.own_parts[0].slug
+    s.rules = [Rule(when="door", then=s.functions[0].does, also=[Also(when="temperature", is_="above", value=26.5), Also(when="humidity", is_="below", value=80), NIGHT])]
+    names = re.findall(r'name: "([^"]*)"', firmware(solve(s)[0])["firmware.yaml"])
+    assert any(n.endswith("…") for n in names) and max(len(n.encode()) for n in names) <= 120
+
+
+def test_until_midnight_ends_at_midnight():
+    b = solve(spec("door", "buzzer", rules=[Rule(when="door", then="buzzer", also=[Also(when="clock", value=22, until=24)])]))[0]
+    text = firmware(b)["firmware.yaml"]
+    assert ">= 1320 && " in text and "< 1440" in text
+
+
+def test_a_condition_that_cant_be_checked_is_named():
+    for a, why in ((Also(when="soil", is_="below", value=30), "isn't on the list"), (Also(when="clock", value=8), "a start and an end"), (Also(when="door", is_="above", value=3), "yes or no")):
+        b = solve(spec("door", "button", "lights", rules=[Rule(when="button", then="lights", also=[a])]))[0]
+        c = next(c for c in b.checks if c.id == "rules")
+        assert c.status == "WARN" and why in c.detail
+
+
+# ------------------------------------------------------------------------- sun, camera, brackets
+
+
+def test_a_panel_keeps_the_battery_full(made):
+    b = made["sun"]
+    kinds = {DB[i.part_id].category for i in b.bom if i.part_id in DB.parts}
+    assert {"panel", "pack"} <= kinds, kinds
+    c = next(c for c in b.checks if c.id == "time")
+    assert c.value <= c.limit and c.unit == "h of sun"
+    nets = {(n.from_part, n.to_part) for n in b.nets}
+    assert any("bq24074" in a + z for a, z in nets)
+
+
+def test_the_camera_board_is_only_picked_for_its_camera(made):
+    assert "seeed_xiao_s3_sense" in made["eye"].key
+    assert all("seeed_xiao_s3_sense" not in made[k].key for k in ("waterer", "co2", "sun", "paper"))
+
+
+def test_the_camera_page_stays_off_until_its_owner_turns_it_on(made):
+    text = firmware(made["eye"])["firmware.yaml"]
+    assert "esp32_camera_web_server" not in yaml.load(text, Loose) and "#" in next(x for x in text.splitlines() if "esp32_camera_web_server" in x)
+
+
+def test_a_heavy_lid_gets_a_servo_that_can_lift_it(made):
+    by = {c.id: c for c in made["lid"].checks}
+    assert by["pull_servo"].status == "PASS" and "feetech_fs5115m" in made["lid"].key
+    heavy = solve(spec(("servo", 1, {"kg": 3, "cm": 30})))[0]
+    c = next(c for c in heavy.checks if c.id == "pull_servo")
+    assert heavy.status == "INFEASIBLE" and c.status == "FAIL" and c.value * 30 * fn.SPARE <= 4.6
+    easier = heavy.relaxations[0]
+    assert solve(spec(("servo", 1, easier.changes["functions"][0]["needs"])))[0].status == "FEASIBLE"
+    half = next(c for c in solve(spec(("servo", 1, {"kg": 0.3})))[0].checks if c.id == "pull_servo")
+    assert half.status == "WARN" and "how far" in half.detail
+
+
+MOUNTED = [p for c in ("module", "load") for p in DB.of(c) if p.s.mount]
+
+
+def closed(ops):
+    v, f = case.mesh(ops)
+    edges = Counter((a, b) for t in f for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])))
+    return all(edges[(b, a)] == n == 1 for (a, b), n in edges.items())
+
+
+@pytest.mark.parametrize("p", MOUNTED, ids=[p.id for p in MOUNTED])
+def test_brackets_hold_their_motor(p):
+    m, ops = p.s.mount, mount.bracket(p.s.mount)
+    assert closed(ops) and max(mount.size(ops)) < 150 and mount.stress_mpa(m, p.s.ratings["kgcm"]) < mount.LAYERS_MPA
+    if m.straps:
+        return
+
+    def solid(x, y, z):
+        return [add for add, b in ops if b[0] < x < b[3] and b[1] < y < b[4] and b[2] < z < b[5]][-1:] == [True]
+
+    foot = min(b[1] for add, b in ops if not add and b[2] == 0 and b[5] == mount.PLATE)  # the lowest opening in the plate
+    assert foot > mount.BASE, "a hole runs into the foot"
+    mid = mount.BASE + 1.5 + max([m.body_mm[1] / 2] + [m.hole_mm / 2 + 2 - y for _, y in m.holes])
+    for x, y in m.holes:
+        assert not solid(x, mid + y, 2.01) and all(solid(x + s * ((m.hole_mm + m.slot_mm) / 2 + 0.7), mid + y, 2.01) for s in (-1, 1)), "a screw needs a hole with a rim"
+        assert not any(add and b[2] == 0 and b[5] > mount.PLATE and b[0] < x < b[3] and b[1] < mid + y < b[4] for add, b in ops), "a wall stands behind the screw"
+    w, h = m.body_mm
+    for x in (-w / 2 + 0.1, 0, w / 2 - 0.1):
+        for y in (-h / 2 + 0.1, 0, h / 2 - 0.1):
+            assert not solid(x, mid + y, 12.01), "the motor doesn't fit behind the plate"
+
+
+def test_the_hinge_turns_all_the_way():
+    ops = mount.hinge()
+    assert closed(ops)
+    pin = 4.0
+    halves = [[(add, tuple(q - at * (k % 3 == 0) for k, q in enumerate(b))) for add, b in ops if (b[0] + b[3]) / 2 * at > 0 or b[0] < at < b[3]] for at in (-20.0, 20.0)]
+
+    def inside(half, x, y, z):
+        return [add for add, b in half if b[0] < x < b[3] and b[1] < y < b[4] and b[2] < z < b[5]][-1:] == [True]
+
+    for deg in range(0, 181, 15):  # 0 is flat, 180 is shut
+        c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+        for x in [k * 0.73 - 5 for k in range(48)]:
+            for y in (-17, -12, -6.5, -5.5, 0, 5.5, 6.5, 12, 17):
+                for z in (0.1, 1.5, 2.9, 5, 7.9):
+                    if inside(halves[1], x, y, z):
+                        u, w = x * c - (z - pin) * s, x * s + (z - pin) * c + pin
+                        assert not inside(halves[0], u, y, w), f"they collide at {deg} degrees"
+
+
+def test_print_files_come_with_the_motor(made):
+    names = set(files(made["lid"]))
+    assert {"mount_feetech_fs5115m.stl", "hinge.stl", "case.stl"} <= names
+    assert not any(n.startswith(("mount_", "hinge")) for n in files(made["co2"]))

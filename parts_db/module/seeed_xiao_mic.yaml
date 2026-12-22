@@ -1,0 +1,126 @@
+id: seeed_xiao_mic
+category: module
+name: Microphone on the XIAO Sense board
+manufacturer: Seeed
+vendor_url: https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/
+price_usd: 0
+price_checked: '2026-12-22'
+mass_g: 0
+provides: [loud, word]
+specs:
+  'on': seeed_xiao_s3_sense
+  awake: true
+  esphome: |
+    i2s_audio:
+      - id: <id>_i2s
+        i2s_lrclk_pin: GPIO42
+    microphone:
+      - platform: i2s_audio
+        id: <id>_mic
+        i2s_audio_id: <id>_i2s
+        adc_type: external
+        pdm: true
+        i2s_din_pin: GPIO41
+        channel: left
+        sample_rate: 16000
+        bits_per_sample: 16bit
+        correct_dc_offset: true
+    sensor:
+      - platform: sound_level
+        passive: false
+        measurement_duration: 1s
+        microphone:
+          microphone: <id>_mic
+          bits_per_sample: 16
+        rms:
+          name: "Loudness<#>"
+          id: <id>_loud
+          filters:
+            - offset: 120.0 # from full scale to dB in the air
+  esphome_for:
+    word: |
+      i2s_audio:
+        - id: <id>_i2s
+          i2s_lrclk_pin: GPIO42
+      microphone:
+        - platform: i2s_audio
+          id: <id>_mic
+          i2s_audio_id: <id>_i2s
+          adc_type: external
+          pdm: true
+          i2s_din_pin: GPIO41
+          channel: left
+          sample_rate: 16000
+          bits_per_sample: 16bit
+          correct_dc_offset: true
+      micro_wake_word:
+        id: <id>_ear
+        microphone:
+          microphone: <id>_mic
+          gain_factor: 4
+        stop_after_detection: false
+        models:
+          - model: okay_nabu # or hey_jarvis, hey_mycroft, alexa
+        on_wake_word_detected:
+          then:
+            - binary_sensor.template.publish: {id: <id>_word, state: true}
+            - delay: 500ms
+            - binary_sensor.template.publish: {id: <id>_word, state: false}
+      binary_sensor:
+        - platform: template
+          name: "Heard the words<#>"
+          id: <id>_word
+    loud+word: |
+      i2s_audio:
+        - id: <id>_i2s
+          i2s_lrclk_pin: GPIO42
+      microphone:
+        - platform: i2s_audio
+          id: <id>_mic
+          i2s_audio_id: <id>_i2s
+          adc_type: external
+          pdm: true
+          i2s_din_pin: GPIO41
+          channel: left
+          sample_rate: 16000
+          bits_per_sample: 16bit
+          correct_dc_offset: true
+      micro_wake_word:
+        id: <id>_ear
+        microphone:
+          microphone: <id>_mic
+          gain_factor: 4
+        stop_after_detection: false
+        models:
+          - model: okay_nabu # or hey_jarvis, hey_mycroft, alexa
+        on_wake_word_detected:
+          then:
+            - binary_sensor.template.publish: {id: <id>_word, state: true}
+            - delay: 500ms
+            - binary_sensor.template.publish: {id: <id>_word, state: false}
+      binary_sensor:
+        - platform: template
+          name: "Heard the words<#>"
+          id: <id>_word
+      sensor:
+        - platform: sound_level
+          passive: true
+          measurement_duration: 1s
+          microphone:
+            microphone: <id>_mic
+            bits_per_sample: 16
+          rms:
+            name: "Loudness<#>"
+            id: <id>_loud
+            filters:
+              - offset: 120.0 # from full scale to dB in the air
+assumed:
+  price_usd: Comes with the board.
+  mass_g: Comes with the board.
+  specs.esphome: The page gives no sensitivity. 120 dB is what most such microphones have at full scale, so the loudness may be off by several dB.
+notes: ['Say “okay nabu”. It knows only that, and three other ready-made phrases you can pick in firmware.yaml. Nothing it hears leaves the controller.']
+sources:
+- url: https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/
+  method: page
+  quote: Digital microphone_CLK GPIO42 PDM clock pin for MIC Digital microphone_DATA GPIO41 PDM data pin for MIC
+  fields: [specs]

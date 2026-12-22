@@ -1,0 +1,64 @@
+id: dfrobot_mics4514
+category: module
+name: MiCS-4514 gas sensor
+manufacturer: DFRobot
+vendor_url: https://www.dfrobot.com/product-2417.html
+price_usd: 39.9
+price_checked: '2026-12-22'
+mass_g: 10
+dimensions_mm:
+  l: 37
+  w: 27
+  h: 12
+provides: [gas]
+supply:
+  v_min: 3.3
+  v_max: 5.5
+  typ_ma: 90
+  peak_ma: 140
+links:
+- bus: i2c
+  role: gas sensor
+  address: 117
+specs:
+  awake: true
+  warmup_s: 180
+  esphome: |
+    sensor:
+      - platform: mics_4514
+        address: <addr>
+        methane:
+          name: "Methane<#>"
+          id: <id>_gas
+        carbon_monoxide:
+          name: "Carbon monoxide, rough<#>"
+        ethanol:
+          name: "Alcohol<#>"
+        update_interval: <every>
+assumed:
+  mass_g: Adafruit prints no weight. Typical for a board this size.
+  dimensions_mm: The height is ours.
+  specs.warmup_s: From memory of the maker's sample code.
+  supply: 0.45 W at 5 V is 90 mA. The peak is our allowance.
+notes: ['Switch it on in clean air. It takes that air as its zero, and needs three minutes to warm up.']
+sources:
+- url: https://www.dfrobot.com/product-2417.html
+  method: page
+  quote: $39.90
+  fields: [price_usd]
+- url: https://www.dfrobot.com/product-2417.html
+  method: page
+  quote: 'Operating Voltage: 3.3～5.5V DC'
+  fields: [supply]
+- url: https://www.dfrobot.com/product-2417.html
+  method: page
+  quote: 'Power Dissipation: 0.45W(5V)'
+  fields: [supply]
+- url: https://wiki.dfrobot.com/sen0377/
+  method: page
+  quote: Circuit Board Size 27mm*37mm
+  fields: [dimensions_mm]
+- url: https://raw.githubusercontent.com/esphome/esphome/2026.12.2/esphome/components/mics_4514/sensor.py
+  method: page
+  quote: i2c_device_schema(0x75)
+  fields: [links]

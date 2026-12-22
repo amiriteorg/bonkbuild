@@ -14,7 +14,7 @@ export function editor(h, s, change, cat, say) {
   const number = (props, set) => h("input", { type: "number", step: "any", inputMode: "decimal", ...props, onchange: (e) => e.target.validity.valid && set(Number.isNaN(e.target.valueAsNumber) ? null : e.target.valueAsNumber) });
   const withUnit = (unit, input) => h("div", { className: "unit" }, input, h("span", {}, unit));
 
-  const forget = (x, k) => { x.functions = x.functions.filter((f) => f.does !== k); x.rules = x.rules.filter((r) => r.when !== k && r.then !== k); x.own_parts = x.own_parts.filter((o) => `own:${slug(o.name)}` !== k); };
+  const forget = (x, k) => { x.functions = x.functions.filter((f) => f.does !== k); x.rules = x.rules.filter((r) => r.when !== k && r.then !== k); for (const r of x.rules) r.also = (r.also ?? []).filter((a) => a.when !== k); x.own_parts = x.own_parts.filter((o) => `own:${slug(o.name)}` !== k); };
   const row = (f, i) => h("li", {},
     h("div", { className: "does" }, h("span", {}, name(f.does)),
       number({ min: 1, max: 64, step: 1, value: f.qty, "aria-label": `How many: ${name(f.does)}` }, (n) => change((x) => { x.functions[i].qty = n || 1; })),
@@ -31,16 +31,31 @@ export function editor(h, s, change, cat, say) {
   const sources = [...have.filter(hears).map((k) => [k, name(k)]), ...cat.timers.map((t) => [t.id, t.label])], targets = have.filter(acts).map((k) => [k, name(k)]);
   const start = (when, then) => ({ when, then, is: all[when]?.on_off || own[when]?.connects === "input" || when === "clock" || when === "every" ? "on" : all[when]?.dial && all[then]?.follows ? "sets" : ["soil", "light", "distance"].includes(when) ? "below" : "above",
     value: when === "clock" ? 8 : numeric(when) ? all[when]?.usual ?? 1.5 : null, seconds: when === "clock" || when === "every" || !numeric(when) || then === "pump" ? 5 : null });
+  const facts = [...have.filter(hears).map((k) => [k, name(k)]), ["clock", "Time of day"]];
+  const fact = (k) => (k === "clock" ? { when: k, is: "on", value: 22, until: 6 } : numeric(k) ? { when: k, is: ["soil", "light", "distance"].includes(k) ? "below" : "above", value: all[k]?.usual ?? 1.5, until: null } : { when: k, is: "on", value: null, until: null });
+  const time = (value, label, set) => h("input", { type: "time", value: clock(value % 24), "aria-label": label, onchange: (e) => { const [a, b] = e.target.value.split(":").map(Number); if (Number.isFinite(a)) set(a + b / 60); } });
+  const also = (a, i, n) => {
+    const set = (edit) => change((x) => edit(x.rules[i].also[n]));
+    return [h("span", {}, "if"), h("select", { className: "all", "aria-label": `Rule ${i + 1}: only if`, onchange: (e) => change((x) => { x.rules[i].also[n] = fact(e.target.value); }) }, opt(facts, a.when)),
+      h("span", {}, a.when === "clock" ? "from" : ""),
+      a.when === "clock" ? [time(a.value ?? 22, "From", (v) => set((y) => { y.value = v; })), time(a.until ?? 6, "Until", (v) => set((y) => { y.until = v; }))]
+        : numeric(a.when) ? [h("select", { "aria-label": "Compare", onchange: (e) => set((y) => { y.is = e.target.value; }) }, opt([["above", "is above"], ["below", "is below"]], a.is)),
+          withUnit(own[a.when] ? "V" : all[a.when]?.unit ?? "", number({ value: a.value ?? "", required: true, "aria-label": "Limit" }, (v) => v != null && set((y) => { y.value = v; })))]
+          : h("select", { className: "all", "aria-label": "Yes or no", onchange: (e) => set((y) => { y.is = e.target.value; }) }, opt([["on", "yes"], ["off", "no"]], a.is)),
+      h("button", { type: "button", className: "link", "aria-label": `Rule ${i + 1}: remove this condition`, onclick: () => change((x) => { x.rules[i].also.splice(n, 1); }) }, "Remove this condition")];
+  };
   const rule = (r, i) => {
     const set = (edit) => change((x) => edit(x.rules[i])), dial = all[r.when]?.dial && all[r.then]?.follows, timer = r.when === "clock" || r.when === "every";
     const words = r.when === "clock" ? h("input", { type: "time", value: clock(r.value), "aria-label": "At", onchange: (e) => { const [a, b] = e.target.value.split(":").map(Number); if (Number.isFinite(a)) set((y) => { y.value = a + b / 60; }); } })
       : r.when === "every" ? withUnit("min", number({ min: 1, value: r.value ?? 60, "aria-label": "Every how many minutes" }, (v) => set((y) => { y.value = v || 60; })))
-      : numeric(r.when) && [h("select", { "aria-label": "Compare", onchange: (e) => set((y) => { y.is = e.target.value; y.value = e.target.value === "sets" ? null : y.value ?? all[y.when]?.usual ?? 1; if (e.target.value === "sets") y.seconds = null; }) }, opt([["above", "is above"], ["below", "is below"], ...(dial ? [["sets", "turns up and down"]] : [])], r.is)),
+      : numeric(r.when) && [h("select", { "aria-label": "Compare", onchange: (e) => set((y) => { y.is = e.target.value; y.value = e.target.value === "sets" ? null : y.value ?? all[y.when]?.usual ?? 1; if (e.target.value === "sets") { y.seconds = null; y.also = []; } }) }, opt([["above", "is above"], ["below", "is below"], ...(dial ? [["sets", "turns up and down"]] : [])], r.is)),
         r.is !== "sets" && withUnit(own[r.when] ? "V" : all[r.when]?.unit ?? "", number({ value: r.value ?? "", required: true, "aria-label": "Limit" }, (v) => v != null && set((y) => { y.value = v; })))];
-    return h("li", { className: "rule" }, h("span", {}, "When"), h("select", { className: "all", "aria-label": "When", onchange: (e) => change((x) => { x.rules[i] = start(e.target.value, r.then); }) }, opt(sources, r.when)), words && h("span", {}, r.when === "clock" ? "at" : r.when === "every" ? "each" : ""), words,
+    return h("li", { className: "rule" }, h("span", {}, "When"), h("select", { className: "all", "aria-label": "When", onchange: (e) => change((x) => { x.rules[i] = { ...start(e.target.value, r.then), also: r.also ?? [] }; if (x.rules[i].is === "sets") x.rules[i].also = []; }) }, opt(sources, r.when)), words && h("span", {}, r.when === "clock" ? "at" : r.when === "every" ? "each" : ""), words,
       h("span", {}, "then"), h("select", { className: r.is === "sets" ? "all" : "", "aria-label": "Then", onchange: (e) => set((y) => { Object.assign(y, start(y.when, e.target.value), { value: y.value }); }) }, opt(targets, r.then)),
       r.is !== "sets" && withUnit("s", number({ min: 1, value: r.seconds ?? "", placeholder: timer ? "3" : numeric(r.when) ? "while so" : "3", "aria-label": "For how many seconds. Empty means as long as it stays that way" }, (v) => set((y) => { y.seconds = v || null; }))),
-      h("button", { type: "button", className: "link", "aria-label": `Remove rule ${i + 1}`, onclick: () => change((x) => { x.rules.splice(i, 1); }) }, "Remove"));
+      (r.also ?? []).flatMap((a, n) => also(a, i, n).flat()),
+      h("div", { className: "ends" }, r.is !== "sets" && (r.also ?? []).length < 3 && h("button", { type: "button", className: "link", onclick: () => change((x) => { const y = x.rules[i], used = [y.when, ...(y.also ?? []).map((a) => a.when)]; y.also = [...(y.also ?? []), fact((facts.find(([k]) => !used.includes(k)) ?? facts.at(-1))[0])]; }) }, "Add a condition"),
+        h("button", { type: "button", className: "link", "aria-label": `Remove rule ${i + 1}`, onclick: () => change((x) => { x.rules.splice(i, 1); }) }, "Remove rule")));
   };
 
   const mine = {}, own1 = (id, label, props, unit) => { mine[id] = h("input", { id: `own-${id}`, ...props }); return h("div", { className: "field" }, h("label", { htmlFor: `own-${id}` }, label), unit ? withUnit(unit, mine[id]) : mine[id]); };
@@ -66,7 +81,7 @@ export function editor(h, s, change, cat, say) {
     } }, "Add it"));
 
   return [
-    h("fieldset", {}, h("legend", {}, "What it does"), h("ul", { className: "list" }, s.functions.map(row), s.missing.map(lack)), s.functions.length < 40 && add),
+    h("fieldset", {}, h("legend", {}, "What it does"), h("ul", { className: "list" }, s.functions.map(row), s.missing.map(lack)), s.functions.length < 64 && add),
     h("fieldset", {}, h("legend", {}, "What happens by itself"), h("ul", { className: "list" }, s.rules.map(rule)),
       targets.length ? h("button", { type: "button", onclick: () => change((x) => { x.rules.push(start(sources[0][0], targets[0][0])); }) }, "Add a rule") : h("p", { className: "quiet" }, "Rules need something that can act: a pump, a light, a motor, a sound.")),
     h("fieldset", {}, form),

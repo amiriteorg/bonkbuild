@@ -1,0 +1,70 @@
+id: adafruit_pn532
+category: module
+name: PN532 card reader
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/364
+price_usd: 39.95
+price_checked: '2026-12-22'
+mass_g: 12
+dimensions_mm:
+  l: 117.7
+  w: 51
+  h: 4
+provides: [card]
+supply:
+  v_min: 3.3
+  v_max: 5.5
+  typ_ma: 60
+  peak_ma: 150
+links:
+- bus: i2c
+  role: card reader
+  address: 36
+specs:
+  place: lid
+  awake: true
+  esphome: |
+    pn532_i2c:
+      - id: <id>_reader
+        address: <addr>
+        update_interval: 500ms
+        on_tag:
+          then:
+            - text_sensor.template.publish: {id: <id>_last, state: !lambda "return x;"}
+    text_sensor:
+      - platform: template
+        name: "Last card<#>"
+        id: <id>_last
+    binary_sensor:
+      - platform: pn532
+        pn532_id: <id>_reader
+        uid: ${card_id}
+        name: "Right card<#>"
+        id: <id>_card
+assumed:
+  mass_g: Adafruit prints no weight. Typical for a board this size.
+  supply: The page gives no current. This is our allowance.
+  dimensions_mm: The page gives 1.1 mm for the bare board. The height with its parts is ours.
+notes: ['Set its two jumpers to I2C first: SEL0 on, SEL1 off. The table is printed next to them.', Hold a card to it. Its number shows up as “Last card”
+    on the page of your system. Put that number in secrets.yaml.]
+sources:
+- url: https://www.adafruit.com/product/364
+  method: page
+  quote: $39.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/364
+  method: page
+  quote: 2" (51mm) x 4.7" (117.7mm)
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/364
+  method: page
+  quote: such as read and write to tags and cards
+  fields: [provides]
+- url: https://www.adafruit.com/product/364
+  method: page
+  quote: 3.3V regulator
+  fields: [supply]
+- url: https://raw.githubusercontent.com/esphome/esphome/2026.12.2/esphome/components/pn532_i2c/__init__.py
+  method: page
+  quote: i2c_device_schema(0x24)
+  fields: [links]

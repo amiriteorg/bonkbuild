@@ -18,10 +18,14 @@ from __future__ import annotations
 import re
 
 from . import functions as fn
-from .schemas import Rule
+from .schemas import Also, Rule
 from .vehicles.system import Plan, Unit, awake_s, rule_ok, sleeps
 
 NOT_NOW = {"pump": 10, "valve": 10, "heater": 0}  # minutes to wait before a dose is repeated while the condition holds
+SECRETS = {  # what the firmware asks for by name, and how the example file explains it
+    "keypad_code": '"choose at least 6 digits"', "card_id": '"00-00-00-00" # hold your card to the reader, its number then shows up on the page as Last card',
+    "music_url": '"http://example.com/stream.mp3" # an MP3 stream, such as your favorite radio station\'s',
+}  # fmt: skip
 PULSE = 3  # seconds a beep or an unlocked door lasts when no time is given
 
 
@@ -65,29 +69,56 @@ def firmware(pl: Plan, name: str) -> dict[str, str]:
         _merge(out, text.replace("    frequency", "    i2c_id: bus_a\n    frequency"))
     for i, r in enumerate(rules):
         _merge(out, _rule(pl, i + 1, r))
+    times = out.pop("on_time", [])
+    if times or any(a.when == "clock" for r in rules for a in r.also):  # ESPHome takes one clock, with every time under it
+        _merge(out, "time:\n  - platform: sntp\n    id: now\n" + ("    on_time:\n" + "".join(times) if times else ""))
     for u in pl.units:
         if "lora" in u.does:
             _merge(out, _radio(pl, u, name))
-    head = _head(pl, name, out)
+    for u in pl.units:
+        if "paper" in u.does:
+            _merge(out, _draw_paper(pl, u))
+    text = "".join(x for v in out.values() for x in v)
+    asks = [k for k in SECRETS if f"${{{k}}}" in text]
+    head = _head(pl, name, out, asks, "${remote_button}" in text)
     body = "\n".join(f"{k}:\n" + "".join(v) for k, v in out.items())
+    if any("camera" in u.does for u in pl.units):
+        body += LOOK
     return {
-        "firmware.yaml": head + body,
+        "firmware.yaml": re.sub(r'(?<=name: ")[^"\n]+', lambda m: _fit(m[0]), head + body),
         "secrets.example.yaml": "\n".join([
             "# Fill these in and save it as secrets.yaml. Never share that file.",
             'wifi_ssid: "your Wi-Fi"', 'wifi_password: "its password"',
             'device_password: "choose at least 8 characters" # for its page (user name admin), its own Wi-Fi and updates',
-            *(['keypad_code: "choose at least 6 digits"'] if "key_collector" in out else []), ""]),
+            *(f"{k}: {SECRETS[k]}" for k in asks), ""]),
     }  # fmt: skip
 
 
-def _head(pl: Plan, name: str, body: dict[str, list[str]]) -> str:
+LOOK = """
+# The camera on a page of its own, without Home Assistant: take the # away. There is no password, everyone on your Wi-Fi can look.
+# esp32_camera_web_server:
+#   - port: 8080
+#     mode: stream
+#   - port: 8081
+#     mode: snapshot
+"""
+
+
+def _draw_paper(pl: Plan, u: Unit) -> str:
+    """Once everything has been measured, and then seldom: every change makes it flicker."""
+    wait, every = (awake_s(pl) - 7, 1440.0) if sleeps(pl) else (20, max(3, pl.spec.report_every_min or 5))
+    return f"interval:\n  - interval: {every:g}min\n    startup_delay: {wait:.0f}s\n    then:\n      - component.update: {signal(u, 'paper')}\n"
+
+
+def _head(pl: Plan, name: str, body: dict[str, list[str]], asks: list[str], remote: bool) -> str:
     c, i2c = pl.ctrl.s, pl.ctrl.i2c[0]
     s = [
         f"# {name}",
         "# Made by Bonkbuild. Copy secrets.example.yaml to secrets.yaml, fill it in, and run: esphome run firmware.yaml",
         "# Afterwards it has its own page at http://" + slug(name) + ".local, and Home Assistant finds it by itself.",
         "",
-        *(["substitutions:", "  keypad_code: !secret keypad_code", ""] if "key_collector" in body else []),
+        *(["substitutions:", *(f"  {k}: !secret {k}" for k in asks),
+            *(['  remote_button: "-1" # -1 is any button'] if remote else []), ""] if asks or remote else []),
         "esphome:",
         f"  name: {slug(name)}",
         f'  friendly_name: "{_clean(name)[:60]}"',
@@ -101,6 +132,7 @@ def _head(pl: Plan, name: str, body: dict[str, list[str]]) -> str:
         f"  board: {c.board}",
         "  framework:",
         "    type: esp-idf",
+        *(["", "psram:", f"  mode: {c.psram}", "  speed: 80MHz"] if c.psram and {"camera", "music", "word"} & {k for u in pl.units for k in u.does} else []),
         "",
         "logger:",
         "api:",
@@ -120,6 +152,7 @@ def _head(pl: Plan, name: str, body: dict[str, list[str]]) -> str:
         "web_server:",
         "  version: 3",
         "  auth:",
+        "    type: digest # the password never travels in the clear",
         "    username: admin",
         "    password: !secret device_password",
         "",
@@ -137,11 +170,19 @@ def _head(pl: Plan, name: str, body: dict[str, list[str]]) -> str:
     if sleeps(pl):
         s += ["deep_sleep:", "  id: nap", f"  run_duration: {awake_s(pl):.0f}s # long enough to measure and to report",
               f"  sleep_duration: {pl.spec.report_every_min:g}min", ""]  # fmt: skip
-    if any(x in body for x in ("display",)):
-        size = 28 if any("color_screen" in u.part.provides for u in pl.units) else 13
-        s += ["font:", '  - file: "gfonts://Roboto"', "    id: text_font", f"    size: {size}",
-              '    glyphs: "!%()+,-./0123456789:<>=?ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz°²³µ"', ""]  # fmt: skip
+    if "display" in body:
+        s.append("font:")
+        for font, size in (("text_font", 28 if any("color_screen" in u.part.provides for u in pl.units) else 13), ("paper_font", 20)):
+            if any(f"id({font})" in x for x in body["display"]):
+                s += ['  - file: "gfonts://Roboto"', f"    id: {font}", f"    size: {size}",
+                      '    glyphs: "!%()+,-./0123456789:<>=?ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz°²³µ"']  # fmt: skip
+        s.append("")
     return "\n".join(s) + "\n"
+
+
+def _fit(s: str, most: int = 112) -> str:
+    """ESPHome takes names of 120 bytes at most."""
+    return s if len(s.encode()) <= most else s.encode()[: most - 3].decode(errors="ignore").rstrip() + "…"
 
 
 def _clean(s: str) -> str:
@@ -159,7 +200,7 @@ def _block(pl: Plan, u: Unit, rules: list[Rule]) -> str:
     elif u.part.category == "load":
         text = _load(u)
     else:
-        text = u.part.s.esphome
+        text = u.part.s.esphome_for.get("+".join(sorted(u.does)), u.part.s.esphome)
     busy = any(r.when in u.does for r in rules)
     every = "5s" if sleeps(pl) else "10s" if busy or not pl.spec.report_every_min else f"{pl.spec.report_every_min:g}min"
     if u.addr is not None:
@@ -248,17 +289,18 @@ def signal(u: Unit, does: str) -> str:
 def _screen(pl: Plan, w: int, h: int) -> str:
     """One line per number, as many as fit."""
     rows = _numbers(pl)
-    step = 40 if w > 200 else 15
+    step, font = {240: (40, "text_font"), 250: (24, "paper_font")}.get(w, (15, "text_font"))
     short = {"Air temperature": "Air", "Temperature of a liquid or a thing": "Probe", "Very high temperature": "Hot", "Smells and fumes": "Smells",
         "Soil moisture": "Soil",
-             "Color of a thing": "Color", "Voltage and current": "Power", "Tilt and shaking": "Tilt"}  # fmt: skip
+             "Carbon monoxide": "CO", "Leaking gas": "Gas", "pH of a liquid": "pH", "Color of a thing": "Color", "Voltage and current": "Power",
+             "Tilt and shaking": "Tilt"}  # fmt: skip
     out = []
     for i, (label, unit, u, k) in enumerate(rows[: h // step]):
-        digits = 0 if k in ("co2", "light", "voc", "soil", "knob", "pressure", "color") else 1
+        digits = 0 if k in ("co2", "light", "voc", "soil", "knob", "pressure", "color", "co", "gas", "loud") else 1
         text = _clean(short.get(label, label) + (f" {u.n}" if u.of > 1 else ""))
-        out.append(f'      it.printf(2, {i * step}, id(text_font), "{text}: %.{digits}f {unit.replace("%", "%%")}", id({signal(u, k)}).state);')
+        out.append(f'      it.printf(2, {i * step}, id({font}), "{text}: %.{digits}f {unit.replace("%", "%%")}", id({signal(u, k)}).state);')
     if not out:
-        out = [f'      it.print(2, 2, id(text_font), "{_clean("Ready")}");']
+        out = [f'      it.print(2, 2, id({font}), "{_clean("Ready")}");']
     return "\n".join(out) + "\n"
 
 
@@ -270,6 +312,9 @@ def _do(pl: Plan, u: Unit, does: str, on: bool) -> list[str]:
     s = signal(u, does)
     if does == "lights":
         return [f"light.turn_on: {{id: {s}, brightness: 60%}}" if on else f"light.turn_off: {s}"]
+    if does == "music":
+        return [f'media_player.play_media: {{id: {s}, media_url: "${{music_url}}", announcement: true}}'
+            if on else f"media_player.stop: {{id: {s}, announcement: true}}"]
     if does in ("buzzer", "speaker"):
         return [f'rtttl.play: {{id: {s}, rtttl: "beep:d=8,o=6,b=120:c,p,c,p,c"}}' if on else f"rtttl.stop: {{id: {s}}}"]
     if u.part.category == "load":
@@ -301,6 +346,8 @@ def _dial(pl: Plan, n: int, r: Rule) -> str:
             act = f'light.control: {{id: {s}, state: !lambda "return fabsf(x) > 2.0f;", brightness: !lambda "return fabsf(x) / 100.0f;"}}'
         elif _servo(u):
             act = f'servo.write: {{id: {s}, level: !lambda "return {way};"}}'
+        elif r.then == "music":
+            act = f'media_player.volume_set: {{id: {s}, volume: !lambda "return fabsf(x) / 100.0f;"}}'
         else:
             back = ', direction: !lambda "return x < 0 ? fan::FanDirection::REVERSE : fan::FanDirection::FORWARD;"' if stick else ""
             act = f'fan.turn_on: {{id: {s}, speed: !lambda "return (int) fabsf(x);"{back}}}'
@@ -316,27 +363,33 @@ def _rule(pl: Plan, n: int, r: Rule) -> str:
     on = [a for u in todo for a in _do(pl, u, r.then, True)]
     off = [a for u in todo for a in _do(pl, u, r.then, False)]
     secs = r.seconds or (PULSE if r.then in ("buzzer", "speaker", "lock") or r.when in fn.TIMERS else None)
-    text = f"Rule {n}: {_when(pl, r)}, {_lower(fn.label(pl.spec, r.then))}" + (f" for {secs:g} s" if secs else "")
+    only = " && ".join(_also(pl, a) for a in r.also)
+    text = f"Rule {n}: {_when(pl, r)}{''.join(' and ' + fn.too(pl.spec, a) for a in r.also)}, {_lower(fn.label(pl.spec, r.then))}"
+    text += (f" for {secs:g} s" if secs else "")
     stay = sleeps(pl) and secs
 
     def lines(xs: list[str], pad: int) -> str:
-        return "".join(f"{' ' * pad}- {x}\n" for x in xs)
+        return "".join(f"{' ' * pad}- {x.replace(chr(10), chr(10) + ' ' * pad)}\n" for x in xs)
 
     timed = (["deep_sleep.prevent: nap"] if stay else []) + on + [f"delay: {secs or PULSE:g}s"] + off + (["deep_sleep.allow: nap"] if stay else [])
+    if only and r.when in fn.TIMERS:
+        timed = [f"if:\n    condition:\n      lambda: 'return {only};'\n    then:\n" + "".join(f"      - {x}\n" for x in timed).rstrip("\n")]
     if r.when == "clock":
         h, m = int(r.value or 0) % 24, round(((r.value or 0) % 1) * 60) % 60
-        head = f"time:\n  - platform: sntp # {_clean(text)}\n    id: clock_{n}\n"
-        return f"{head}    on_time:\n      - seconds: 0\n        minutes: {m}\n        hours: {h}\n        then:\n{lines(timed, 10)}"
+        return f"on_time:\n      # {_clean(text)}\n      - seconds: 0\n        minutes: {m}\n        hours: {h}\n        then:\n{lines(timed, 10)}"
     if r.when == "every":
         return f"interval:\n  - interval: {r.value or 60:g}min # {_clean(text)}\n    startup_delay: 10s\n    then:\n{lines(timed, 6)}"
     test = " || ".join(_test(u, r) for u in pl.units if r.when in u.does)
     ready = _ready(pl, r)
+    if only:  # once it is on it stays on until the first condition ends, or a lamp that makes the room bright would switch itself off
+        test = f"({test}) && (id(rule_{n}).state || ({only}))" if _event(pl, r) else f"({test}) && {only}"
     out = f'binary_sensor:\n  - platform: template\n    name: "{_clean(text)}"\n    id: rule_{n}\n    lambda: |-\n{ready}      return {test};\n'
     if r.when not in fn.ON_OFF and not r.when.startswith("own:"):
         out += "    filters:\n      - delayed_on_off: 2s # so it doesn't flicker around the limit\n"
-    if secs and r.then in NOT_NOW:
-        wait = NOT_NOW[r.then]
-        again = [*timed, f"delay: {wait}min"] if wait and not sleeps(pl) else timed
+    alarm = r.when in ("co", "gas")  # keeps going until the air is clean
+    if secs and (r.then in NOT_NOW or alarm):
+        wait = NOT_NOW.get(r.then, 0) or alarm
+        again = [*timed, "delay: 15s" if alarm else f"delay: {wait}min"] if wait and not sleeps(pl) else timed
         body = (
             f"      - while: # another dose as long as it is still needed\n          condition:\n            binary_sensor.is_on: rule_{n}\n          "
                 f"then:\n{lines(again, 12)}"
@@ -349,16 +402,32 @@ def _rule(pl: Plan, n: int, r: Rule) -> str:
     return out + "    on_press:\n" + lines(on, 6) + "    on_release:\n" + lines(off, 6)
 
 
+def _event(pl: Plan, r: Rule) -> bool:
+    """Yes or no, not a number."""
+    return r.when in fn.ON_OFF or any(o.connects == "input" and "own:" + o.slug == r.when for o in pl.spec.own_parts)
+
+
+def _also(pl: Plan, a: Also) -> str:
+    """Yes or no, in C++. Unknown counts as no."""
+    if a.when == "clock":
+        start, end = (round((x or 0) * 60) % 1440 for x in (a.value, a.until))
+        end = end or 1440
+        now, both = "id(now).now().hour * 60 + id(now).now().minute", "&&" if start <= end else "||"
+        return f"(id(now).now().is_valid() && ({now} >= {start} {both} {now} < {end}))"
+    tests = " || ".join(_test(u, a) for u in pl.units if a.when in u.does)
+    return f"!({tests})" if a.is_ == "off" else f"({tests})"
+
+
 def _ready(pl: Plan, r: Rule) -> str:
-    if r.when in fn.ON_OFF or any(o.connects == "input" and "own:" + o.slug == r.when for o in pl.spec.own_parts):
+    if _event(pl, r):
         return ""
     first = next(u for u in pl.units if r.when in u.does)
     return f"      if (isnan(id({signal(first, r.when)}).state)) return {{}};\n"
 
 
-def _test(u: Unit, r: Rule) -> str:
+def _test(u: Unit, r: Rule | Also) -> str:
     s = f"id({signal(u, r.when)}).state"
-    if r.value is None or r.is_ == "on":
+    if r.value is None or r.is_ in ("on", "off"):
         return s
     v = f"{r.value:g}"
     return f"{s} {'>' if r.is_ == 'above' else '<'} {v}{'f' if '.' in v else '.0f'}"

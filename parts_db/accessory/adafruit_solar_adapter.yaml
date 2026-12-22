@@ -1,0 +1,31 @@
+id: adafruit_solar_adapter
+category: accessory
+name: Adapter cable for the panel's plug
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/2788
+price_usd: 1.5
+price_checked: '2026-12-22'
+mass_g: 8
+dimensions_mm:
+  l: 165
+  w: 8
+  h: 8
+specs:
+  place: outside
+assumed:
+  mass_g: A guess.
+  dimensions_mm: The thickness is ours.
+notes: [Adafruit had none in stock when we looked.]
+sources:
+- url: https://www.adafruit.com/product/2788
+  method: page
+  quote: $1.50
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/2788
+  method: page
+  quote: 3.8 / 1.3mm or 3.5 / 1.1mm to 5.5 / 2.1mm DC Jack Adapter Cable
+  fields: [specs]
+- url: https://www.adafruit.com/product/2788
+  method: page
+  quote: 'Cable Length (end to end): ~165mm'
+  fields: [dimensions_mm]

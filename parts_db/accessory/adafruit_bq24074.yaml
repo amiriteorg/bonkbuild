@@ -1,0 +1,39 @@
+id: adafruit_bq24074
+category: accessory
+name: Solar charger
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/4755
+price_usd: 14.95
+price_checked: '2026-12-22'
+mass_g: 8
+dimensions_mm:
+  l: 43
+  w: 32
+  h: 12
+specs: {}
+assumed:
+  mass_g: Adafruit prints no weight. Typical for a board this size.
+  dimensions_mm: Not on the page. Read from its picture, measure yours.
+notes: [Keep the battery out of the sun., Pull the wire to the controller before you plug USB into the controller. Two chargers on one battery is one too
+    many.]
+sources:
+- url: https://www.adafruit.com/product/4755
+  method: page
+  quote: $14.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/4755
+  method: page
+  quote: with a wide 5-10V input voltage range
+  fields: [specs]
+- url: https://www.adafruit.com/product/4755
+  method: page
+  quote: The max load current is 1.5A
+  fields: [specs]
+- url: https://www.adafruit.com/product/4755
+  method: page
+  quote: Load output is regulated to never be over 4.4V
+  fields: [specs]
+- url: https://www.adafruit.com/product/4755
+  method: page
+  quote: Put the solar panel outside (and keep the battery out of the sun, it needs to be kept cool!)
+  fields: [notes]

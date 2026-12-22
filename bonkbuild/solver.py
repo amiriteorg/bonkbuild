@@ -128,7 +128,7 @@ def change_for(d: Draft) -> tuple[dict[str, Any], list[str]] | None:
         elif req.startswith("functions:"):
             gone = req.split(":", 1)[1]
             changes["functions"] = [f for f in changes.get("functions", _dump(d.spec.functions)) if f["does"] != gone]
-            changes["rules"] = [r for r in changes.get("rules", _dump(d.spec.rules)) if gone not in (r["when"], r["then"])]
+            changes["rules"] = [r for r in changes.get("rules", _dump(d.spec.rules)) if gone not in (r["when"], r["then"], *(a["when"] for a in r["also"]))]
             text = f"Do without {_lower(functions.label(d.spec, gone))}"
             if text not in texts:
                 texts.append(text)

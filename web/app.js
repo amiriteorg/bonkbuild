@@ -94,7 +94,7 @@ async function renderSpec() {
       pick("best", "Best means", s.optimize, [["balanced", "Balanced"], ["cost", "Cheapest"], ["endurance", "Runs longest"], ["light", "Lightest"]], (x, y) => { x.optimize = y; }),
       h("div", { className: "field" }, h("label", { htmlFor: "fleet" }, "How many"), h("input", { id: "fleet", type: "number", min: 1, max: 500, value: s.fleet_size, onchange: (e) => e.target.validity.valid && change((x) => { x.fleet_size = e.target.valueAsNumber || 1; }) }))),
     ...(free ? editor(h, s, change, words, say) : []),
-    free && h("fieldset", {}, h("legend", {}, "Power"), pick("power", "Runs on", s.power, [["any", "Either"], ["battery", "A battery"], ["plug", "A plug"]], (x, y) => { x.power = y; }),
+    free && h("fieldset", {}, h("legend", {}, "Power"), pick("power", "Runs on", s.power, [["any", "Either"], ["battery", "A battery"], ["plug", "A plug"], ["solar", "The sun"]], (x, y) => { x.power = y; }),
       day("report", "Reports every", s.report_every_min, 1, "min", (x, n) => { x.report_every_min = n; }), day("lasts", "Lasts at least", c.min_flight_time_min && c.min_flight_time_min / 1440, 1440, "days", (x, n) => { x.constraints.min_flight_time_min = n; })),
     h("fieldset", {}, h("legend", {}, "Limits"), LIMITS.map(limit)),
     v !== "manipulator" && !free && h("fieldset", {}, h("legend", {}, "Must have"),

@@ -27,6 +27,14 @@ class Strict(BaseModel):
 # ---------------------------------------------------------------- requirements
 
 
+def _no_nulls(cls: type[BaseModel], data: Any) -> Any:
+    """null means "not said", also where a field has a default of its own."""
+    if not isinstance(data, dict):
+        return data
+    keep = {n for f, i in cls.model_fields.items() if i.default is None for n in (f, i.alias)}
+    return {k: v for k, v in data.items() if v is not None or k in keep}
+
+
 class Constraints(Strict):
     """Limits a build must meet. None means "no limit"; the solver never invents one."""
 
@@ -47,6 +55,8 @@ class Constraints(Strict):
     drive: Literal["wheels", "tracks"] | None = Field(None, description="rovers only")
     can_print: bool = Field(False, description="The builder has a 3D printer, so parts no shop sells are allowed. Drones only so far.")
 
+    _nulls = model_validator(mode="before")(classmethod(_no_nulls))
+
 
 class Function(Strict):
     """One thing a system must do. `does` is a key of functions.DOES, or "own:<name>" for a part the user brings."""
@@ -54,6 +64,18 @@ class Function(Strict):
     does: Annotated[str, Field(pattern=r"^(own:)?[a-z0-9_]{1,40}$")]
     qty: Annotated[int, Field(ge=1, le=64)] = 1
     needs: dict[str, Annotated[float, Field(gt=0)]] = Field({}, description="how much of it, for example kgcm, ml_min, volts")
+
+
+class Also(Strict):
+    """Something that must be true as well."""
+
+    when: str = Field(description="like in a rule, or `clock` for a part of the day")
+    is_: Literal["above", "below", "on", "off"] = Field("on", alias="is")
+    value: float | None = Field(None, description="for `clock` the hour it starts at")
+    until: Annotated[float, Field(ge=0, le=24)] | None = Field(None, description="`clock` only: the hour it ends at. May be earlier than `value`, for a night")
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True, serialize_by_alias=True)
+    _nulls = model_validator(mode="before")(classmethod(_no_nulls))
 
 
 class Rule(Strict):
@@ -64,8 +86,10 @@ class Rule(Strict):
     value: float | None = None
     then: str
     seconds: Annotated[float, Field(gt=0, le=86400)] | None = Field(None, description="stop again after this long. None: until the condition is over")
+    also: Annotated[list[Also], Field(max_length=3)] = Field([], description="only if all of these are true too")
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True, serialize_by_alias=True)
+    _nulls = model_validator(mode="before")(classmethod(_no_nulls))
 
 
 def _one_line(v: object) -> object:
@@ -114,12 +138,14 @@ class RequirementsSpec(Strict):
     assumptions_made: list[str] = []
     clarifying_questions: Annotated[list[str], Field(max_length=3)] = []
     # Only for systems:
-    functions: Annotated[list[Function], Field(max_length=40)] = []
+    functions: Annotated[list[Function], Field(max_length=64)] = []
     rules: Annotated[list[Rule], Field(max_length=24)] = []
     own_parts: Annotated[list[OwnPart], Field(max_length=24)] = []
     missing: Annotated[list[Name], Field(max_length=24)] = Field([], description="asked for, but no part we know does it")
-    power: Literal["any", "battery", "plug"] = "any"
+    power: Literal["any", "battery", "plug", "solar"] = Field("any", description="solar: a battery that a panel keeps full")
     report_every_min: Annotated[float, Field(gt=0, le=1440)] | None = Field(None, description="sleeps in between if nothing else needs it awake")
+
+    _nulls = model_validator(mode="before")(classmethod(_no_nulls))
 
 
 # ----------------------------------------------------------------------- parts
@@ -401,6 +427,21 @@ class Extra(Strict):
     power: str = Field("", description="its supply pin, if it needs 3.3 V")
 
 
+class Mount(Strict):
+    """How a motor is held. Seen from the front, measured from the middle of its body. mount.py draws the bracket."""
+
+    body_mm: tuple[float, float] = Field(description="its body across and up, with the shaft lying flat")
+    cut_mm: tuple[float, float] = Field((0, 0), description="opening in the plate, for the body or for the collar around the shaft")
+    cut_at: tuple[float, float] = (0, 0)
+    round: bool = False
+    holes: list[tuple[float, float]] = []
+    hole_mm: float = 3.4
+    slot_mm: float = Field(0, description="holes get this much longer, where makers differ")
+    screws: str = Field("", description="what holds it, for the shopping list")
+    straps: bool = Field(False, description="no screw holes: it lies in a trough with cable ties around it")
+    long_mm: float = 0
+
+
 class ModuleSpecs(Strict):
     """Anything the controller talks to directly."""
 
@@ -413,6 +454,10 @@ class ModuleSpecs(Strict):
     warmup_s: float = Field(1, description="until the first good reading")
     leds: int = 0
     esphome: str = Field("", description="its block for the firmware. See esphome.py for the placeholders")
+    esphome_for: dict[str, str] = Field({}, description="another block when it does exactly these jobs: names in order, joined with +")
+    on: str | None = Field(None, description="the controller this is soldered to. It can't be bought alone")
+    psram: bool = Field(False, description="needs a controller with extra memory")
+    mount: Mount | None = None
 
 
 class LoadSpecs(Strict):
@@ -424,6 +469,7 @@ class LoadSpecs(Strict):
     inductive: bool = True
     place: Literal["inside", "lid", "outside"] = "outside"
     phase_a: float | None = Field(None, description="stepper motors only")
+    mount: Mount | None = None
 
 
 class StageSpecs(Strict):
@@ -455,6 +501,9 @@ class ControllerSpecs(Strict):
     usb_mm: tuple[float, float, float] | None = Field(None, description="opening for its USB sockets: width, height, middle over the underside")
     gate: str | None = Field(None, description="a pin that cuts the power of the I2C socket")
     sleep_ma: float
+    psram: Literal["quad", "octal"] | None = Field(None, description="extra memory, and how it is wired")
+    place: Literal["inside", "lid"] = "inside"
+    window_mm: tuple[float, float] | None = Field(None, description="opening in the lid, for a camera on the board")
 
 
 class ConverterSpecs(Strict):
@@ -480,6 +529,13 @@ class AccessorySpecs(Strict):
     window_mm: tuple[float, float] | None = None
 
 
+class PanelSpecs(Strict):
+    """A solar panel. In full sun it gives this current, whatever the battery's voltage is."""
+
+    peak_ma: float
+    plug: str = Field(description="part that joins it to the charger")
+
+
 class EmptySpecs(Strict):
     pass
 
@@ -492,7 +548,7 @@ SPEC_MODELS: dict[str, type[Strict]] = {
     "driver": DriverSpecs, "encoder": SensorSpecs, "mcu": McuSpecs, "regulator": RegulatorSpecs, "arm": ArmSpecs,
     "servo": ServoSpecs, "servo_bus": ServoBusSpecs, "psu": PsuSpecs, "airframe": AirframeSpecs,
     "module": ModuleSpecs, "load": LoadSpecs, "stage": StageSpecs, "controller": ControllerSpecs, "converter": ConverterSpecs,
-    "pack": PackSpecs, "adapter": PsuSpecs, "accessory": AccessorySpecs,
+    "pack": PackSpecs, "adapter": PsuSpecs, "accessory": AccessorySpecs, "panel": PanelSpecs,
 }  # fmt: skip
 
 

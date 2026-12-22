@@ -1,0 +1,72 @@
+id: dfrobot_ph
+category: module
+name: pH probe with its board
+manufacturer: DFRobot
+vendor_url: https://www.dfrobot.com/product-1782.html
+price_usd: 39.5
+price_checked: '2026-12-22'
+mass_g: 60
+dimensions_mm:
+  l: 42
+  w: 32
+  h: 14
+provides: [ph]
+supply:
+  v_min: 3.3
+  v_max: 5.5
+  typ_ma: 5
+  peak_ma: 10
+links:
+- bus: adc
+  role: pH board
+  pins: [signal]
+specs:
+  place: outside
+  esphome: |
+    sensor:
+      - platform: adc
+        pin: <pin:signal>
+        attenuation: 12db
+        samples: 16
+        name: "pH probe voltage<#>"
+        id: <id>_volts
+        update_interval: <every>
+      - platform: copy
+        source_id: <id>_volts
+        name: "pH<#>"
+        id: <id>_ph
+        unit_of_measurement: "pH"
+        accuracy_decimals: 2
+        filters:
+          - calibrate_linear:
+              method: exact
+              datapoints:
+                - 1.500 -> 7.0 # its voltage in the liquid with pH 7
+                - 2.032 -> 4.0 # its voltage in the liquid with pH 4
+assumed:
+  mass_g: With the probe. A guess.
+  supply: The page gives no current. This is our allowance.
+  dimensions_mm: The height with the socket is ours.
+notes: [Dip the probe in the two test liquids that come with it. Put the two voltages the page shows into firmware.yaml in place of 1.500 and 2.032., 'This
+    probe is made for measuring now and then, not for hanging in the water for months. Keep its tip wet.']
+sources:
+- url: https://www.dfrobot.com/product-1782.html
+  method: page
+  quote: $39.50
+  fields: [price_usd]
+- url: https://www.dfrobot.com/product-1782.html
+  method: page
+  quote: 'Supply Voltage: 3.3~5.5V'
+  fields: [supply]
+- url: https://www.dfrobot.com/product-1782.html
+  method: page
+  quote: 'Output Voltage: 0~3.0V'
+  fields: [links]
+- url: https://www.dfrobot.com/product-1782.html
+  method: page
+  quote: 'Dimension: 42mm*32mm'
+  fields: [dimensions_mm]
+- url: https://raw.githubusercontent.com/DFRobot/DFRobot_PH/master/DFRobot_PH.cpp
+  method: page
+  quote: this->_acidVoltage = 2032.44; //buffer solution 4.0 at 25C this->_neutralVoltage = 1500.0; //buffer solution 7.0 at 25C
+  fields: [specs]

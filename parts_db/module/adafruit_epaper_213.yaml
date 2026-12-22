@@ -1,0 +1,71 @@
+id: adafruit_epaper_213
+category: module
+name: 2.13 inch e-paper screen
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/4197
+price_usd: 22.5
+price_checked: '2026-12-22'
+mass_g: 13.5
+dimensions_mm:
+  l: 61.5
+  w: 39.3
+  h: 5.3
+provides: [paper]
+supply:
+  v_min: 3.3
+  v_max: 5.5
+  typ_ma: 10
+  peak_ma: 40
+links:
+- bus: spi
+  role: e-paper screen
+  pins: [ECS, DC, RST, BUSY]
+specs:
+  place: lid
+  window_mm: [50, 25]
+  warmup_s: 8
+  esphome: |
+    display:
+      - platform: epaper_spi
+        model: goodisplay-gdey0213b74-2.13
+        cs_pin: <pin:ECS>
+        dc_pin: <pin:DC>
+        reset_pin: <pin:RST>
+        busy_pin: <pin:BUSY>
+        rotation: 90
+        update_interval: never # an interval further up draws it, once everything has been measured
+        id: <id>_paper
+        lambda: |-
+    <lines:250x122>
+assumed:
+  supply: The page gives no current. This is our allowance.
+notes: [Adafruit had none in stock when we looked.]
+sources:
+- url: https://www.adafruit.com/product/4197
+  method: page
+  quote: $22.50
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/4197
+  method: page
+  quote: 'Product Dimensions: 61.5mm x 39.3mm x 5.3mm'
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/4197
+  method: page
+  quote: 'Product Weight: 13.5g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/4197
+  method: page
+  quote: we're now shipping with the GDEY0213B74
+  fields: [specs]
+- url: https://www.adafruit.com/product/4197
+  method: page
+  quote: Everything is 3 or 5V logic safe
+  fields: [supply]
+- url: https://www.adafruit.com/product/4197
+  method: page
+  quote: the image stays on the display even when power is completely disconnected
+  fields: [specs]
+- url: https://raw.githubusercontent.com/esphome/esphome/2026.12.2/esphome/components/epaper_spi/models/ssd1683.py
+  method: page
+  quote: goodisplay-gdey0213b74-2.13
+  fields: [specs]

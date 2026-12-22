@@ -21,6 +21,7 @@ specs:
   v_nom: 5
   ratings:
     ml_min: 100
+notes: ["It comes with two half-meter tubes, 5 mm outside and 3.5 mm inside. Longer hose needs the same inside."]
 sources:
 - url: https://www.adafruit.com/product/3910
   method: page
@@ -46,3 +47,7 @@ sources:
   method: page
   quote: 27.8mm diameter motor, 66.8mm total length
   fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/3910
+  method: page
+  quote: 'Tube diameters: inner diameter 3.5mm, outer diameter 5mm'
+  fields: [specs]

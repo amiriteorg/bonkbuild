@@ -738,13 +738,25 @@ def _system(sc: Scene, b: VerifiedBuild, db: PartsDB) -> None:
             continue
         spots.setdefault(s.part_id, []).append(s)
         p = db.parts.get(s.part_id)
-        pen = gear.draw(p) if p else None
+        pen = _bracket(db[s.part_id[6:]]) if s.part_id.startswith("mount_") else gear.draw(p) if p else None
         if pen is None:
             _plain(sc, s)
             continue
-        sc.add(s.part_id, s.label, None if sc.has(s.part_id) else pen, _low(s), _turn(s), key=s.part_id, src="" if s.part_id.startswith("own_") else "size",
+        src = "" if s.part_id.startswith("own_") else "made" if s.part_id.startswith("mount_") else "size"
+        sc.add(s.part_id, s.label, None if sc.has(s.part_id) else pen, _low(s), _turn(s), key=s.part_id, src=src,
                mid=rest if s.pos[0] > c.outer[0] / 2 else s.size[2] / 2)
     _cables(sc, c, pl, spots)
+
+
+def _bracket(p: Part) -> Pen:
+    from .. import case, mount
+
+    v, f = case.mesh(mount.stands(p.s.mount))
+    (lx, ly), (hx, hy) = ([pick(q[k] for q in v) for k in (0, 1)] for pick in (min, max))
+    pen = Pen()
+    pen.shapes.append({"k": "tri", "m": "pla_white", "v": [round(c, 2) for x, y, z in v for c in (x - (lx + hx) / 2, y - (ly + hy) / 2, z)],
+                       "f": [i for t in f for i in t]})  # fmt: skip
+    return pen
 
 
 COLOR_OF = {"power": "red", "ground": "black", "signal": "yellow", "motor": "white"}

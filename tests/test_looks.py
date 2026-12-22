@@ -134,10 +134,15 @@ def test_a_hole_over_the_edge_is_cut_out_all_the_same():
 
 STICKS_OUT = {  # all of these lie beside the case or have room under them
     "adafruit_thermocouple_k": "a meter of wire", "adafruit_neopixel_strip150": "on its reel", "adafruit_ds18b20": "cable", "adafruit_door_switch": "two halves",
-    "adafruit_tt_motor": "shaft on both sides", "adafruit_standard_servo": "horn", "feetech_fs5103r": "horn", "towerpro_mg92b": "horn", "towerpro_sg92r": "horn",
+    "adafruit_tt_motor": "shaft on both sides", "adafruit_standard_servo": "horn", "feetech_fs5103r": "horn", "feetech_fs5115m": "horn", "towerpro_mg92b": "horn", "towerpro_sg92r": "horn",
     "dfrobot_soil": "plug", "adafruit_pir": "pins, over the free space for wires",
 }  # fmt: skip
 GEAR = [p for p in default_db().parts.values() if gear.draw(p)]
+
+
+def test_every_module_and_load_has_a_drawing():
+    db = default_db()
+    assert [p.id for c in ("module", "load", "panel") for p in db.of(c) if not gear.draw(p) and not getattr(p.s, "on", None)] == []
 
 
 @pytest.mark.parametrize("part", GEAR, ids=[p.id for p in GEAR])

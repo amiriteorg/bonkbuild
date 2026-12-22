@@ -67,11 +67,15 @@ try {
   await js(`{ const make = URL.createObjectURL; URL.createObjectURL = (b) => { window.saved = b; return make.call(URL, b); }; document.getElementById("glb").click(); }`);
   await until("the 3D model can be saved", `(async () => window.saved && new TextDecoder().decode(await window.saved.slice(0, 4).arrayBuffer()) === "glTF" && window.saved.size > 100000)()`);
   if (process.env.GLB) writeFileSync(process.env.GLB, Buffer.from(await js(`(async () => { const b = new Uint8Array(await window.saved.arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); })()`), "base64"));
-  await js(`{ const g = document.getElementById("goal"); g.value = "A security camera with motion detection that beeps"; document.getElementById("goalForm").requestSubmit(); }`);
-  await until("any other machine works, and what is missing is in the headline", `document.querySelector("h1").textContent === "This can be built, but without a camera" && document.querySelectorAll(".rule").length === 1 && document.getElementById("tab-design").hidden`);
+  await js(`{ const g = document.getElementById("goal"); g.value = "A security camera with a memory card and motion detection that beeps"; document.getElementById("goalForm").requestSubmit(); }`);
+  await until("any other machine works, and what is missing is in the headline", `document.querySelector("h1").textContent === "This can be built, but without a memory card" && document.querySelectorAll(".rule").length === 1 && document.getElementById("tab-design").hidden`);
   await js(`[...document.querySelectorAll(".lack .link")][0].click(); document.getElementById("own-connects").value = "power"; [...document.querySelectorAll(".own button")].at(-1).click()`);
-  await until("a part of your own fills the gap", `document.querySelector("h1").textContent === "This can be built" && document.getElementById("partsBody").textContent.includes("Camera")`);
+  await until("a part of your own fills the gap", `document.querySelector("h1").textContent === "This can be built" && document.getElementById("partsBody").textContent.includes("Memory card")`);
   await until("its firmware and case are in the files", `["firmware.yaml", "case.stl", "lid.stl"].every((f) => document.getElementById("filesBody").textContent.includes(f))`);
+  await js(`[...document.querySelectorAll(".rule .link")].find((b) => b.textContent === "Add a condition").click()`);
+  await until("a rule takes a second condition", `document.querySelector(".rule select[aria-label='Rule 1: only if']")?.value === "clock"`);
+  await js(`{ const t = document.querySelector(".rule input[aria-label='From']"); t.value = "21:30"; t.dispatchEvent(new Event("change", { bubbles: true })); }`);
+  await until("and keeps the hours", `document.querySelector(".rule input[aria-label='From']")?.value === "21:30" && document.querySelector(".rule input[aria-label='Until']").value === "06:00"`);
   await js(`{ const s = document.getElementById("add-does"); s.value = "relay"; s.dispatchEvent(new Event("change", { bubbles: true })); }`);
   await until("something can be added in the form", `document.getElementById("partsBody").textContent.includes("relay")`);
   await js(`{ const v = [...document.querySelectorAll(".need input")].find((e) => e.closest(".need").textContent.startsWith("Voltage")); v.value = 230; v.dispatchEvent(new Event("change", { bubbles: true })); }`);

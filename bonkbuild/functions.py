@@ -10,7 +10,8 @@ import re
 from dataclasses import dataclass, field
 
 from .db import PartsDB
-from .schemas import Dims, Link, OwnPart, Part, RequirementsSpec, Source, Supply
+from .schemas import Also, Dims, Link, OwnPart, Part, RequirementsSpec, Source, Supply
+from .schemas import Function as Ask
 
 GROUPS = {"sense": "Measure", "input": "Be told by", "show": "Show", "sound": "Sound", "act": "Do", "link": "Connect"}
 
@@ -34,6 +35,21 @@ class Does:
 
 
 KGCM = Need("Force at 1 cm from the shaft", "kg", 0.5)
+LOAD, ARM = Need("Weight it lifts", "kg", 0.2), Need("From the shaft to the middle of that weight", "cm", 5)
+TURNS = {"kg": LOAD, "cm": ARM, "kgcm": KGCM}
+SPARE = 1.5  # our allowance for friction and for getting it moving
+
+
+def pull(f: Ask) -> dict[str, float]:
+    """What is asked of a part, with a weight on an arm turned into the force it takes."""
+    n = dict(f.needs)
+    if f.does in ("servo", "spin", "step") and {"kg", "cm"} & set(n):
+        kg, cm = n.pop("kg", 0), n.pop("cm", 0)
+        if kg and cm:
+            n["kgcm"] = max(n.get("kgcm", 0), kg * cm * SPARE)
+    return n
+
+
 DOES: dict[str, Does] = {
     "temperature": Does("Air temperature", "sense", r"temperature|thermostat|thermometer|how (?:hot|warm|cold)|\bclimate\b|weather|°c|degrees c", "°C", 26),
     "humidity": Does("Humidity", "sense", r"humidity|humid\b|damp|weather|\bclimate\b|mold", "%", 60),
@@ -47,7 +63,9 @@ DOES: dict[str, Does] = {
     "color": Does("Color of a thing", "sense", r"colou?r (?:sensor|sorter|of)|detects? colou?r|sort\w* (?:\w+ )?by colou?r", "", 500),
     "distance": Does("Distance", "sense", r"distance|ultrasonic|how far|water level|tank level|fill level|level of|parking|proximity|how full", "m", 0.3,
                      {"max_m": Need("Farthest", "m", 1)}),
-    "motion": Does("People moving", "sense", r"motion|\bpir\b|movement|presence|someone (?:walks|comes|enters)|intruder|burglar|walks? (?:in|by|past)"),
+    "motion": Does("People moving", "sense", r"motion|\bpir\b|movement|someone (?:walks|comes|enters)|intruder|burglar|walks? (?:in|by|past)"),
+    "presence": Does("Someone in the room", "sense", r"\bradar\b|presence|occup(?:ied|ancy)|sitting|room is empty|empty room|"
+        r"someone(?:'s| is) (?:there|in\b|at\b)|nobody(?:'s| is)? (?:there|in\b|left)"),
     "tilt": Does("Tilt and shaking", "sense", r"(?<!pan )(?<!pan-)(?<!and )\btilt|vibration|shak(?:e|es|ing)\b|accelerometer|gyro|earthquake|\bimu\b", "m/s²",
         5),
     "soil": Does("Soil moisture", "sense", r"soil|moisture|(?:water|irrigat)\w*[^.]{0,30}\b(?:plants?|garden|flowers?|herbs?|tomato\w*|pots?|bed)\b|"
@@ -61,18 +79,31 @@ DOES: dict[str, Does] = {
                   {"volts": Need("Highest voltage", "V DC", 24)}),
     "door": Does("Door or window open", "sense", r"door (?:is )?(?:open|sensor|switch|contact|alarm)|window (?:is )?(?:open|sensor|contact)|reed|(?:door|"
         r"window|gate|lid|mailbox|letterbox|drawer) (?:is )?(?:opens|opened|left open)|mailbox"),
+    "loud": Does("Loudness", "sense", r"\bloud|(?<!make )(?<!makes )(?<!make a )(?<!makes a )(?<!making )\bnoise|noisy|"
+        r"sound (?:level|meter)|decibel|\bdb\b|\bclap", "dB", 70),
+    "co": Does("Carbon monoxide", "sense", r"carbon monoxide|\bco (?:alarm|sensor|detector|level|monitor)", "ppm", 30),
+    "gas": Does("Leaking gas", "sense", r"\bgas (?:leak|detector|sensor|alarm)|propane|methane|natural gas|\blpg\b|butane", "ppm", 2000),
+    "ph": Does("pH of a liquid", "sense", r"\bph\b|acidity", "pH", 7),
     "position": Does("Position (GPS)", "sense", r"\bgps\b|\bgnss\b|where it is|location track|tracker"),
     "button": Does("Push button", "input", r"\bbuttons?\b|doorbell|press(?:ed|ing)?\b(?! sens)"),
     "knob": Does("Knob", "input", r"\bknob|\bdial\b|potentiometer|dimmer|turn it up", "%", 50),
     "keypad": Does("Keypad", "input", r"keypad|\bpin code|\bcode lock|\bpasscode|combination"),
     "joystick": Does("Joystick", "input", r"joystick|thumb ?stick", "%", 75),
-    "screen": Does("Small screen", "show", r"\bscreen|display|\bshows?\b|\boled\b|readout|dashboard on|\bclock\b"),
+    "card": Does("Card or key fob", "input", r"\brfid\b|\bnfc\b|key ?card|key ?fob|(?<!memory )(?<!sd )(?<!business )\bcard\b(?! (?:game|board|holder))"),
+    "finger": Does("Fingerprint", "input", r"finger ?print|\bfinger\b"),
+    "remote": Does("Infrared remote", "input", r"\bremote control|\b(?:infrared|ir|tv) remote|\b(?:a|my|the) remote\b(?! \w+)|\bremote\b(?=[,.]|$)"),
+    "word": Does("Spoken words", "input", r"\bvoice|microphone|\bmic\b|speech|wake ?word|\bi say\b|spoken|\balexa\b|talk to"),
+    "screen": Does("Small screen", "show", r"\bscreen|display|\bshows?\b(?! (?:a|an|my|the|your|its) (?:\w+ )?(?:card|tag|fob|finger|key))|"
+        r"\boled\b|readout|dashboard on|\bclock\b"),
     "color_screen": Does("Color screen", "show", r"colou?r (?:screen|display)|\btft\b|\blcd\b"),
+    "paper": Does("E-paper screen", "show", r"e-?ink\b|e-?paper"),
+    "camera": Does("Camera", "show", r"camera|webcam|\bvideo\b|\bphotos?\b|\bcctv\b|baby monitor|see who"),
     "lights": Does("Colored lights", "show", r"\bleds?\b|neopixel|(?<!gets )(?<!get )(?<!is )(?<!becomes )\blights?\b(?! (?:level|sensor))|\blamp\b|\bglow|"
         r"\bstrip\b|traffic light|night ?light", "", None,
                    {"leds": Need("How many LEDs", "", 7)}),
-    "buzzer": Does("Beeper", "sound", r"buzz|\bbeep|\balarm\b|\bchime|doorbell|warns? me|alerts? me"),
+    "buzzer": Does("Beeper", "sound", r"buzz|\bbeep|\balarm\b|\bchime|doorbell|warns? me|alerts? me|\bding\b|mak(?:e|es|ing) (?:a |some )?(?:noise|sound)"),
     "speaker": Does("Speaker for tones", "sound", r"speaker|\btones?\b|melody|play(?:s|ing)? (?:a )?(?:sound|tune|music)|\bsiren"),
+    "music": Does("Music from the network", "sound", r"\bmusic\b|\b(?:internet|web) ?radio|radio station|podcast|spotify|audio ?book|\bsongs?\b|\bmp3"),
     "pump": Does("Pump", "act", r"\bpump|(?:water|irrigat)(?:s|ing|er|e|es)? (?:my |the |a |some |\d+ )?(?:\w+ )?(?:plants?|garden|flowers?|herbs?|"
         r"tomato\w*|pots?|bed)\b|plant (?:waterer|sitter)|self[- ]watering|dosing|dispens\w+ (?:liquid|water|drinks?)|cocktail", "", None,
                  {"ml_min": Need("Flow", "mL/min", 80)}),
@@ -86,21 +117,21 @@ DOES: dict[str, Does] = {
                   {"amps": Need("Current", "A", 1), "volts": Need("Voltage", "V DC", 12)}),
     "servo": Does("Turn to an angle", "act", r"\bservos?\b|\bflaps?\b|\blid\b|pan[- ]?tilt|\bgrip|\bfeed(?:er|s|ing)?\b|hatch|\bhexapod|robot (?:dog|leg|"
         r"face|hand|head)|\bwalk(?:s|ing)?\b(?! (?:in|by|past))|animatronic|blinds", "", None,
-                  {"kgcm": KGCM}),
+                  TURNS),
     "spin": Does("Keep turning", "act", r"(?<!stepper )(?<!servo )\bmotors?\b(?! driver)|\bspin|\brotat|turntable|conveyor|\bmixer|\bstir|\bwinch|\broller|"
         r"carousel|\bwheels?\b", "", None,
-                 {"kgcm": KGCM, "rpm": Need("Speed", "rpm", 30)}),
+                 TURNS | {"rpm": Need("Speed", "rpm", 30)}),
     "step": Does("Turn exact steps", "act", r"stepper|\bcnc\b|plotter|\bslider\b|x[- ]?y (?:table|stage)|precise(?:ly)? (?:turn|mov|position)|telescope|"
-        r"star tracker|3d scanner|\baxis\b|\baxes\b", "", None, {"kgcm": KGCM}),
+        r"star tracker|3d scanner|\baxis\b|\baxes\b", "", None, TURNS),
     "push": Does("Push and pull", "act", r"linear actuator|\bactuator|\bpush(?:es|ing)? (?!but|not|a but)|standing desk|\blifts?\b|raises?|coop door|"
         r"chicken|greenhouse (?:window|vent)|open(?:s|ing)? (?:the|a) (?:window|hatch|skylight)", "", None,
                  {"kg": Need("Force", "kg", 10), "mm": Need("Travel", "mm", 100), "mm_s": Need("Speed", "mm/s", 10)}),
     "lora": Does("Long range radio", "link", r"\blora\b|\blorawan|long[- ]range|kilometers? away|no wi-?fi|off[- ]grid"),
 }  # fmt: skip
-ON_OFF = {"motion", "door", "button", "keypad"}  # what a rule can wait for without a number
+ON_OFF = {"motion", "presence", "door", "button", "keypad", "card", "finger", "remote", "word"}  # what a rule can wait for without a number
 CAN_DO = {k for k, d in DOES.items() if d.group in ("act", "sound")} | {"lights"}
 DIALS = {"knob", "joystick"}
-FOLLOWS = {"lights", "servo", "spin"}  # what a knob can turn up and down
+FOLLOWS = {"lights", "servo", "spin", "music"}  # what a knob can turn up and down
 TIMERS = {"clock": Does("At a time of day", "time", "", "h", 8), "every": Does("Every so often", "time", "", "min", 60)}
 
 
@@ -108,6 +139,16 @@ def label(spec: RequirementsSpec, key: str) -> str:
     if key.startswith("own:"):
         return next((o.name for o in spec.own_parts if "own:" + o.slug == key), key[4:])
     return (DOES.get(key) or TIMERS[key]).label if key in DOES or key in TIMERS else key
+
+
+def too(spec: RequirementsSpec, a: Also) -> str:
+    """A second condition in words."""
+    if a.when == "clock":
+        start, end = (f"{round((v or 0) * 60) // 60}:{round((v or 0) * 60) % 60:02d}" for v in (a.value, a.until))
+        return f"between {start} and {end}"
+    name = label(spec, a.when)
+    name = name if name[:2].isupper() else name[0].lower() + name[1:]
+    return f"{name} says {'yes' if a.is_ == 'on' else 'no'}" if a.is_ in ("on", "off") else f"{name} {a.is_} {a.value:g}"
 
 
 def catalogue() -> dict:

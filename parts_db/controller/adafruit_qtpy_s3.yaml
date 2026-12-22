@@ -32,6 +32,7 @@ specs:
     clk: GPIO36
     mosi: GPIO35
     miso: GPIO37
+  psram: quad
   board: adafruit_qtpy_esp32s3_n4r2
   supply_pin: 5V
   pass_a: 0.5
