@@ -1,0 +1,14 @@
+id: gnb_2s_850
+category: battery
+name: GNB 2S 850mAh 60C battery
+manufacturer: Gaoneng
+vendor_url: https://racedayquads.com/products/gaoneng-gnb-7-6v-2s-850mah-60c-lihv-micro-battery-long-type-xt30
+price_usd: 12.49
+price_checked: "2026-12-22"
+mass_g: 38
+dimensions_mm: {l: 70, w: 18, h: 18}
+specs: {cells: 2, capacity_mah: 850, v_nom_cell: 3.8, chemistry: LiHV, max_a: 51, connector: XT30}
+notes: [Charge it with the LiHV setting. A plain LiPo charge stops at 4.2 V per cell and leaves a tenth unused.]
+sources:
+  - {url: "https://www.hobbyrc.co.uk/gnb-850mah-2s-60c-lihv-battery-xt30", method: page, quote: "Model: GNB 850mAh 2S 60C LiHV Battery - Weight: ~38g (+/-1%) - Dimensions: ~18x18x70mm (without wires and connectors) - Connector Type: XT30", fields: [mass_g, dimensions_mm, connector, capacity_mah, cells, max_a, chemistry]}
+  - {url: "https://racedayquads.com/products/gaoneng-gnb-7-6v-2s-850mah-60c-lihv-micro-battery-long-type-xt30", method: search, quote: "GNB 7.6V 2S 850mAh 60C LiHV Micro Battery Long Type XT30 ... $12.49, in stock", fields: [price_usd]}

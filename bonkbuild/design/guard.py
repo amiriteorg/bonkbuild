@@ -26,7 +26,7 @@ def draw(f: fr.Frame, solids: list[Solid], d: Direction, material: str = "PETG")
     # the flat floor: a star between the hoops and a pad behind them for the flow sensor
     flat = Sketch() + Rectangle(2 * a, 2 * a) + Pos((x0 + x1) / 2 + 1, 0) * Rectangle(x1 - x0 + 2, 16)
     flat -= [Pos(x, y) * Circle(f.inner + fr.WALL / 2) for x, y in at]
-    flat -= [Pos(0, s * (fr.PACK_W / 2 + 0.5 + fr.SLOT_W / 2)) * SlotOverall(fr.SLOT_L, fr.SLOT_W) for s in (-1, 1)]
+    flat -= [Pos(0, s * f.slot(f.pack)) * SlotOverall(fr.SLOT_L, fr.SLOT_W) for s in (-1, 1)]
     body = Pos(0, 0, fr.LOW) * extrude(flat, fr.FLOOR)
     for i in range(4):  # the board's holes lie on the axes
         body += Rot(0, 0, 90 * i) * Pos(f.post, 0, fr.LOW) * Cylinder(fr.POST_R, tall, align=low)
@@ -180,7 +180,7 @@ def loads(p: Printed, f: fr.Frame, solids: list[Solid], thrust_g: float, size: f
              for a in (-f.a, f.a) for b in (-f.a, f.a)]  # fmt: skip
     near = lambda q: np.minimum(np.hypot(abs(q[0]) - f.post, q[1]), np.hypot(q[0], abs(q[1]) - f.post))  # noqa: E731
     posts = x.faces(lambda q: (abs(q[2] - fr.HIGH) < 1e-3) & (near(q) < fr.POST_R), "board")
-    under = x.faces(lambda q: (abs(q[2] - fr.LOW) < 1e-3) & (abs(q[1]) < fr.PACK_W / 2) & (abs(q[0]) < f.a), "battery")
+    under = x.faces(lambda q: (abs(q[2] - fr.LOW) < 1e-3) & (abs(q[1]) < f.pack / 2) & (abs(q[0]) < f.a), "battery")
 
     def grams(*labels: str) -> float:
         return sum(s.mass_g for s in solids if s.label in labels)

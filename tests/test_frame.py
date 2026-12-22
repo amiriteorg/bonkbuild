@@ -9,7 +9,7 @@ from bonkbuild.intake import parse_goal
 from bonkbuild.solver import apply, rebuild, solve
 
 SIZES = [(p, m, w) for p, m in ((40, "3xM1.4@6.6"), (45, "3xM1.4@6.6"), (55.9, "4xM2@9")) for w in fr.WIDER]
-SPEC = "Indoor swarm drone under 120 mm, more than 7 min of flight, under $150 each, optical flow and ToF, ESP-NOW, 6 drones"
+SPEC = "Indoor swarm drone under 120 mm, more than 7 min of flight, under $160 each, optical flow and ToF, ESP-NOW, 6 drones"
 
 
 def test_ids_come_back_as_the_same_part():
@@ -27,7 +27,7 @@ def test_it_is_offered_only_when_asked_for_or_needed(db):
     yes = solve(apply(asked, {"can_print": True}), db)[0]
     assert yes.status == "FEASIBLE" and yes.key[0].startswith("printed_")
     p = yes.physics
-    assert p["cost_usd"] <= 150 and p["footprint_mm"] <= 120 and p["time_min"] >= 7
+    assert p["cost_usd"] <= 160 and p["footprint_mm"] <= 120 and p["time_min"] >= 7
     assert rebuild(yes.spec, yes.key, db).physics == p
     assert parse_goal(SPEC + ". I have a 3D printer").constraints.can_print
     assert yes.key[0] not in [b.key[0] for b in solve(yes.spec, db, exclude=[yes.key[0]])]
@@ -48,7 +48,7 @@ class TestSolid:
         assert max(box.size.X, box.size.Y) == pytest.approx(fr.Frame(prop, mount, wider).across, abs=0.2)
 
     def test_the_whole_design(self, db, tmp_path, monkeypatch):
-        """Six drones with 450 mAh packs have no grams left for a canopy, but they do for the circuit board."""
+        """Six drones have no grams left for a canopy, but they do for the circuit board."""
         from bonkbuild.design import direction, firmware, guard, kicad, qa, sitl, slicer, stage
 
         for m in (kicad, slicer, sitl, firmware):
@@ -99,3 +99,10 @@ class TestSolid:
         bent, work = x.push(tip, (0, 0, 1), 1.0)
         assert work == pytest.approx(long**3 / 3 / e / i, rel=0.03)
         assert 0.7 * long * 2 / i < x.worst(bent) < 1.15 * long * 2 / i
+
+
+def test_a_wider_pack_only_goes_where_its_strap_fits(db):
+    """The 18 mm pack needs hoops far enough apart, and doesn't fit the 16.1 mm slot of a bought whoop frame."""
+    assert fr.Frame(45, "3xM1.4@6.6", 6).pack == 18 and fr.Frame(45, "3xM1.4@6.6", 0).pack == 15.5
+    pack = db["gnb_2s_850"].dimensions_mm.w
+    assert pack > db["betafpv_meteor75_pro_ii_frame"].s.battery_slot_mm

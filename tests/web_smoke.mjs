@@ -27,8 +27,8 @@ try {
   await until("an impossible request says so", h1("Not quite: it costs too much"));
   await js(`document.querySelector("#fixes button").click()`);
   await until("the first suggestion fixes it", h1("This can be built"));
-  await js(`document.querySelector("#examples button:nth-of-type(2)").click()`);
-  await until("the same request again", h1("Not quite"));
+  await js(`{ const g = document.getElementById("goal"); g.value = "Indoor swarm drone under 120 mm, more than 7 min of flight, under $160 each, optical flow and ToF, ESP-NOW, 6 drones"; document.getElementById("goalForm").requestSubmit(); }`);
+  await until("a longer flight doesn't work with bought frames", h1("Not quite"));
   await js(`[...document.querySelectorAll("#fixes button")].find((b) => b.textContent === "Print the frame yourself").click()`);
   await until("a printed frame fixes it too", `${h1("This can be built")} && document.getElementById("machine").textContent.startsWith("Printed")`);
   await until("files are written", `document.querySelectorAll("#filesBody li").length >= 8`);
