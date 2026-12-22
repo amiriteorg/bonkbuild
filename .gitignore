@@ -1,5 +1,6 @@
 *.egg-info/
 .DS_Store
+MUJOCO_LOG.TXT
 .env
 .pytest_cache/
 .ruff_cache/
