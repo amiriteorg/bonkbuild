@@ -1,6 +1,6 @@
 # Bonkbuild
 
-Say what a robot must do. Bonkbuild picks real parts, checks that they fit together, wire up and carry their own weight, and links every one to a shop. For some machines it then designs what no shop sells: the circuit board, the printed part and the firmware, each checked by a separate program.
+Say what a robot must do. Bonkbuild picks real parts, checks that they fit together, wire up and carry their own weight, and links every one to a shop. For some machines it then designs what no shop sells: the circuit board, the printed parts and the firmware, each checked by a separate program. If no drone frame you can buy meets the request, it works out one to print.
 
 ![The page with a designed drone](docs/page.png)
 
@@ -13,7 +13,7 @@ Bonkbuild belongs to [Bonk](https://github.com/amiriteorg/bonk), which simulates
 Python 3.11 or newer.
 
 ```sh
-pip install -e ".[design,sim]"
+pip install -e ".[design,strength,sim]"
 bonkbuild serve          # http://127.0.0.1:8787
 ```
 
@@ -39,14 +39,14 @@ bonkbuild design "Small research drone for an indoor swarm of 5, ESP-NOW" -o my-
 | `robot.urdf`, `robot.mjcf.xml` | Models for ROS, Bonk and MuJoCo |
 | `verified_build.json` | All of it, for other programs |
 
-If nothing meets the request it says why, shows the closest machine and names the smallest changes that would work.
+If nothing meets the request it says why, shows the closest machine and names the smallest changes that would work. For drones one of them can be "Print the frame yourself". Say "I have a 3D printer" and printed frames compete with bought ones from the start: see [docs/FRAME.md](docs/FRAME.md).
 
 `design` adds:
 
 | Folder | |
 |---|---|
 | `board/` | A KiCad project, plus the files a board factory asks for |
-| `print/` | The canopy or bracket as STEP, STL and 3MF |
+| `print/` | The canopy, the bracket or the printed frame as STEP, STL and 3MF |
 | `firmware/` | For the rover: a PlatformIO project |
 | `QA.md`, `qa.json` | The quality record |
 
@@ -108,13 +108,14 @@ pytest tests/test_parts.py
 ## More
 
 - [docs/PHYSICS.md](docs/PHYSICS.md): the formulas and every assumed constant
+- [docs/FRAME.md](docs/FRAME.md): the printed drone frame
 - [docs/TOOLS.md](docs/TOOLS.md): outside programs and how to install them
 - [docs/GAPS.md](docs/GAPS.md): what it doesn't know, doesn't check or gets wrong
 
 ## Working on it
 
 ```sh
-pip install -e ".[design,sim,agents,dev]"
+pip install -e ".[design,strength,sim,agents,dev]"
 ruff check . && pytest
 python scripts/build_web.py && node tests/web_smoke.mjs                  # the page without a server
 node tests/design_smoke.mjs http://127.0.0.1:8787 picture.png logo.png   # with `bonkbuild serve` running

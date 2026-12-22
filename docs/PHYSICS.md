@@ -33,7 +33,8 @@ None of these is measured on the machine in front of you. Replace them when you 
 | `C_DERATE` | 0.6 | Share of a printed C rating to plan with |
 | `REG_EFF` | 0.85 | Onboard 5 V regulator |
 | `WIRING_G` | 3 g | Leads, connectors, screws and tape on a palm-size drone |
-| `WASH_DRAG` | 0.6 | Parts in the propeller wash |
+| `WASH_DRAG` | 0.6 | Parts in the propeller wash, and the ribs of a printed frame |
+| `BOARD_G` | 3.5 g | The designed circuit board, when the search looks whether there is room for it |
 | `DUCT_WALL_MM` | 3 mm | Duct wall and tip gap, each side |
 | `V_LOADED` | LiPo 3.6, LiHV 3.65, Li-ion 3.5, NiMH 1.15 V per cell | Voltage in the middle of a discharge |
 | `WING_LIFT_TO_DRAG` | 6 | Small foam twin |
@@ -41,6 +42,8 @@ None of these is measured on the machine in front of you. Replace them when you 
 | `ROLLING` | wheels 0.03, tracks 0.12 | Hard indoor floor |
 | `GRIP` | 0.6 | Rubber on a clean floor |
 | `DRIVE_LOAD_SPEED` | 0.9 | Speed kept under light load |
+
+The plastic strengths behind the printed frame are in [FRAME.md](FRAME.md).
 
 ## How it compares
 

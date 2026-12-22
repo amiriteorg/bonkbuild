@@ -4,7 +4,7 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 
 ## Nothing has met the real world
 
-- No machine, board, canopy or bracket from here has been built. The first person to build one is the first real test.
+- No machine, board, canopy, bracket or frame from here has been built. The first person to build one is the first real test.
 - The receiver's pad order and the direction of the SH and XH cables come from drawings and photos. They are the first bench tests for that reason.
 - Whether the bracket's screw heads clear the battery cells under the Romi's cover is a bench test too.
 - Rover motor and encoder directions can be reversed by how the plugs are wired. `local.h` flips them.
@@ -20,7 +20,9 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 - Two families only (see the README). Arms, planes and ready-made drones get no board and no printed part.
 - The router handles small two-layer wiring boards. It knows nothing about impedance, high-speed signals or power converters.
 - Boards are checked by rules, not by a circuit simulation. Heat in the board isn't calculated, only track width.
-- Printed parts are checked for shape, clearance, clip strain and overhang. There is no stress analysis and no crash test.
+- Printed parts are checked for shape, clearance, clip strain and overhang. Only the drone frame gets a stress analysis, with plastic strengths we assumed and layers that bond perfectly. [FRAME.md](FRAME.md) has the numbers.
+- Printed frames exist for drones only, for three motor and propeller pairs and boards with holes 25.5 mm apart.
+- A drone chosen with little time to spare can lose its canopy: the design step leaves it out when its weight would break the goal, and says so.
 - A picture gives colors. Shapes need words or a language model, and even then they choose between three forms and four kinds of vents.
 
 ## Software

@@ -2,6 +2,7 @@
 
 direction.py  words, a reference picture and a mark become a small set of design choices
 shape.py      printed parts as real CAD solids (build123d)
+guard.py      the printed drone frame as a solid, and whether it is stiff and strong enough (gmsh, scikit-fem)
 board.py      the circuit board that replaces the loose wires
 kicad.py      that board as a KiCad project, KiCad's verdict on it, and the factory files
 slicer.py     whether a slicer accepts the printed part
