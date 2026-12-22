@@ -117,3 +117,26 @@ def test_a_system_is_explained_without_flight_limits():
     b = pipeline.run("Turn on a small fan when it is hotter than 26 degrees").best
     assert agents.audit(b, FunctionModel(reply)) == "It works."
     assert "min_thrust_to_weight" not in seen[0] and b.checks and '"warnings"' in seen[0]
+
+
+def test_opposite_rules_for_one_motor_are_sent_back():
+    seen = []
+
+    def reply(messages, info):
+        seen.append(str(messages[-1]))
+        rules = [{"when": "temperature", "is": "above", "value": 28, "then": "push"}, {"when": "temperature", "is": "below", "value": 24, "then": "push"}]
+        args = {"vehicle_type": "system", "functions": [{"does": "temperature"}, {"does": "push"}], "rules": rules[: 3 - len(seen)]}
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, args)])
+
+    goal = "Open the greenhouse window above 28 °C and close it below 24 °C"
+    assert [(r.is_, r.value) for r in agents.intake(goal, FunctionModel(reply)).rules] == [("above", 28)] and "goes back by itself" in seen[1]
+    beeps = [{"when": "temperature", "is": "above", "value": 8, "then": "buzzer"}, {"when": "temperature", "is": "below", "value": 2, "then": "buzzer"}]
+    s = agents.intake("Beep when the temperature is above 8 or below 2 degrees", says(vehicle_type="system", functions=[{"does": "temperature"}, {"does": "buzzer"}], rules=beeps))
+    assert len(s.rules) == 2, "a warning may have two reasons"
+    stubborn = says(vehicle_type="system", functions=[{"does": "temperature"}, {"does": "push"}], rules=[b | {"then": "push"} for b in beeps])
+    assert len(agents.intake(goal, stubborn).rules) == 1
+
+
+def test_how_long_it_must_run_isnt_lost():
+    s = agents.intake("Weigh my beehive every 30 minutes, it runs a year on batteries", says(vehicle_type="system", functions=[{"does": "weight"}], power="battery"))
+    assert s.constraints.min_flight_time_min == 525600

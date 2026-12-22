@@ -78,6 +78,8 @@ def mend(spec: RequirementsSpec, goal: str) -> RequirementsSpec:
         return s
     # what else a constraint can say is about flying and driving
     s.constraints = Constraints(**{k: getattr(s.constraints, k) for k in ("max_budget_usd", "max_footprint_mm", "min_flight_time_min")})
+    if s.constraints.min_flight_time_min is None:  # models take the name literally and leave it out for what doesn't fly
+        s.constraints.min_flight_time_min = plain.constraints.min_flight_time_min
     s.own_parts = []
     for f in s.functions:
         f.qty = f.qty if f.qty == 1 or heard(f.qty) else next((x.qty for x in plain.functions if x.does == f.does), 1)
@@ -99,6 +101,13 @@ def _lost(spec: RequirementsSpec, plain: RequirementsSpec) -> list[Rule]:
     return [r for r in plain.rules if r.then not in have and r.then in does and (r.when in does or r.when in ("clock", "every"))]
 
 
+def _against(spec: RequirementsSpec) -> list[tuple[Rule, Rule]]:
+    """Pairs of rules that move or run one thing both above and below a limit. A warning may have two reasons, a window can't."""
+    acts = ("push", "servo", "valve", "pump", "heater", "fan", "lock", "spin", "step")
+    return [(a, b) for i, a in enumerate(spec.rules) for b in spec.rules[i + 1 :]
+        if a.then == b.then and a.then in acts and a.when == b.when and {a.is_, b.is_} == {"above", "below"} and not (a.also or b.also)]
+
+
 def problems(spec: RequirementsSpec, plain: RequirementsSpec) -> list[str]:
     """What a second try can put right: ids that don't exist, and things called missing that we have."""
     from .functions import DOES, found, label
@@ -113,6 +122,8 @@ def problems(spec: RequirementsSpec, plain: RequirementsSpec) -> list[str]:
             near = found(f.does.replace("_", " ")) or [k for k, d in DOES.items() if f.does in d.label.lower()]
             out.append(f"`{f.does}` in functions is not one of the ids." + (f" You may mean {' or '.join(f'`{k}`' for k in near[:3])}." if near else ""))
     out += [f"The rule {r.when} -> {r.then}: {why}." for r in spec.rules if (why := rule_ok(spec, r))]
+    out += [f"Two rules run {a.then}: {a.when} {a.is_} {a.value:g} and {b.is_} {b.value:g}. It goes back by itself when its rule stops being true, so keep "
+        "only the rule that says when it starts." for a, b in _against(spec) if a.value is not None and b.value is not None]
     have = {f.does for f in spec.functions}
     for m in spec.missing:
         if any(re.search(rx, m.lower()) for rx in NOT_YET.values()) or m in NOT_YET:
@@ -137,6 +148,10 @@ def _settle(spec: RequirementsSpec, plain: RequirementsSpec) -> RequirementsSpec
     s.functions = [f for f in s.functions if f.does in DOES]
     s.rules = [r for r in s.rules if not rule_ok(s, r)]
     s.rules += [r for r in _lost(s, plain) if not rule_ok(s, r)]
+    first = {(r.when, r.is_, r.then) for r in plain.rules}
+    for a, b in _against(s):
+        drop = a if (b.when, b.is_, b.then) in first else b
+        s.rules = [r for r in s.rules if r is not drop]
     s.missing = [m for m in s.missing if len(m) <= 40 and (m in NOT_YET or not {*found(m.lower())} & {f.does for f in s.functions})]
     s.missing += [o[0].upper() + o[1:] for o in odd if o]
     return s
