@@ -49,6 +49,6 @@ def test_counter_may_wrap(rover, db):
 def test_compiles_for_the_pico(rover, tmp_path):
     for name, text in F.files(rover, default_db()).items():
         (tmp_path / name).parent.mkdir(exist_ok=True, parents=True)
-        (tmp_path / name).write_text(text)
+        (tmp_path / name).write_text(text, encoding="utf-8")
     r = F.compile_it(tmp_path, F.find())
     assert r["ok"], r["said"]

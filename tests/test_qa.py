@@ -49,13 +49,13 @@ def test_the_whole_way_to_approved_and_back(made):
         qa.sign(folder, " ")
     qa.sign(folder, "Ada")
     assert qa.state(qa.load(folder), folder) == "approved"
-    assert "Signed by Ada" in (folder / "QA.md").read_text()
+    assert "Signed by Ada" in (folder / "QA.md").read_text(encoding="utf-8")
 
     f = folder / "bom.csv"
-    was = f.read_text()
-    f.write_text(was + "x")
+    was = f.read_text(encoding="utf-8")
+    f.write_text(was + "x", encoding="utf-8")
     assert qa.state(qa.load(folder), folder) == "changed"
-    f.write_text(was)
+    f.write_text(was, encoding="utf-8")
     assert qa.state(qa.load(folder), folder) == "approved"
     qa.measure(folder, "weight", "126", "Ada")  # a new measurement after signing needs a new signature
     assert qa.state(qa.load(folder), folder) == "bench-tested"
@@ -81,7 +81,7 @@ def test_running_again_keeps_other_peoples_work(made, solved, db):
     d, folder = made
     again = stage.run(solved("swarm")[0], db, LOOK, folder)
     assert again.record.files.keys() == d.record.files.keys()
-    (folder / "notes.txt").write_text("mine")
+    (folder / "notes.txt").write_text("mine", encoding="utf-8")
     with pytest.raises(FileExistsError, match="notes.txt"):
         stage.run(solved("swarm")[0], db, LOOK, folder)
     (folder / "notes.txt").unlink()

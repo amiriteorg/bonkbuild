@@ -17,11 +17,11 @@ def test_every_part_loads_and_names_its_sources(db):
 
 
 def test_broken_files_are_refused(tmp_path):
-    src = yaml.safe_load((default_dir() / "prop" / "gemfan_1811_3b.yaml").read_text())
+    src = yaml.safe_load((default_dir() / "prop" / "gemfan_1811_3b.yaml").read_text(encoding="utf-8"))
     folder = tmp_path / "prop"
     folder.mkdir()
     for change, message in [({"mass": 3}, "mass"), ({"category": "wheel"}, "unknown category"), ({"specs": {"blades": 3}}, "diameter_mm")]:
-        (folder / "gemfan_1811_3b.yaml").write_text(yaml.safe_dump(src | change))
+        (folder / "gemfan_1811_3b.yaml").write_text(yaml.safe_dump(src | change), encoding="utf-8")
         with pytest.raises(ValueError, match=message):
             load_dir(tmp_path)
 

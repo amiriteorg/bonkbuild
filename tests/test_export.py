@@ -75,7 +75,7 @@ def test_flies_and_drives_in_bonk(name, solved):
 
 def test_ardupilot_names_and_values_exist(solved):
     known = {}
-    for line in (Path(__file__).parent / "ardupilot_params.txt").read_text().splitlines():
+    for line in (Path(__file__).parent / "ardupilot_params.txt").read_text(encoding="utf-8").splitlines():
         if not line.startswith("#"):
             vehicle, name, *codes = line.split()
             known[vehicle, name] = codes[0].split(",") if codes else []

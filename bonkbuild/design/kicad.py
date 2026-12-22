@@ -470,25 +470,27 @@ def write(b: Board, folder: Path, title: str = "", rev: str = "A") -> Path:
     """The whole KiCad project. Returns the .kicad_pro file."""
     folder.mkdir(parents=True, exist_ok=True)
     title = title or b.title
-    (folder / f"{b.name}.kicad_pro").write_text(_project(b))
-    (folder / f"{b.name}.kicad_sch").write_text(schematic(b, title, rev))
-    (folder / f"{b.name}.kicad_pcb").write_text(pcb(b, title, rev))
+    (folder / f"{b.name}.kicad_pro").write_text(_project(b), encoding="utf-8")
+    (folder / f"{b.name}.kicad_sch").write_text(schematic(b, title, rev), encoding="utf-8")
+    (folder / f"{b.name}.kicad_pcb").write_text(pcb(b, title, rev), encoding="utf-8")
     syms = {_sym_name(c): _lib_symbol(c, _sym_name(c)) for c in b.comps}
     (folder / f"{LIB}.kicad_sym").write_text(
-        "\n".join(['(kicad_symbol_lib (version 20241209) (generator "bonkbuild") (generator_version "9.0")', *syms.values(), _flag_symbol("PWR_FLAG")]) + ")\n"
+        "\n".join(['(kicad_symbol_lib (version 20241209) (generator "bonkbuild") (generator_version "9.0")', *syms.values(), _flag_symbol("PWR_FLAG")]) + ")\n",
+        encoding="utf-8",
     )
     pretty, shapes = folder / f"{LIB}.pretty", folder / f"{LIB}.3dshapes"
     pretty.mkdir(exist_ok=True)
     shapes.mkdir(exist_ok=True)
     for c in b.comps:
-        (pretty / f"{_fp_name(c)}.kicad_mod").write_text(footprint(c) + "\n")
+        (pretty / f"{_fp_name(c)}.kicad_mod").write_text(footprint(c) + "\n", encoding="utf-8")
         if c.body[2] > 0.2:
-            (shapes / f"{_fp_name(c)}.wrl").write_text(model(c))
+            (shapes / f"{_fp_name(c)}.wrl").write_text(model(c), encoding="utf-8")
     d = b.holes[0][2]
-    (pretty / f"Hole_{_n(d)}.kicad_mod").write_text(_hole(d, b.head_mm) + "\n")
+    (pretty / f"Hole_{_n(d)}.kicad_mod").write_text(_hole(d, b.head_mm) + "\n", encoding="utf-8")
     for what, file, typ in (("fp", f"{LIB}.pretty", "KiCad"), ("sym", f"{LIB}.kicad_sym", "KiCad")):
         (folder / f"{what}-lib-table").write_text(
-            f'({what}_lib_table (version 7) (lib (name "{LIB}") (type "{typ}") (uri "${{KIPRJMOD}}/{file}") (options "") (descr "Made by bonkbuild")))\n'
+            f'({what}_lib_table (version 7) (lib (name "{LIB}") (type "{typ}") (uri "${{KIPRJMOD}}/{file}") (options "") (descr "Made by bonkbuild")))\n',
+            encoding="utf-8",
         )
     return folder / f"{b.name}.kicad_pro"
 
@@ -511,7 +513,7 @@ def bom(b: Board) -> str:
 
 
 def _run(cli: str, *args: str) -> subprocess.CompletedProcess[str]:
-    r = subprocess.run([cli, *args], capture_output=True, text=True, timeout=300)
+    r = subprocess.run([cli, *args], capture_output=True, text=True, timeout=300, encoding="utf-8")
     if r.returncode not in (0, 5):
         raise RuntimeError(f"kicad-cli {' '.join(args[:3])} stopped: {(r.stderr or r.stdout).strip()[-600:]}")
     return r
@@ -529,7 +531,7 @@ def check(project: Path, cli: str) -> dict:
     _run(cli, "sch", "erc", "--format", "json", "--severity-all", "-o", str(erc), str(folder / f"{name}.kicad_sch"))
     _run(cli, "pcb", "drc", "--format", "json", "--severity-all", "--schematic-parity", "--refill-zones", "--save-board",
          "-o", str(drc), str(folder / f"{name}.kicad_pcb"))  # fmt: skip
-    e, d = json.loads(erc.read_text()), json.loads(drc.read_text())
+    e, d = json.loads(erc.read_text(encoding="utf-8")), json.loads(drc.read_text(encoding="utf-8"))
     found = {
         "electrical": [v for s in e["sheets"] for v in s["violations"]],
         "layout": d["violations"],

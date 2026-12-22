@@ -97,9 +97,9 @@ def fly(b: VerifiedBuild, db: PartsDB | None = None, *, binary: Path | None = No
     layout = layout or physical_layout(b)
     with tempfile.TemporaryDirectory(prefix="bonkbuild_sitl_") as tmp:
         t = Path(tmp)
-        (t / "frame.json").write_text(json.dumps(frame(b, db)))
-        (t / "ours.param").write_text(text)
-        (t / "sim.param").write_text("".join(f"{k},{v}\n" for k, v in SIM_ONLY.items()))
+        (t / "frame.json").write_text(json.dumps(frame(b, db)), encoding="utf-8")
+        (t / "ours.param").write_text(text, encoding="utf-8")
+        (t / "sim.param").write_text("".join(f"{k},{v}\n" for k, v in SIM_ONLY.items()), encoding="utf-8")
         port = _port()
         # The simulator only reads its frame file relative to the folder it runs in.
         cmd = [str(binary), "--model", f"{layout}:frame.json", "--home", "55.6761,12.5683,10,0", "--speedup", "4", "-w",

@@ -122,7 +122,7 @@ def test_pads_sit_where_kicads_own_library_puts_them(mine, lib):
     root = next((p for p in (Path(CLI).resolve().parents[1] / "SharedSupport/footprints", Path("/usr/share/kicad/footprints")) if p.is_dir()), None)
     if not root:
         pytest.skip("KiCad's footprint library is not installed")
-    theirs = _pads((root / f"{lib}.kicad_mod").read_text())
+    theirs = _pads((root / f"{lib}.kicad_mod").read_text(encoding="utf-8"))
     ours = {}
     for p in mine.pads:
         ours.setdefault(p.name, []).append((p.x, p.y, p.w, p.h))

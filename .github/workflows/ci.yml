@@ -22,6 +22,8 @@ jobs:
       - run: pip install -e ".[design,sim,agents,dev]"
       - run: ruff check .
       - run: pytest -ra
+        env:
+          PYTHONWARNDEFAULTENCODING: "1"
 
   boards:
     # KiCad judges both boards. Everything else about them is covered above.

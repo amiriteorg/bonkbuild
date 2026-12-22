@@ -32,11 +32,11 @@ def slice_part(stl: Path, material: str, binary: str) -> dict:
              "--perimeters", "3", "--fill-density", "20%", "--fill-pattern", "gyroid", "--top-solid-layers", "4", "--bottom-solid-layers", "4",
              "--filament-density", f"{DENSITY[material] * 1000:g}", "--temperature", "240" if material == "PETG" else "210",
              "--bed-temperature", "75" if material == "PETG" else "60", "--skirts", "0", "--loglevel", "2", "-o", str(code), str(stl)],
-            capture_output=True, text=True, timeout=300)  # fmt: skip
+            capture_output=True, text=True, timeout=300, encoding="utf-8")  # fmt: skip
         said = [x.strip() for x in (r.stdout + r.stderr).splitlines()]
         if r.returncode or not code.exists():
             return {"ok": False, "grams": None, "minutes": None, "said": " ".join(said)[-400:], "tool": "PrusaSlicer"}
-        text = code.read_text(errors="replace")
+        text = code.read_text(errors="replace", encoding="utf-8")
     warned = [x for x in said if not re.match(r"\d+ =>", x) and re.search(r"warning|stability|floating|loose|empty|collapsing|support", x, re.I)]
     grams = re.search(r"; (?:total )?filament used \[g\] = ([\d.]+)", text)
     t = re.search(r"estimated printing time \(normal mode\) = (?:(\d+)h )?(?:(\d+)m )?(\d+)s", text)

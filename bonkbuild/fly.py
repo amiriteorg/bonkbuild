@@ -90,7 +90,7 @@ def find_bonk() -> str | None:
 
 class Bonk:
     def __init__(self, binary: str, scene: str):
-        self.p = subprocess.Popen([binary, "sim", scene], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+        self.p = subprocess.Popen([binary, "sim", scene], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1, encoding="utf-8")
         self.dt = self._read().get("step_dt", 1 / 120)
 
     def _read(self) -> dict:

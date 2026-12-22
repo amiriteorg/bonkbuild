@@ -76,7 +76,7 @@ def test_a_design_from_upload_to_files(post, solved, tmp_path):
     z = zipfile.ZipFile(io.BytesIO(_get(post, f"{job}.zip")))
     assert {f"{job}/QA.md", f"{job}/print/canopy.step"} <= set(z.namelist())
     assert _get(post, f"{job}/print/canopy.step").startswith(b"ISO-10303")
-    (tmp_path / "designs" / job / "local.h").write_text("password")
+    (tmp_path / "designs" / job / "local.h").write_text("password", encoding="utf-8")
     for bad in (f"{job}/local.h", f"{job}/../{job}/qa.json", f"{job}/%2e%2e/{job}/qa.json", job, "nothing.zip"):
         with pytest.raises(urllib.error.HTTPError, match="404"):
             _get(post, bad)

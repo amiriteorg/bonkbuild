@@ -52,7 +52,7 @@ def config_h(b: VerifiedBuild, db: PartsDB) -> str:
 
 
 def files(b: VerifiedBuild, db: PartsDB) -> dict[str, str]:
-    out = {str(p.relative_to(SOURCE)): p.read_text() for p in sorted(SOURCE.rglob("*")) if p.is_file()}
+    out = {str(p.relative_to(SOURCE)): p.read_text(encoding="utf-8") for p in sorted(SOURCE.rglob("*")) if p.is_file()}
     return out | {"src/config.h": config_h(b, db)}
 
 
@@ -66,12 +66,12 @@ def compile_it(folder: Path, pio: str) -> dict:
         t = Path(tmp) / "fw"
         shutil.copytree(folder, t, ignore=shutil.ignore_patterns(".pio", "local.h"))
         shutil.copy(t / "src/local.example.h", t / "src/local.h")
-        r = subprocess.run([pio, "run", "-d", str(t)], capture_output=True, text=True, timeout=1800)
+        r = subprocess.run([pio, "run", "-d", str(t)], capture_output=True, text=True, timeout=1800, encoding="utf-8")
         text = r.stdout + r.stderr
         ours = [x for x in text.splitlines() if re.search(r"src/(main|core)\.cpp.*warning:|config\.h.*warning:", x)]
         use = {k: float(m[1]) for k in ("RAM", "Flash") if (m := re.search(rf"{k}:.*?([\d.]+)% ", text))}
         ok = r.returncode == 0 and (t / ".pio/build/pico2w/firmware.uf2").exists()
-        v = subprocess.run([pio, "--version"], capture_output=True, text=True).stdout.strip()
+        v = subprocess.run([pio, "--version"], capture_output=True, text=True, encoding="utf-8").stdout.strip()
         return {"ok": ok and not ours, "tool": v, "said": "\n".join(ours) if ok else text[-1500:], "flash_pct": use.get("Flash"), "ram_pct": use.get("RAM")}
 
 
@@ -104,7 +104,7 @@ class Core:
             raise FileNotFoundError("no C++ compiler on this computer")
         self.tmp = tempfile.TemporaryDirectory()
         t = Path(self.tmp.name)
-        (t / "glue.cpp").write_text(_GLUE)
+        (t / "glue.cpp").write_text(_GLUE, encoding="utf-8")
         subprocess.run([cxx, "-std=c++17", "-O1", "-Wall", "-Wextra", "-Werror", "-shared", "-fPIC", f"-I{SOURCE / 'src'}", str(SOURCE / "src/core.cpp"),
                         str(t / "glue.cpp"), "-o", str(t / "core.so")], check=True, capture_output=True)  # fmt: skip
         self.lib = ctypes.CDLL(str(t / "core.so"))

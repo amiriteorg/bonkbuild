@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/"
 THREE = "https://registry.npmjs.org/three/-/three-0.187.0.tgz"
-PINS: dict[str, str] = json.loads((ROOT / "scripts" / "web_pins.json").read_text())
+PINS: dict[str, str] = json.loads((ROOT / "scripts" / "web_pins.json").read_text(encoding="utf-8"))
 THREE_FILES = {
     "package/build/three.module.js": "three.module.js",
     "package/build/three.core.js": "three.core.js",
@@ -52,7 +52,7 @@ def three() -> None:
             assert member
             text = member.read().decode()
             # The page allows no inline script, so no import map: point the add-ons at the file next to them.
-            (out / dst).write_text(text.replace("from 'three'", "from './three.module.js'"))
+            (out / dst).write_text(text.replace("from 'three'", "from './three.module.js'"), encoding="utf-8")
 
 
 def pyodide() -> None:
@@ -79,10 +79,10 @@ def example() -> None:
     sys.path.insert(0, str(ROOT))
     from bonkbuild.api import handle
 
-    goal = json.loads((WEB / "examples.json").read_text())[0]["goal"]
+    goal = json.loads((WEB / "examples.json").read_text(encoding="utf-8"))[0]["goal"]
     r = handle({"op": "solve", "goal": goal})
     f = handle({"op": "files", "spec": r["spec"], "key": r["builds"][0]["key"]})
-    (WEB / "example.json").write_text(json.dumps({"goal": goal, "result": r, "files": f["files"]}))
+    (WEB / "example.json").write_text(json.dumps({"goal": goal, "result": r, "files": f["files"]}), encoding="utf-8")
 
 
 if __name__ == "__main__":

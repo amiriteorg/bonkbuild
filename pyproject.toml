@@ -35,3 +35,5 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# With PYTHONWARNDEFAULTENCODING=1 (as in CI), text files without a named encoding fail: not every system defaults to UTF-8.
+filterwarnings = ['error::EncodingWarning:bonkbuild\..*']
