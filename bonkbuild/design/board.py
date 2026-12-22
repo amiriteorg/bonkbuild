@@ -198,7 +198,8 @@ def _drone_board(b: VerifiedBuild, parts: dict[str, Part]) -> Board | None:
     return Board(
         "gear_board", f"Gear board for {fc.name.removesuffix(' flight controller')}", [(-20, -20), (20, -20), (20, 20), (-20, 20)], 5,
         [(sx * h, sy * h, 2.2) for sx in (-1, 1) for sy in (-1, 1)], 3.8, comps, {"5V": max(peak, 0.5), "3V3": 0.3}, thickness=0.8,
-        notes=["Use straight SH cables: contact 1 to contact 1. Check with a meter before power goes on."],
+        notes=["Goes on the flight controller's own screws, on M2 nylon spacers that keep it 2.5 mm clear of the tallest part below.",
+               "Needs two straight 6-contact SH cables: contact 1 to contact 1. Check them with a meter before power goes on."],
     )  # fmt: skip
 
 
@@ -246,7 +247,8 @@ def _rover_board(b: VerifiedBuild, parts: dict[str, Part]) -> Board | None:
         [(-42, -22.25), (42, -22.25), (56, -4.25), (56, 22.25), (-56, 22.25), (-56, -4.25)], 2,
         [(sx * x, y, 3.2) for sx in (-1, 1) for x, y in ((50.48, 16.5), (46.15, -6.0))], 6.0, comps,
         {"VBAT_IN": 4, "VBAT_F": 4, "VBAT": 4, "5V": 1.5, "VSYS": 0.5, "3V3": 0.3, "L_M1": motor, "L_M2": motor, "R_M1": motor, "R_M2": motor},
-        notes=["Set the modules in 2.54 mm sockets, so one can be swapped and the rails can be measured with none fitted.",
+        notes=["Stands on the Romi's front deck on four 10 mm M3 spacers.",
+               "Set the modules in 2.54 mm sockets, so one can be swapped and the rails can be measured with none fitted.",
                "The red lidar wire goes to the contact marked VCC. Slamtec's plug has five contacts and uses four."],
     )  # fmt: skip
 

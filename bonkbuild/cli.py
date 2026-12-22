@@ -1,4 +1,4 @@
-"""bonkbuild build "a goal"  |  serve  |  fly "a goal"  |  parts list|verify|add"""
+"""bonkbuild build "a goal"  |  design "a goal"  |  qa show|measure|waive|sign  |  serve  |  fly "a goal"  |  parts list|verify|add"""
 
 from __future__ import annotations
 
@@ -21,6 +21,29 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--json", action="store_true", help="print verified_build.json instead of the report")
     b.add_argument("--llm", action="store_true", help="read the goal and explain the result with a language model")
     b.add_argument("--without", action="append", default=[], metavar="PART", help="leave out a part, for example one that is sold out")
+    d = sub.add_parser("design", help="then draw the board, the printed part and the firmware, and check them")
+    d.add_argument("goal")
+    d.add_argument("-o", "--out", type=Path, required=True, help="a new folder for everything")
+    d.add_argument("--look", default="", metavar="WORDS", help='for example "faceted, black with orange accents, hex vents"')
+    d.add_argument("--image", type=Path, help="a picture whose colors to use; with --llm also its shapes")
+    d.add_argument("--mark", type=Path, help="a logo to sink into the canopy")
+    d.add_argument("--llm", action="store_true", help="read the goal and the picture with a language model")
+    d.add_argument("--without", action="append", default=[], metavar="PART")
+    q = sub.add_parser("qa", help="the quality record of a design").add_subparsers(dest="what", required=True)
+    q.add_parser("show").add_argument("folder", type=Path)
+    x = q.add_parser("measure", help="write down a bench test")
+    x.add_argument("folder", type=Path)
+    x.add_argument("test")
+    x.add_argument("value", help="a number, or yes or no")
+    x.add_argument("--by", required=True, metavar="NAME")
+    x = q.add_parser("waive", help="accept that a check could not run here")
+    x.add_argument("folder", type=Path)
+    x.add_argument("check")
+    x.add_argument("--by", required=True, metavar="NAME")
+    x.add_argument("--why", required=True, metavar="TEXT")
+    x = q.add_parser("sign", help="approve, once every bench test has passed")
+    x.add_argument("folder", type=Path)
+    x.add_argument("--by", required=True, metavar="NAME")
     s = sub.add_parser("serve", help="open the configurator in a browser")
     s.add_argument("--port", type=int, default=8787)
     f = sub.add_parser("fly", help="build it, then hover or drive it in a Bonk simulation")
@@ -35,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     add.add_argument("--out", type=Path, default=Path("parts_inbox"))
     a = ap.parse_args(argv)
     try:
-        return {"build": _build, "serve": _serve, "fly": _fly, "parts": _parts}[a.cmd](a)
+        return {"build": _build, "design": _design, "qa": _qa, "serve": _serve, "fly": _fly, "parts": _parts}[a.cmd](a)
     except (RuntimeError, FileNotFoundError, FileExistsError, ValueError) as e:
         print(f"bonkbuild: {e}", file=sys.stderr)
         return 2
@@ -53,6 +76,53 @@ def _build(a: argparse.Namespace) -> int:
         for path in pipeline.save(r, a.out, db):
             print(path, file=sys.stderr)
     return 0 if r.best.status == "FEASIBLE" else 1
+
+
+def _design(a: argparse.Namespace) -> int:
+    try:
+        from .design import direction, stage
+    except ImportError as e:
+        raise RuntimeError(f"The design stage needs: pip install 'bonkbuild[design]' ({e.name} is missing)") from e
+    for f in (a.image, a.mark):
+        if f and not f.is_file():
+            raise FileNotFoundError(f"no such picture: {f}")
+    db = default_db()
+    if unknown := [x for x in a.without if x not in db.parts]:
+        raise ValueError(f"unknown part: {', '.join(unknown)}. See: bonkbuild parts list")
+    best = pipeline.run(a.goal, db, llm=a.llm, exclude=a.without).best
+    print(f"{best.name}: {verdict(best)}")
+    look = direction.read(a.look, a.image, a.mark, llm=a.llm)
+    for line in look.because:
+        print(f"  {line}")
+    r = stage.run(best, db, look, a.out, say=print)
+    return _state(a.out, r.record)
+
+
+def _state(folder: Path, r) -> int:
+    from .design import qa
+
+    s = qa.state(r, folder)
+    print(f"\n{s[0].upper() + s[1:]}. {qa.MEANS[s]}\n{folder / qa.REPORT}")
+    return 1 if s in ("failed", "changed") else 0
+
+
+def _qa(a: argparse.Namespace) -> int:
+    from .design import qa
+
+    if a.what == "measure":
+        t = qa.measure(a.folder, a.test, a.value, a.by)
+        print(f"{t.label}: {t.result}. Wanted {t.wanted}.")
+    elif a.what == "waive":
+        qa.waive(a.folder, a.check, a.by, a.why)
+    elif a.what == "sign":
+        qa.sign(a.folder, a.by)
+    r = qa.load(a.folder)
+    if a.what == "show":
+        for c in r.checks:
+            print(f"{c.result:8}{c.id:34}{c.detail}")
+        for t in r.bench:
+            print(f"{t.result:8}{t.id:34}{t.label}, wanted {t.wanted}")
+    return _state(a.folder, r)
 
 
 def _serve(a: argparse.Namespace) -> int:

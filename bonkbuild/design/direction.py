@@ -118,6 +118,26 @@ def from_picture(path: Path, base: Direction | None = None) -> Direction:
     return d
 
 
+def read(words: str = "", picture: Path | None = None, mark: Path | None = None, *, llm: bool = False, model: object = None) -> Direction:
+    """Everything the user gave us, in one place. Words come last, so they win."""
+    d = Direction()
+    if picture:
+        d = from_picture(picture, d)
+        if llm:
+            from ..agents import look
+
+            seen = look(words, picture, model)
+            d.form, d.vents = seen.form, seen.vents
+            d.because += seen.because
+        else:
+            d.because.append("Shape: not read from the picture. That takes a language model (--llm). Say it in words instead.")
+    d = from_words(words, d)
+    if mark:
+        d.mark = trace(mark)
+        d.because.append(f"Mark: outlines of {mark.name}")
+    return d
+
+
 # ---------------------------------------------------------------------------- marks
 
 

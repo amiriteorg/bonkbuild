@@ -1,9 +1,10 @@
-"""The three jobs a language model does here: read a goal, explain a result, read a datasheet.
+"""The four jobs a language model does here: read a goal, explain a result, read a datasheet, read a picture.
 
 None of them can put a number into a build. The first fills a schema the solver judges, the second is thrown away if
-it writes a number the build doesn't contain, the third must quote its source for every value.
+it writes a number the build doesn't contain, the third must quote its source for every value, the fourth picks from a
+short list of design choices.
 
-There is no fourth agent for simulation files. Pins and inertia have to be exact, so export.py writes them.
+There is no agent for simulation files, boards or firmware. Pins and inertia have to be exact, so code writes them.
 
     BONKBUILD_MODEL=anthropic:claude-sonnet-5-5   (default)
     BONKBUILD_MODEL=openai:...  google-gla:...  ollama:...   anything Pydantic AI knows
@@ -14,7 +15,7 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -94,3 +95,27 @@ class ExtractedPart(BaseModel):
 def extract(text: str, model: Any = None) -> ExtractedPart:
     fields = "\n".join(f"- {c}: {', '.join(m.model_fields) or 'none'}" for c, m in SPEC_MODELS.items())
     return _agent("maintainer", ExtractedPart, model, f"\n\nCategories and their `specs` fields:\n{fields}\n").run_sync(text).output
+
+
+# ----------------------------------------------------------------------- 4. designer
+
+
+class Look(BaseModel):
+    form: Literal["soft", "crisp", "faceted"]
+    vents: Literal["slots", "hex", "round", "none"]
+    because: list[str] = Field(max_length=2)
+
+
+def look(words: str, picture: Path | None = None, model: Any = None) -> Look:
+    """Form language from words and a reference picture. Colours are measured in design/direction.py, not guessed here."""
+    agent, ask = _agent("designer", Look, model), [words.strip() or "No words were given. Go by the picture."]
+    if picture:
+        import mimetypes
+
+        from pydantic_ai import BinaryContent
+
+        kind = mimetypes.guess_type(picture.name)[0] or ""
+        if kind not in ("image/png", "image/jpeg", "image/webp", "image/gif"):
+            raise ValueError(f"{picture.name}: use a PNG, JPEG, WebP or GIF")
+        ask.append(BinaryContent(data=picture.read_bytes(), media_type=kind))
+    return agent.run_sync(ask).output
