@@ -6,7 +6,7 @@ import { extname, join, normalize } from "node:path";
 import { close, js, problems, send, until } from "./chrome.mjs";
 
 const root = new URL("../web/", import.meta.url).pathname;
-const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".png": "image/png" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 const headers = Object.fromEntries(readFileSync(join(root, "_headers"), "utf8").split("\n").filter((l) => /^\s+\S/.test(l)).map((l) => { const i = l.indexOf(":"); return [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }));
 const web = createServer((q, r) => {
   const path = join(root, normalize(new URL(q.url, "http://x").pathname).replace(/\/$/, "/index.html"));
@@ -83,6 +83,17 @@ try {
   await until("something can be added in the form", `document.getElementById("partsBody").textContent.includes("relay")`);
   await js(`{ const v = [...document.querySelectorAll(".need input")].find((e) => e.closest(".need").textContent.startsWith("Voltage")); v.value = 230; v.dispatchEvent(new Event("change", { bubbles: true })); }`);
   await until("mains is refused", `document.querySelector("h1").textContent.startsWith("Not quite") && document.getElementById("machine").textContent.includes("never switch mains") && !document.getElementById("filesBody").textContent.includes("firmware.yaml")`);
+  const egg = async (label) => js(`[...document.querySelectorAll("#examples button")].find((b) => b.textContent === "${label}").click()`), sizes = `[...document.querySelectorAll("#sizes span")].filter((x) => !x.hidden).map((x) => x.textContent).join()`;
+  await egg("Indoor swarm");
+  await until("the size in the 3D view is the size in the figures", `${sizes} === "128 mm,128 mm,57 mm" && document.getElementById("numbers").textContent.includes("128 mm")`);
+  await js(`document.getElementById("measure").click()`); await until("dimensions can be turned off", `${sizes} === ""`);
+  await js(`document.getElementById("measure").click(); document.getElementById("fold").click()`); await until("the details can make room for the machine", `document.getElementById("bench").offsetWidth === 0 && document.getElementById("fold").textContent === "Show details"`);
+  await js(`document.getElementById("fold").click()`); await until("and come back", `document.getElementById("bench").offsetWidth > 300`);
+  await js(`document.getElementById("goal").value = "make me coffee"; document.getElementById("go").click()`);
+  await until("a goal with nothing to build asks for more", `document.querySelector("h1").textContent.startsWith("Say what it must") && document.getElementById("bench").hidden && !document.getElementById("foot").offsetHeight`);
+  await js(`document.getElementById("bonk").click()`); await until("the logo is a switch", `document.getElementById("bonk").getAttribute("aria-pressed") === "true"`);
+  await until("every id is used once", `(() => { const ids = [...document.querySelectorAll("[id]")].map((e) => e.id); return ids.length === new Set(ids).size; })()`);
+  await egg("Desk arm"); await until("an arm has no fixed size, so none is claimed", `document.getElementById("machine").textContent.includes("SO-101") && document.getElementById("measure").parentNode.hidden && ${sizes} === ""`);
   if (await js(`/^(false|null|undefined)+$/m.test(document.body.innerText)`)) throw new Error("a stray false or null is on the page");
   if (problems.length) throw new Error(`the console reported:\n${problems.join("\n")}`);
   console.log("ok   nothing in the console");

@@ -28,15 +28,15 @@ function busy(on) { document.body.classList.toggle("busy", on); $("go").disabled
 /** `keep` leaves the address alone: when it is the address that asked. */
 async function solve(req, keep = false) {
   const mine = ++turn;
-  busy(true); say("Comparing every combination");
+  busy(true); view?.think(); say("Comparing every combination");
   try {
     const r = await call({ op: "solve", exclude: state.out, ...req }, say);
     if (mine !== turn) return true;
     Object.assign(state, { spec: r.spec, builds: r.builds, at: 0, files: null });
     if (!keep && address() !== location.hash) history.pushState(null, "", address());
-    render(); say(r.builds[0].searched ? `Compared ${r.builds[0].searched.toLocaleString("en-US")} machine${r.builds[0].searched > 1 ? "s" : ""}` : "");
+    render(); bonk(); say(r.builds[0].searched ? `Compared ${r.builds[0].searched.toLocaleString("en-US")} machine${r.builds[0].searched > 1 ? "s" : ""}` : "");
     await loadFiles(mine); return true;
-  } catch (e) { if (mine === turn) say(e.message, true); return false; } finally { if (mine === turn) busy(false); }
+  } catch (e) { if (mine === turn) { say(e.message, true); view?.relax(); } return false; } finally { if (mine === turn) busy(false); }
 }
 
 async function loadFiles(mine = turn) {
@@ -130,7 +130,7 @@ function render() {
   $("machine").replaceChildren(...(b.bom.length ? [h("b", {}, b.name), b.status === "FEASIBLE" ? ". " : ` comes closest. ${bad.map((x) => x.detail).join(" ")} `,
     b.status === "FEASIBLE" && watch ? h("button", { type: "button", className: "link", onclick: () => show("checks") }, `${watch} ${watch > 1 ? "things" : "thing"} to check while building`) : "",
     h("button", { type: "button", className: "link", onclick: (e) => copy(e.target) }, "Copy link")].filter(Boolean) : []));
-  $("tab-checks").textContent = b.checks.length && watch + bad.length ? `Checks ${watch + bad.length}` : "Checks"; $("tab-others").hidden = state.builds.length < 2; $("bench").hidden = !b.key.length; $("tab-design").hidden = b.vehicle_type === "system";
+  $("tab-checks").textContent = b.checks.length && watch + bad.length ? `Checks ${watch + bad.length}` : "Checks"; $("tab-others").hidden = state.builds.length < 2; $("bench").hidden = !b.key.length; $("result").classList.toggle("none", !b.key.length); $("tab-design").hidden = b.vehicle_type === "system";
   if (document.querySelector("[role=tab][aria-selected=true]").hidden) show("parts");
   document.title = b.bom.length ? `${b.name}. Bonkbuild` : "Bonkbuild"; step = -1; stop();
   $("fixes").replaceChildren(...(b.relaxations.length ? [h("p", {}, "Change one of these and it works:"), ...b.relaxations.map((r) => h("button", { type: "button", title: r.build_name, onclick: () => change((s) => { for (const [k, v] of Object.entries(r.changes)) (k in s.constraints ? s.constraints : s)[k] = v; }) }, r.text))] : []));
@@ -151,21 +151,31 @@ function numbers(p, miss) {
 async function copy(button) { try { await navigator.clipboard.writeText(location.origin + location.pathname + address()); button.textContent = "Link copied"; } catch { button.textContent = "Copy it from the address bar"; } setTimeout(() => { button.textContent = "Copy link"; }, 2500); }
 const listed = (a) => (a.length < 2 ? a[0] ?? "it" : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
 
+/** The 3D view, made the first time it is needed. It keeps clear of the words that lie over it. */
+async function studio() {
+  if (view) return;
+  const { View } = await import("./view3d.js");
+  view ??= new View($("view"), { onHover: (x) => { $("hover").hidden = !x; if (x) $("hover").replaceChildren(nameOf(x), x.from ? h("small", {}, x.from) : ""); light(x?.part, false); }, onPick: (x) => { const row = x.part && document.querySelector(`tr[data-part="${CSS.escape(x.part)}"]`); if (!row) return; fold(false); show("parts"); row.scrollIntoView({ block: "center" }); light(x.part); }, labels: [...$("sizes").children] });
+  view.measure = $("measure").checked;
+  const clear = () => { view.inset = { top: roomy.matches ? $("words").offsetHeight : 0, bottom: $("foot").offsetHeight && $("view").getBoundingClientRect().bottom - $("foot").getBoundingClientRect().top }; if (view.still) view.fit(); else view.size(); };
+  clear(); const watch = new ResizeObserver(clear); watch.observe($("words")); watch.observe($("foot")); roomy.addEventListener("change", clear);
+}
+/** What the dimensions go around: the case of a system, because where its pump lies is up to you, and nothing on an arm, because it moves. Loose wires never count. */
+const sized = (b) => (i) => b.vehicle_type !== "manipulator" && i.part !== "wiring" && !/\blead\b/.test(i.label) && (b.vehicle_type !== "system" || /^(case|lid)$/.test(i.part));
+const size = (mm) => (mm < 1000 ? `${mm} mm` : `${mm / 1000} m`);
+
 /** `made` is a finished design: the same machine with its own board and printed part. */
 async function draw(b, made = null) {
-  if (!b.key.length) return;
   try {
+    if (!b.key.length) { await studio(); if (b === state.builds[state.at]) { view.mascot(true); view.clear(); } return; } // nothing to show, so he sits there until there is
     if (!b.model) Object.assign(b, await call({ op: "model", spec: state.spec, key: b.key }));
     const model = made?.model ?? b.model;
     if (b === state.builds[state.at]) renderSteps(b, made);
-    if (!view) {
-      const { View } = await import("./view3d.js");
-      view ??= new View($("view"), { onHover: (x) => { $("hover").hidden = !x; if (x) $("hover").replaceChildren(nameOf(x), x.from ? h("small", {}, x.from) : ""); light(x?.part, false); }, onPick: (x) => { const row = document.querySelector(`tr[data-part="${CSS.escape(x.part)}"]`); if (!row) return; show("parts"); row.scrollIntoView({ block: "center" }); light(x.part); } });
-    }
-    if (b === state.builds[state.at] && (await view.show(model))) { view.explode($("explode").value / 100); if (step >= 0) go(step); }
+    await studio();
+    if (b === state.builds[state.at] && (await view.show(model, b.status === "FEASIBLE", sized(b)))) { $("step").textContent = `Grid ${size(view.step)}`; $("measure").parentNode.hidden = !view.body; view.mascot($("bonk").getAttribute("aria-pressed") === "true"); view.explode($("explode").value / 100); if (step >= 0) go(step); }
   } catch (e) { console.error(e); $("hover").hidden = false; $("hover").textContent = view ? `The 3D model didn’t load: ${e.message}` : "3D needs WebGL, which this browser has turned off."; }
 }
-const nameOf = (x) => { const p = state.builds[state.at].bom.find((y) => y.part_id === x.part)?.name; return !p || p.toLowerCase().includes(x.label.toLowerCase()) ? p ?? x.label : `${x.label}: ${p}`; };
+const nameOf = (x) => { if (x.bonk) return `Bonk, ${size(x.wide)} wide, for scale`; const p = state.builds[state.at].bom.find((y) => y.part_id === x.part)?.name; return !p || p.toLowerCase().includes(x.label.toLowerCase()) ? p ?? x.label : `${x.label}: ${p}`; };
 function light(part, model = true) { document.querySelectorAll("tr[data-part]").forEach((r) => r.classList.toggle("lit", !!part && r.dataset.part === part)); if (model) view?.light(part ?? null); }
 
 function renderParts(b) {
@@ -289,7 +299,7 @@ async function ask(goal, keep = false) {
   const model = keep ? null : reader(), mine = ++turn;
   if (!model) return solve({ goal }, keep);
   let spec, trouble;
-  busy(true); say(`${model.label.split(",")[0]} is reading your goal`);
+  busy(true); view?.think(); say(`${model.label.split(",")[0]} is reading your goal`);
   try { ({ spec } = await call({ op: "read", goal, model: model.id })); } catch (e) { trouble = e.message; }
   if (mine !== turn) return true;
   state.edited = !!spec; // the address then holds what the model understood, so the link shows the same machine without asking it again
@@ -301,6 +311,7 @@ readers($("readers"), h, () => $("goal").value.trim(), () => { if (state.builds.
 $("goalForm").addEventListener("submit", (e) => { e.preventDefault(); const g = $("goal").value.trim(); if (g) ask(g).then(() => { if (innerWidth < 861) $("result").scrollIntoView(); }); });
 $("goal").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("goalForm").requestSubmit(); });
 $("explode").addEventListener("input", (e) => view?.explode(e.target.value / 100));
+$("measure").addEventListener("change", (e) => { if (!view) return; view.measure = e.target.checked; if (view.still) view.fit(); else view.wake(); });
 $("home").addEventListener("click", () => { $("explode").value = 0; if (view) { view.k = 0; view.fit(); } });
 
 const roomy = matchMedia("(min-width: 1181px) and (min-height: 600px)"), tabs = [...document.querySelectorAll("[role=tab]")];
@@ -310,6 +321,15 @@ function show(id, focus = false) {
   if (!roomy.matches && $("status").textContent) $("bench").scrollIntoView(); // stacked: machine on top, the new tab under it
 }
 tabs.forEach((t) => t.addEventListener("click", () => show(t.id.slice(4))));
+
+/** With the details away the machine has the whole window. */
+function fold(away) { $("result").classList.toggle("alone", away); $("fold").textContent = away ? "Show details" : "Hide details"; $("fold").setAttribute("aria-expanded", !away); }
+$("fold").addEventListener("click", () => fold(!$("result").classList.contains("alone")));
+
+// Bonk, for those who poke the logo.
+$("bonk").addEventListener("click", async () => { const on = $("bonk").getAttribute("aria-pressed") !== "true"; $("bonk").setAttribute("aria-pressed", on); bonk(); await studio(); view.mascot(on); });
+/** The logo takes a hit: when it is poked, and when a build lands. */
+function bonk() { if (!matchMedia("(prefers-reduced-motion: reduce)").matches) $("bonk").firstChild.animate([{ transform: "none" }, { transform: "scale(1.08, .8)", offset: 0.3 }, { transform: "none" }], { duration: 260, easing: "ease-out" }); }
 document.querySelector("[role=tablist]").addEventListener("keydown", (e) => {
   const on = tabs.filter((t) => !t.hidden), i = on.indexOf(document.activeElement), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: on.length - 1 }[e.key];
   if (to !== undefined) { e.preventDefault(); show(on[(to + on.length) % on.length].id.slice(4), true); }
@@ -323,7 +343,7 @@ const wide = matchMedia("(min-width: 861px)"), unfold = () => ($("understood").o
 unfold(); wide.addEventListener("change", unfold);
 
 const examples = await (await fetch("examples.json")).json();
-$("examples").append(...examples.map((x) => h("button", { type: "button", onclick: () => ask(x.goal) }, x.label)));
+$("examples").append(...examples.map((x) => h("button", { type: "button", onclick: () => ask(x.goal) }, h("img", { src: `examples/${x.label.toLowerCase().replaceAll(" ", "-")}.webp`, width: 96, height: 84, alt: "" }), x.label)));
 const BROKEN = "That link doesn’t work here, so this is an example.";
 async function example(note) {
   Object.assign(state, { goal: examples[0].goal, out: [], edited: false }); $("goal").value = state.goal;

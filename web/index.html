@@ -7,7 +7,7 @@
 <meta name="description" content="Describe a drone, a rover, a plant waterer, a door lock. Bonkbuild picks real parts, checks that they fit and wire up, and gives you the shopping list, wiring, firmware and a case to print.">
 <link rel="icon" type="image/png" href="brand/favicon-64.png">
 <link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
-<meta name="theme-color" content="#0e0f13">
+<meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="https://bonk.codes/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://bonk.codes/">
@@ -18,6 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A small ducted drone in 3D, next to the words: Say what it must do.">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
 </head>
@@ -26,8 +27,8 @@
 <div class="app">
   <aside class="ask">
     <header class="brand">
-      <img src="brand/mark.png" width="40" height="40" alt="">
-      <p>Bonkbuild<b>!</b></p>
+      <button type="button" id="bonk" aria-pressed="false" aria-label="Put Bonk next to the machine for scale"><img src="brand/mark.png" width="38" height="38" alt=""></button>
+      <p>Bonkbuild</p>
       <a href="https://bonk.science">Bonk</a>
       <a href="https://github.com/amiriteorg/bonkbuild">GitHub</a>
     </header>
@@ -49,27 +50,31 @@
   </aside>
 
   <main id="result" tabindex="-1">
-    <section class="top" aria-labelledby="verdict">
-      <div class="says">
-        <h1 id="verdict">Working out an example</h1>
-        <p id="machine" class="machine"></p>
-        <div id="fixes" class="fixes"></div>
-      </div>
-      <dl id="numbers" class="numbers"></dl>
+    <section class="top" id="words" aria-labelledby="verdict">
+      <h1 id="verdict">Working out an example</h1>
+      <p id="machine" class="machine"></p>
+      <div id="fixes" class="fixes"></div>
     </section>
 
-    <div class="bench" id="bench">
-      <section class="stage" aria-label="3D view">
-        <canvas id="view" tabindex="0" aria-label="The machine in 3D. Drag to turn it, scroll to zoom."></canvas>
-        <p id="hover" class="hover" hidden></p>
+    <section class="stage" aria-label="3D view">
+      <canvas id="view" tabindex="0" aria-label="The machine in 3D. Drag to turn it, scroll to zoom."></canvas>
+      <div class="sizes" id="sizes" aria-hidden="true"><span hidden></span><span hidden></span><span hidden></span></div>
+      <p id="hover" class="hover" hidden></p>
+      <div class="foot" id="foot">
+        <dl id="numbers" class="numbers"></dl>
         <div class="tools">
           <label for="explode">Take apart</label>
           <input id="explode" type="range" min="0" max="100" value="0">
+          <label class="tick"><input type="checkbox" id="measure" checked> Dimensions</label>
+          <span id="step" class="step"></span>
           <button type="button" id="home">Reset view</button>
+          <button type="button" id="fold" aria-controls="bench" aria-expanded="true">Hide details</button>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <section class="panel" aria-label="About this machine">
+    <section class="panel" id="bench" aria-label="About this machine">
+      <div class="head">
         <div class="tabs" role="tablist" aria-label="About this machine">
           <button type="button" role="tab" id="tab-parts" aria-controls="parts" aria-selected="true">Parts</button>
           <button type="button" role="tab" id="tab-checks" aria-controls="checks" aria-selected="false" tabindex="-1">Checks</button>
@@ -79,6 +84,8 @@
           <button type="button" role="tab" id="tab-files" aria-controls="files" aria-selected="false" tabindex="-1">Files</button>
           <button type="button" role="tab" id="tab-others" aria-controls="others" aria-selected="false" tabindex="-1">Compare</button>
         </div>
+      </div>
+      <div class="sheet-body">
         <div class="pane" role="tabpanel" id="parts" aria-labelledby="tab-parts"><div id="partsBody"></div></div>
         <div class="pane" role="tabpanel" id="checks" aria-labelledby="tab-checks" hidden><div id="checksBody"></div></div>
         <div class="pane" role="tabpanel" id="build" aria-labelledby="tab-build" hidden><div id="buildBody"></div></div>
@@ -86,8 +93,8 @@
         <div class="pane" role="tabpanel" id="design" aria-labelledby="tab-design" hidden><div id="designBody"></div></div>
         <div class="pane" role="tabpanel" id="files" aria-labelledby="tab-files" hidden><div id="filesBody"></div></div>
         <div class="pane" role="tabpanel" id="others" aria-labelledby="tab-others" hidden><div id="othersBody"></div></div>
-      </section>
-    </div>
+      </div>
+    </section>
   </main>
 </div>
 <noscript>Bonkbuild needs JavaScript. The command line version doesn't: <code>bonkbuild build "your goal"</code>.</noscript>
