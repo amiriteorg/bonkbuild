@@ -99,7 +99,7 @@ A check that could not run can be waived by a person who gives a reason. A faile
 
 ## Language models
 
-None are needed. A rule-based reader turns goals into requirements, and all numbers, boards, pins, firmware and simulation files come from code. With `pip install -e ".[agents]"` and a key, four small agents help:
+None are needed. A rule-based reader turns goals into requirements, and all numbers, boards, pins, firmware and simulation files come from code. With `pip install -e ".[agents]"` and a model you already have, four small agents help:
 
 | Agent | Reads | May write | Checked by |
 |---|---|---|---|
@@ -108,17 +108,29 @@ None are needed. A rule-based reader turns goals into requirements, and all numb
 | designer | words and a picture | one of three shapes, one of four vents | the schema, then every CAD check |
 | maintainer | a shop page or datasheet | a draft part | every value needs an exact quote; a person merges it |
 
+The model can be:
+
+| Name | What it uses |
+|---|---|
+| `claude-code` | your own Claude Code, with the plan it is signed in to |
+| `codex` | your own Codex, with the ChatGPT plan it is signed in to |
+| `deepseek:deepseek-v4-pro` | the key in `DEEPSEEK_API_KEY` |
+| `anthropic:…`, `openai:…`, `google:…`, `openrouter:…` | the key in `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY` or `OPENROUTER_API_KEY` |
+| `ollama:qwen3:8b` | a model on your own computer |
+
+On the page of `bonkbuild serve`, choose it under the goal. You can paste a key there too; it is kept in memory until you stop the server. In a terminal:
+
 ```sh
-export ANTHROPIC_API_KEY=...
-export BONKBUILD_MODEL=anthropic:claude-sonnet-5-5   # the default; anything Pydantic AI knows works
-bonkbuild build "..." --llm
+bonkbuild models                                  # what is ready on this computer
+bonkbuild build "..." --model claude-code         # claude-code:opus picks a model, and so does codex:NAME
+export BONKBUILD_MODEL=deepseek:deepseek-v4-pro   # for good; any other name Pydantic AI knows works too
 ```
 
-It also works without a key, with a model on your own computer: `BONKBUILD_MODEL=ollama:qwen3:8b` and `OLLAMA_BASE_URL=http://127.0.0.1:11434/v1`.
+For a plan, Bonkbuild starts the `claude` or `codex` program you installed and reads its answer. It never asks for the login, reads it or passes it on, and it gives the model no shell and no files. bonk.codes can't use a plan, so it points here. This is for your own use on your own computer: Anthropic doesn't allow [offering Claude logins or routing other people's requests through a plan](https://code.claude.com/docs/en/legal-and-compliance), so if you host Bonkbuild for others, use an API key.
 
 Code checks what a model answers. Amounts that aren't in your goal are taken out, function names that don't exist are sent back, and if nothing usable comes, the built-in reader takes over and the result says so.
 
-Prompts are in [`bonkbuild/prompts`](bonkbuild/prompts), the code in [`bonkbuild/agents.py`](bonkbuild/agents.py). The tests run them against stand-in models. By hand we ran all four against one live model, qwen3:8b. It is small and slips often, so read what it understood. The default model hasn't been tried.
+Prompts are in [`bonkbuild/prompts`](bonkbuild/prompts), the code in [`bonkbuild/agents.py`](bonkbuild/agents.py). The tests run them against stand-in models. By hand we ran all four against Claude Sonnet and qwen3:8b. The small one slips often. Read what either understood. [GAPS](docs/GAPS.md) says which models are untested.
 
 ## Adding a part
 

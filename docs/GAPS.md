@@ -35,7 +35,7 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 - Carbon monoxide, gas and pH sensors need calibration, and none of this replaces a certified alarm.
 - Solar: we size the panel for one hour of full sun a day, our figure for a gray winter day. It isn't looked up for your place.
 - What a motor lifts is checked as weight times distance, with half again to spare. Speed, springs, wind and jams aren't. We count on 15 MPa between printed layers in its bracket, and that is our figure.
-- Two of the four hole patterns for servos are typical, not from the maker's drawing. Hold the servo against the bracket's file before you print.
+- For four of the five servos the bracket's holes are typical, not from that servo's own drawing. Only the FS5103R's are. Hold the servo against the bracket's file before you print.
 - The frame, belts and couplings around a motor are yours.
 - The generated firmware passes `esphome config`, and samples were compiled for the real chip. None has run on one. The tests here only check its structure, because ESPHome isn't installed with them.
 - The case is sized from the makers' outer dimensions. Parts sit in shallow corners without screws of their own. It isn't waterproof.
@@ -58,7 +58,9 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 - The drone flies ArduPilot's simulator with a simulated flow sensor, because the simulator has no stand-in for the real one's protocol. Radio, compass wiring and motor order on the real board stay bench tests.
 - The rover's control code is the same file on the Pico and in the simulation. Wi-Fi, pin setup and interrupt timing are only compiled, never run.
 - The rover listens for commands on the local network without a password. Use it on a network you trust.
-- The four language model agents ran against one live model, qwen3:8b on Ollama, on about 25 goals. It is small: it misses rules and adds conditions, and code catches only part of that. The default model, Claude, hasn't been tried.
+- The four language model agents ran against two live models. Claude Sonnet, through Claude Code, read about 15 goals, wrote explanations and looked at a picture. What it got wrong is now caught by code: two rules that pull one motor both ways, and a running time it left out. That is a small sample, so read what it understood. qwen3:8b on Ollama read about 25 goals and slips much more often.
+- Codex has only been tried up to its usage limit, plus a stand-in for OpenAI's server, so no ChatGPT model has read a goal here. DeepSeek's server was reached with a made-up key and refused it. The other keys are untested.
+- Codex always sends its own `AGENTS.md` from your home folder along. It goes to your own OpenAI account.
 
 ## Bonk
 
