@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from bonkbuild import mech
+from bonkbuild import mech, pipeline
+from bonkbuild.db import default_db
 from bonkbuild.export import _csv, files, wiring_csv
 from bonkbuild.fly import Hover, find_bonk, run
 
@@ -165,3 +166,18 @@ def test_the_drawing_never_suggests_a_wrong_connection(name, solved):
         for x, y, w, h in boxes:
             inside = (y < at < y + h and min(hi, x + w) - max(lo, x) > 0.1) if flat else (x < at < x + w and min(hi, y + h) - max(lo, y) > 0.1)
             assert not inside, "a wire runs behind a part"
+
+
+def test_micoair_v2_ports_and_motor_order_match_the_maker():
+    """MicoAir's V2 port table and ArduPilot's MicoAir743v2 board file: UART5 to UART8 are SERIAL5 to SERIAL8. The pads next
+    to the printed arrow are M3 (front left) and M1 (front right), which is ArduPilot's own X order, FRAME_TYPE 1."""
+    db = default_db()
+    for id in ("micoair743v2_aio_35a", "micoair743v2_aio_45a"):
+        ports = {u.name: u.port for u in db[id].uarts}
+        assert ports == {f"UART{i}": f"SERIAL{i}" for i in range(1, 9)}
+        assert db[id].s.frame_type == 1
+    b = pipeline.run("Small research drone for an indoor swarm of 5, safe around people, ESP-NOW, ROS 2 friendly").best
+    where = {n.net: n.note.split(",")[0] for n in b.nets if n.kind == "motor"}
+    assert where == {"M1": "front right", "M2": "rear left", "M3": "front left", "M4": "rear right"}
+    uart = b.electrical_audit["uart_map"]
+    assert uart == {"micoair_mtf_02p": "SERIAL4", "seeed_xiao_esp32c3": "SERIAL1", "radiomaster_ep1": "SERIAL6"}

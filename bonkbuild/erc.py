@@ -27,6 +27,8 @@ def _links(p: Part, bus: str) -> list[Link]:
 def _mismatch(u: Uart, link: Link) -> int:
     """Lower is a more natural port for this role, so the wiring follows the board's own labels."""
     role, d = link.role.lower(), u.default.lower()
+    if u.suits:  # the maker drew this one: follow the drawing, and leave the port free for that part
+        return 0 if u.suits in role else 3
     if "gps" in role:
         return 0 if d == "gps" else 2
     if "receiver" in role:

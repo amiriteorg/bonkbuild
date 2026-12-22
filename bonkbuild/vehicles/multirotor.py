@@ -16,9 +16,12 @@ FW_NAMES = {"ardupilot": "ArduPilot", "px4": "PX4", "betaflight": "Betaflight", 
             "crazyflie": "Crazyflie firmware", "stampfly": "M5Stack StampFly firmware"}  # fmt: skip
 FW_ORDER = ["ardupilot", "px4", "inav", "betaflight"]
 
-# Motor order of ArduPilot FRAME_TYPE 12 and Betaflight: 1 rear right, 2 front right, 3 rear left, 4 front left.
-# (x, y, spin) with x forward, y left; spin +1 is counter-clockwise seen from above.
+# The four corners: (x, y, spin) with x forward, y left; spin +1 is counter-clockwise seen from above.
 MOTORS = [(-1, -1, -1), (1, -1, 1), (-1, 1, 1), (1, 1, -1)]
+CORNERS = ["rear right", "front right", "rear left", "front left"]
+# Which corner motor 1, 2, 3 and 4 sit on, by ArduPilot FRAME_TYPE. 12 is Betaflight's order, 1 is ArduPilot's own X.
+# The spin at each corner is the same in both.
+MOTOR_ORDER = {12: (0, 1, 2, 3), 1: (1, 2, 3, 0)}
 
 PERIPHERALS = ("flow_sensor", "compass", "gnss", "radio", "receiver")
 
@@ -267,9 +270,8 @@ def _nets(fc: Part, mo: Part, ba: Part, gear: list[Part], w: erc.Wiring) -> list
         Net(net="VBAT", from_part=ba.id, from_pin=f"{plug} +", to_part=fc.id, to_pin="BAT +", kind="power"),
         Net(net="GND", from_part=ba.id, from_pin=f"{plug} −", to_part=fc.id, to_pin="BAT −", kind="ground"),
     ]
-    where = ["rear right", "front right", "rear left", "front left"]
-    for i, (_, _, spin) in enumerate(MOTORS):
-        note = f"{where[i]}, {'counter-clockwise' if spin > 0 else 'clockwise'} from above"
+    for i, corner in enumerate(MOTOR_ORDER[fc.s.frame_type]):
+        note = f"{CORNERS[corner]}, {'counter-clockwise' if MOTORS[corner][2] > 0 else 'clockwise'} from above"
         nets.append(Net(net=f"M{i + 1}", from_part=fc.id, from_pin=f"M{i + 1} (3 pads)", to_part=mo.id,
                         to_pin=f"motor {i + 1}, 3 wires", kind="motor", note=note))  # fmt: skip
     return nets + erc.signal_nets(fc, gear, w, fc.i2c)

@@ -90,6 +90,7 @@ class Uart(Strict):
     default: str = ""
     port: str = Field("", description="Firmware's name for it, e.g. SERIAL4")
     reserved: str = Field("", description="Why it can't be used, if it can't")
+    suits: str = Field("", description="What the maker's own wiring diagram plugs in here")
     rx_pin: str = ""
     tx_pin: str = ""
 
