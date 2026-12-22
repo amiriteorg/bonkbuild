@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bonkbuild: say what the robot must do, get the machine</title>
+<meta name="description" content="Describe a drone, rover, plane or arm. Bonkbuild picks real parts, checks that they fit, wire up and fly, and gives you the shopping list, wiring and simulation files.">
+<link rel="icon" type="image/png" href="brand/favicon-64.png">
+<link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
+<meta name="theme-color" content="#0e0f13">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#result">Skip to the result</a>
+<div class="app">
+  <aside class="ask">
+    <header class="brand">
+      <img src="brand/mark.png" width="40" height="40" alt="">
+      <p>Bonkbuild<b>!</b></p>
+      <a href="https://github.com/amiriteorg/bonk">Bonk</a>
+    </header>
+
+    <form id="goalForm">
+      <label for="goal">What should it do?</label>
+      <textarea id="goal" rows="4" maxlength="2000" required></textarea>
+      <button class="go" type="submit" id="go">Build it</button>
+      <p class="status" id="status" role="status"></p>
+    </form>
+    <div class="examples" id="examples" role="group" aria-label="Examples"></div>
+
+    <details class="understood" id="understood">
+      <summary>What we understood</summary>
+      <form id="spec" class="spec" aria-label="Requirements"></form>
+    </details>
+  </aside>
+
+  <main id="result" tabindex="-1">
+    <section class="top" aria-labelledby="verdict">
+      <div class="says">
+        <h1 id="verdict">Working out an example</h1>
+        <p id="machine" class="machine"></p>
+        <div id="fixes" class="fixes"></div>
+      </div>
+      <dl id="numbers" class="numbers"></dl>
+    </section>
+
+    <section class="stage" aria-label="3D view">
+      <canvas id="view" tabindex="0" aria-label="The machine in 3D. Drag to turn it, scroll to zoom."></canvas>
+      <p id="hover" class="hover" hidden></p>
+      <div class="tools">
+        <label for="explode">Take apart</label>
+        <input id="explode" type="range" min="0" max="100" value="0">
+        <button type="button" id="home">Reset view</button>
+      </div>
+    </section>
+
+    <nav class="tabs" aria-label="Sections">
+      <a href="#parts">Parts</a><a href="#checks">Checks</a><a href="#wiring">Wiring</a><a href="#others">Other machines</a><a href="#files">Files</a>
+    </nav>
+
+    <section id="parts"><h2>Parts</h2><div id="partsBody"></div></section>
+    <section id="checks"><h2>Checks</h2><div id="checksBody"></div></section>
+    <section id="wiring"><h2>Wiring</h2><div id="wiringBody"></div></section>
+    <section id="others"><h2>Other machines</h2><div id="othersBody"></div></section>
+    <section id="files"><h2>Files</h2><div id="filesBody"></div></section>
+    <footer>
+      <p>Bonkbuild compares every combination of the parts it knows. It doesn't know every part there is. Prices and stock change, so check the shop before you order, and test with props off first.</p>
+    </footer>
+  </main>
+</div>
+<noscript>Bonkbuild needs JavaScript. The command line version doesn't: <code>bonkbuild build "your goal"</code>.</noscript>
+</body>
+</html>
