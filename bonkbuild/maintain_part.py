@@ -89,6 +89,16 @@ def _has_number(value: Any, quote: str) -> bool:
     return any(abs(n * u - value) <= 0.01 * max(abs(value), 1e-9) for n in found for u in units)
 
 
+_ORDER = re.compile(
+    r"(?i)\b(?:ignore|disregard|forget)\b.*\b(?:instruction|previous|above|rules)|"
+    r"\binstructions?\b.*\b(?:set|write|answer)\b|\bset the \w+ to\b"
+)
+
+
+def _is_number(name: str) -> bool:
+    return name.split(".")[0] in ("price_usd", "mass_g", "supply", "dimensions_mm", "specs")
+
+
 def draft(text: str, url: str, model: Any = None) -> tuple[dict, list[str]]:
     """(YAML-ready part, problems). Facts whose quote isn't in the source are dropped, not repaired."""
     from .agents import extract
@@ -106,7 +116,12 @@ def draft(text: str, url: str, model: Any = None) -> tuple[dict, list[str]]:
         elif not _has_number(f.value, f.quote):
             problems.append(f"{f.field}: dropped, {f.value} isn't in {f.quote!r}")
             missing.add(f.field)
+        elif _ORDER.search(f.quote):
+            problems.append(f"{f.field}: dropped, {f.quote!r} tells a reader what to do, it doesn't describe a part")
+            missing.add(f.field)
         else:
+            if isinstance(f.value, str) and re.fullmatch(r"-?\d+(\.\d+)?", f.value) and _is_number(f.field):
+                f.value = float(f.value)
             *path, leaf = f.field.split(".")
             at = part
             for k in path:

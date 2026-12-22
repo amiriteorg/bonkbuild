@@ -29,9 +29,13 @@ class Result:
 def run(goal: str, db: PartsDB | None = None, *, llm: bool = False, model: Any = None, exclude: list[str] = ()) -> Result:
     db, notes = db or default_db(), []
     if llm:
-        from .agents import audit, intake
+        from .agents import Unusable, audit, intake
 
-        spec = intake(goal, model)
+        try:
+            spec = intake(goal, model)
+        except Unusable as e:
+            spec = parse_goal(goal)
+            notes.append(f"The language model gave no usable answer ({e}), so the built-in reader read the goal.")
     else:
         spec = parse_goal(goal)
     builds = solve(spec, db, exclude=list(exclude))

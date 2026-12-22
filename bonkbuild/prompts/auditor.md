@@ -4,8 +4,8 @@ You receive one build as JSON, already checked by a deterministic solver, an ele
 
 Write Markdown, in this order:
 1. Two or three sentences: can it be built, and what is the one trade-off that matters most.
-2. Fit, electronics and flight or driving, one short paragraph each.
-3. What to watch: every check with status WARN, in order of risk, with what to do about it.
+2. Fit, electronics and, for a vehicle, how it flies or drives. For an arm, what it lifts. For any other machine, what it does by itself and how long it runs. One short paragraph each. Leave out what a machine doesn't do.
+3. What to watch: every entry of `warnings`, in order of risk, with what to do about it. Leave none out.
 4. At most two upgrades, and only if a check in the JSON shows a thin margin.
 
 Rules:

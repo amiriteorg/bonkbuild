@@ -12,6 +12,7 @@ There is no agent for simulation files, boards or firmware. Pins and inertia hav
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from pathlib import Path
@@ -19,10 +20,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from .schemas import SPEC_MODELS, RequirementsSpec, VerifiedBuild
+from .schemas import SPEC_MODELS, Constraints, RequirementsSpec, Rule, VerifiedBuild
 
 DEFAULT_MODEL = "anthropic:claude-sonnet-5-5"
 PROMPTS = Path(__file__).with_name("prompts")
+
+
+class Unusable(RuntimeError):
+    """The model answered, but never with something we can use."""
 
 
 def model_name() -> str:
@@ -34,23 +39,136 @@ def prompt(name: str) -> str:
 
 
 def _agent(name: str, output: Any, model: Any, extra: str = ""):
+    os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
+    os.environ.setdefault("PYDANTIC_AI_NO_VERSION_CHECK", "1")
     try:
-        from pydantic_ai import Agent
+        from pydantic_ai import Agent, NativeOutput
     except ImportError as e:
         raise RuntimeError("The language model parts need: pip install 'bonkbuild[agents]'") from e
-    return Agent(model or model_name(), output_type=output, instructions=prompt(name) + extra, retries=2, name=name)
+    model = model or model_name()
+    if output is not str and (model.startswith("ollama:") if isinstance(model, str) else getattr(model, "system", "") == "ollama"):
+        output = NativeOutput(output)  # small models slip on a big form. This way Ollama only lets them write what fits it
+    return Agent(model, output_type=output, instructions=prompt(name) + extra, retries=2, name=name)
 
 
 # ------------------------------------------------------------------------- 1. intake
 
 
+_SCALES = (1, 1000, 0.001, 10, 0.1, 100, 0.01, 60, 1 / 60, 1440, 10080, 43200, 0.5, 5, 0.05, 453.6, 0.4536, 25.4, 2.54)  # units, and the middle of a lid
+_POWER = r"batter|cell|plug|socket|outlet|\busb|adapter|mains|wall|solar|\bsun|portable|cordless|wireless"
+
+
+def mend(spec: RequirementsSpec, goal: str) -> RequirementsSpec:
+    """Takes out what nobody asked for: amounts that aren't in the goal, and what only the user can know. Units may change, numbers may not appear."""
+    from .functions import DOES
+    from .intake import WORDS, parse_goal
+    from .vehicles.system import rule_ok
+
+    low, plain = goal.lower(), parse_goal(goal)
+    said = [float(n.replace(",", ".")) for n in re.findall(r"\d+(?:[.,]\d+)?", low)]
+    said += [float(n) for w, n in WORDS.items() if w != "a" and re.search(rf"\b{w}\b", low)]
+    known = {v for x in (plain.constraints.model_dump(), *(f.needs for f in plain.functions)) for v in x.values() if isinstance(v, (int, float))}
+
+    def heard(v: Any) -> bool:
+        return not isinstance(v, (int, float)) or isinstance(v, bool) or v in known or any(abs(v - s * k) <= 0.01 * abs(v) for s in said for k in _SCALES)
+
+    s = spec.model_copy(deep=True)
+    s.constraints = Constraints(**{k: v for k, v in s.constraints.model_dump(exclude_defaults=True).items() if heard(v)})
+    if s.vehicle_type != "system":
+        return s
+    # what else a constraint can say is about flying and driving
+    s.constraints = Constraints(**{k: getattr(s.constraints, k) for k in ("max_budget_usd", "max_footprint_mm", "min_flight_time_min")})
+    s.own_parts = []
+    for f in s.functions:
+        f.qty = f.qty if f.qty == 1 or heard(f.qty) else next((x.qty for x in plain.functions if x.does == f.does), 1)
+        f.needs = {k: v for k, v in f.needs.items() if f.does in DOES and k in DOES[f.does].needs and heard(v)}
+    for r in s.rules:
+        r.also = [a for a in r.also if not (a.when == r.when == "clock")]
+    have = {f.does for f in s.functions}
+    s.rules = [r for r in s.rules if r.then not in have or r.then not in DOES or not rule_ok(s, r) or r.when not in have]  # the others may only need a word
+    if s.power != plain.power and not re.search(_POWER, low):
+        s.power = "any"
+    if s.report_every_min and not heard(s.report_every_min):
+        s.report_every_min = plain.report_every_min
+    return s
+
+
+def _lost(spec: RequirementsSpec, plain: RequirementsSpec) -> list[Rule]:
+    """Rules the keyword reader found and the model dropped, though what they are about is still there."""
+    have, does = {r.then for r in spec.rules}, {f.does for f in spec.functions}
+    return [r for r in plain.rules if r.then not in have and r.then in does and (r.when in does or r.when in ("clock", "every"))]
+
+
+def problems(spec: RequirementsSpec, plain: RequirementsSpec) -> list[str]:
+    """What a second try can put right: ids that don't exist, and things called missing that we have."""
+    from .functions import DOES, found, label
+    from .intake import NOT_YET
+    from .vehicles.system import rule_ok
+
+    if spec.vehicle_type != "system":
+        return []
+    out = []
+    for f in spec.functions:
+        if f.does not in DOES:
+            near = found(f.does.replace("_", " ")) or [k for k, d in DOES.items() if f.does in d.label.lower()]
+            out.append(f"`{f.does}` in functions is not one of the ids." + (f" You may mean {' or '.join(f'`{k}`' for k in near[:3])}." if near else ""))
+    out += [f"The rule {r.when} -> {r.then}: {why}." for r in spec.rules if (why := rule_ok(spec, r))]
+    have = {f.does for f in spec.functions}
+    for m in spec.missing:
+        if any(re.search(rx, m.lower()) for rx in NOT_YET.values()) or m in NOT_YET:
+            continue
+        if len(m) > 40:
+            out.append(f"`{m}` in missing is a sentence. Give the short name of a thing, or leave it out.")
+        elif known := [k for k in found(m.lower()) if k not in have]:
+            out.append(f"`{m}` isn't missing, there is an id for it: {', '.join(f'`{k}` ({label(spec, k)})' for k in known)}.")
+    out += [f"You left out the rule {r.model_dump_json(by_alias=True, exclude_defaults=True)}. Put it in `rules`, corrected if it misreads the goal."
+        for r in _lost(spec, plain)]
+    return out
+
+
+def _settle(spec: RequirementsSpec, plain: RequirementsSpec) -> RequirementsSpec:
+    """After the last try: what still has no id is told to the user as missing, rules that can't work are left out, and lost ones come back."""
+    from .functions import DOES, found
+    from .intake import NOT_YET
+    from .vehicles.system import rule_ok
+
+    s = spec.model_copy(deep=True)
+    odd = [f.does.replace("own:", "").replace("_", " ") for f in s.functions if f.does not in DOES]
+    s.functions = [f for f in s.functions if f.does in DOES]
+    s.rules = [r for r in s.rules if not rule_ok(s, r)]
+    s.rules += [r for r in _lost(s, plain) if not rule_ok(s, r)]
+    s.missing = [m for m in s.missing if len(m) <= 40 and (m in NOT_YET or not {*found(m.lower())} & {f.does for f in s.functions})]
+    s.missing += [o[0].upper() + o[1:] for o in odd if o]
+    return s
+
+
 def intake(goal: str, model: Any = None) -> RequirementsSpec:
     from .functions import catalogue
+    from .intake import parse_goal
 
-    c, amount = catalogue(), lambda d: "".join(f", needs.{n['id']} in {n['unit'] or 'pieces'}" for n in d["needs"])
+    c, amount = catalogue(), lambda d: "".join(f", needs.{n['id']} in {n['unit'] or 'pieces'} ({n['label'][0].lower() + n['label'][1:]})" for n in d["needs"])
     ids = "\n".join(f"- `{d['id']}`: {d['label']}" + (f", rules compare {d['unit'] or 'a number'}" if d["usual"] is not None else "") + amount(d)
         for d in c["does"] + c["timers"])
-    return _agent("intake", RequirementsSpec, model, f"\n\nWhat a system can do. Use these ids only:\n{ids}\n").run_sync(goal).output
+    agent = _agent("intake", RequirementsSpec, model, f"\n\nWhat a system can do. Use these ids only:\n{ids}\n")
+
+    from pydantic_ai import ModelRetry, RunContext
+
+    plain = parse_goal(goal)
+
+    @agent.output_validator
+    def check(ctx: RunContext[None], spec: RequirementsSpec) -> RequirementsSpec:
+        spec = mend(spec, goal)
+        if (bad := problems(spec, plain)) and ctx.retry < ctx.max_retries:
+            raise ModelRetry("Correct this and answer again:\n" + "\n".join(f"- {b}" for b in bad))
+        return _settle(spec, plain) if spec.vehicle_type == "system" else spec
+
+    draft = plain.model_dump_json(exclude_defaults=True, by_alias=True)
+    from pydantic_ai.exceptions import UnexpectedModelBehavior
+
+    try:
+        return agent.run_sync(f"The goal:\n{goal}\n\nWhat a simple keyword reader made of it:\n{draft}").output
+    except UnexpectedModelBehavior as e:
+        raise Unusable(str(e)) from e
 
 
 # ------------------------------------------------------------------------ 2. auditor
@@ -74,7 +192,10 @@ def invented_numbers(text: str, source: str) -> list[str]:
 
 def audit(build: VerifiedBuild, model: Any = None) -> str | None:
     """A plain-language explanation, or None if the model couldn't stick to the build's numbers."""
-    data = build.model_dump_json(exclude={"solids"})
+    all_of_it = build.model_dump(mode="json", by_alias=True, exclude={"solids", "spec"})
+    asked = build.spec.model_dump(mode="json", by_alias=True, exclude_defaults=True)  # a lamp has no thrust, so its limit isn't mentioned
+    watch = [f"{c.label}: {c.detail}" for c in build.checks if c.status == "WARN"]
+    data = json.dumps({"warnings": watch, "spec": asked} | all_of_it, ensure_ascii=False)
     text = _agent("auditor", str, model).run_sync(data).output
     return None if invented_numbers(text, data) else text
 
