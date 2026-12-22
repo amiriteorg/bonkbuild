@@ -17,7 +17,7 @@ await new Promise((ok) => web.once("listening", ok));
 
 const at = process.argv[2] ?? `http://127.0.0.1:${web.address().port}/`, text = (id) => `document.getElementById("${id}").textContent`;
 const key = async (k) => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: k, code: k, windowsVirtualKeyCode: { ArrowRight: 39, End: 35, Escape: 27 }[k] }); };
-const h1 = (t) => `document.querySelector("h1").textContent.startsWith(${JSON.stringify(t)})`;
+const h1 = (t) => `document.querySelector("h1")?.textContent.startsWith(${JSON.stringify(t)})`;
 
 let failed = 0;
 try {
