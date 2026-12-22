@@ -1,0 +1,12 @@
+id: gemfan_1811_3b
+category: prop
+name: Gemfan 1811 3-blade prop
+manufacturer: Gemfan
+vendor_url: https://betafpv.com/products/gemfan-1811-3-blade-propellers-1-5mm-shaft
+price_usd: 1.99
+pack_qty: 4
+price_checked: "2026-12-22"
+mass_g: 0.32
+specs: {diameter_mm: 45, blades: 3, shaft_mm: 1.5}
+sources:
+  - {url: "https://betafpv.com/products/gemfan-1811-3-blade-propellers-1-5mm-shaft", method: search, quote: "4PCS ... Weight: 0.32g/1pcs ... Pitch: 1.8 inch ... Center hole inner diameter: 1.5mm ... $1.99 USD", fields: [mass_g, price_usd, pack_qty, shaft_mm]}

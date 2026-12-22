@@ -1,0 +1,19 @@
+id: micoair_mg_a01
+category: gnss
+name: MG-A01 GPS and compass module
+manufacturer: MicoAir
+vendor_url: https://store.micoair.com/product/m9-m10-gps-module/
+price_usd: 13.99
+price_checked: "2026-12-22"
+mass_g: 12
+dimensions_mm: {l: 25, w: 25, h: 8}
+provides: [gps, compass]
+firmware: [ardupilot, px4, inav]
+supply: {v_min: 4.0, v_max: 5.5, typ_ma: 40, peak_ma: 60}
+links:
+  - {bus: uart, role: GPS, baud: 115200}
+  - {bus: i2c, role: compass, address: 0x0D}
+assumed: {supply: "Not printed. Taken from comparable u-blox M10 modules, which run on 4 to 9 V."}
+sources:
+  - {url: "https://store.micoair.com/product/m9-m10-gps-module/", method: page, quote: "25x25x8mm", fields: [dimensions_mm, mass_g, price_usd, provides]}
+  - {url: "https://raw.githubusercontent.com/ArduPilot/ardupilot/master/libraries/AP_Compass/AP_Compass_QMC5883L.h", method: page, quote: "HAL_COMPASS_QMC5883L_I2C_ADDR 0x0D", fields: [links, firmware]}

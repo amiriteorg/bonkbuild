@@ -1,0 +1,13 @@
+id: pololu_hpcb_50
+category: gearmotor
+name: 50:1 micro metal gearmotor HPCB 6V
+manufacturer: Pololu
+vendor_url: https://www.pololu.com/product/3073
+price_usd: 27.45
+price_checked: "2026-12-22"
+mass_g: 9.5
+dimensions_mm: {l: 25, w: 12, h: 10}
+specs: {test_v: 6, rpm: 650, no_load_a: 0.15, stall_a: 1.5, stall_nm: 0.0726, mount: micro-metal, max_nm: 0.196}
+sources:
+  - {url: "https://www.pololu.com/product/3073/specs", method: page, quote: "Stall torque @ 6V: 0.74 kg·cm", fields: [specs, mass_g]}
+  - {url: "https://www.pololu.com/product/3073/specs", method: page, quote: "27.45", fields: [price_usd]}

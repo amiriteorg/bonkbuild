@@ -1,0 +1,24 @@
+id: seeed_xiao_esp32s3
+category: mcu
+name: XIAO ESP32-S3
+manufacturer: Seeed Studio
+vendor_url: https://www.seeedstudio.com/XIAO-ESP32S3-p-5627.html
+price_usd: 7.19
+price_checked: "2026-12-22"
+mass_g: 3
+dimensions_mm: {l: 21, w: 17.8, h: 3.5}
+provides: [esp_now, wifi, swarm_link, ros2]
+firmware: [micro_ros]
+supply: {v_min: 4.5, v_max: 5.5, typ_ma: 110, peak_ma: 400}
+rails: [{name: 3V3, v: 3.3, max_ma: 400}]
+uarts: [{name: UART1, port: Serial1, tx_pin: GPIO43, rx_pin: GPIO44}]
+i2c: [{name: I2C0, sda: GPIO5, scl: GPIO6}]
+specs: {power_pin: 5V, gpio: [GPIO1, GPIO2, GPIO3, GPIO4, GPIO5, GPIO6, GPIO43, GPIO44, GPIO7, GPIO8, GPIO9]}
+assumed:
+  mass_g: Seeed prints no weight. Weigh yours.
+  supply: 110 mA is Seeed's Wi-Fi figure. The peak is our allowance.
+  rails: The 3V3 pin's limit was not in the page text. 400 mA is our allowance.
+sources:
+  - {url: "https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/", method: page, quote: "21 x 17.8mm", fields: [dimensions_mm]}
+  - {url: "https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/", method: page, quote: "Active Mode: 110 mA", fields: [supply]}
+  - {url: "https://www.seeedstudio.com/XIAO-ESP32S3-p-5627.html", method: page, quote: "7.19", fields: [price_usd]}

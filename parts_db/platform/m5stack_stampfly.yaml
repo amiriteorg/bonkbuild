@@ -1,0 +1,24 @@
+id: m5stack_stampfly
+category: platform
+name: M5Stack StampFly v1.1
+manufacturer: M5Stack
+vendor_url: https://docs.m5stack.com/en/products/sku/K138-V11
+price_usd: 49.95
+price_checked: "2026-12-22"
+mass_g: 27.6
+dimensions_mm: {l: 73.6, w: 73.6, h: 32}
+provides: [esp_now, wifi, swarm_link, optical_flow, tof, compass]
+firmware: [stampfly]
+i2c: [{name: Grove (red)}]
+specs:
+  {auw_g: 27.6, footprint_mm: 73.6, guards: null, flight_time_min: 4, max_payload_g: null, thrust_total_g: null, rotor_span_mm: 59, prop_mm: 31, position_hold: true}
+assumed:
+  price_usd: This is the 2024 launch price. We found no newer one from M5Stack.
+  specs.rotor_span_mm: Read off the outline. Only used for drawing.
+  specs.position_hold: M5Stack describes flow and range based hovering. The quality of its position hold isn't documented.
+notes: [Brushed motors wear out. Budget spares for a fleet., The docs don't say whether its guards fully enclose the props.]
+sources:
+  - {url: "https://docs.m5stack.com/en/products/sku/K138-V11", method: page, quote: "Approx. 4 minutes", fields: [flight_time_min]}
+  - {url: "https://docs.m5stack.com/en/products/sku/K138-V11", method: page, quote: "73.6 x 73.6 x 32.0mm", fields: [dimensions_mm, mass_g]}
+  - {url: "https://docs.m5stack.com/en/products/sku/K138-V11", method: page, quote: "PMW3901MB-TXQT", fields: [provides]}
+  - {url: "https://www.cnx-software.com/2024/08/02/m5stamp-fly-esp32-s3-wifi-drone-is-controlled-by-the-m5atom-wifi-joystick-controller-using-espnow/", method: search, quote: "available to order on the M5Stack store at $49.95", fields: [price_usd]}

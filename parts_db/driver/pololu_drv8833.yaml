@@ -1,0 +1,17 @@
+id: pololu_drv8833
+category: driver
+name: DRV8833 dual motor driver
+manufacturer: Pololu
+vendor_url: https://www.pololu.com/product/2130
+price_usd: 10.95
+price_checked: "2026-12-22"
+mass_g: 1.0
+dimensions_mm: {l: 20.3, w: 12.7, h: 3}
+supply: {v_min: 2.7, v_max: 10.8, typ_ma: 5, peak_ma: 5}
+links: [{bus: gpio, role: motor PWM, pins: [AIN1, AIN2, BIN1, BIN2]}]
+specs: {cont_a: 1.2, peak_a: 2.0, logic_v_min: 2.7, logic_v_max: 5.5}
+assumed: {supply: "Quiescent draw is our allowance. It is lost in the motor current."}
+sources:
+  - {url: "https://www.pololu.com/product/2130/specs", method: page, quote: "Maximum operating voltage: 10.8 V", fields: [supply, mass_g, dimensions_mm]}
+  - {url: "https://www.pololu.com/product/2130", method: page, quote: "Output current: 1.2 A continuous (2 A peak) per motor", fields: [specs]}
+  - {url: "https://www.pololu.com/product/2130", method: page, quote: "10.95", fields: [price_usd]}

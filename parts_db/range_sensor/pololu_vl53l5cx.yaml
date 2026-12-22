@@ -1,0 +1,19 @@
+id: pololu_vl53l5cx
+category: range_sensor
+name: VL53L5CX 8×8 range sensor carrier
+manufacturer: Pololu
+vendor_url: https://www.pololu.com/product/3417
+price_usd: 24.95
+price_checked: "2026-12-22"
+mass_g: 0.5
+dimensions_mm: {l: 12.7, w: 17.8, h: 2.5}
+provides: [tof]
+supply: {v_min: 2.5, v_max: 5.5, typ_ma: 100, peak_ma: 150}
+links: [{bus: i2c, role: forward range image, address: 0x29, level: follows_supply}]
+specs: {max_range_m: 4}
+sources:
+  - {url: "https://www.pololu.com/product/3417/specs", method: page, quote: "Weight: 0.5 g", fields: [mass_g, dimensions_mm]}
+  - {url: "https://www.pololu.com/product/3417/specs", method: page, quote: "Maximum range: 400 cm", fields: [max_range_m]}
+  - {url: "https://www.pololu.com/product/3417", method: page, quote: "Typical active-ranging supply current: 100 mA", fields: [supply]}
+  - {url: "https://www.pololu.com/product/3417", method: page, quote: "The sensor’s 7-bit target address defaults to 0101001b on power-up.", fields: [links]}
+  - {url: "https://www.pololu.com/product/3417", method: page, quote: "24.95", fields: [price_usd]}

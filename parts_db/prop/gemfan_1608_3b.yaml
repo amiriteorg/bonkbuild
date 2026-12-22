@@ -1,0 +1,13 @@
+id: gemfan_1608_3b
+category: prop
+name: Gemfan 1608 3-blade prop
+manufacturer: Gemfan
+vendor_url: https://pyrodrone.com/products/gemfan-1608-3-40mm-tri-blade-1-5mm-shaft-propellers-4cw-4ccw-choose-color
+price_usd: 4.99
+pack_qty: 8
+price_checked: "2026-12-22"
+mass_g: 0.42
+specs: {diameter_mm: 40, blades: 3, shaft_mm: 1.5}
+sources:
+  - {url: "https://www.getfpv.com/gemfan-40mm-1608-3-blade-polycarbonate-propeller-set-of-8-1-5mm.html", method: search, quote: "The 40mm 3-blade propeller has a 1.5mm mounting diameter and only weighs .42g each", fields: [mass_g, diameter_mm, shaft_mm]}
+  - {url: "https://pyrodrone.com/products/gemfan-1608-3-40mm-tri-blade-1-5mm-shaft-propellers-4cw-4ccw-choose-color", method: search, quote: "4CW+4CCW set at $4.99", fields: [price_usd, pack_qty]}

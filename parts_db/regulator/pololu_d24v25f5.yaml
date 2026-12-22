@@ -1,0 +1,15 @@
+id: pololu_d24v25f5
+category: regulator
+name: 5V 2.5A step-down regulator D24V25F5
+manufacturer: Pololu
+vendor_url: https://www.pololu.com/product/2850
+price_usd: 25.95
+price_checked: "2026-12-22"
+mass_g: 2.3
+dimensions_mm: {l: 17.8, w: 17.8, h: 9}
+rails: [{name: 5V, v: 5.0, max_ma: 2500}]
+specs: {out_v: 5.0, in_min: 6.0, in_max: 38}
+assumed: {mass_g: Not read in this pass. Too small to matter on a rover.}
+sources:
+  - {url: "https://www.pololu.com/product/2850", method: page, quote: "2.5 A", fields: [rails, dimensions_mm]}
+  - {url: "https://www.pololu.com/product/2850", method: page, quote: "25.95", fields: [price_usd]}

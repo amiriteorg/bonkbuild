@@ -1,0 +1,26 @@
+id: betafpv_matrix_1s_3in1
+category: fc
+name: Matrix 1S 3IN1 HD flight controller
+manufacturer: BETAFPV
+vendor_url: https://betafpv.com/products/matrix-1s-brushless-flight-controller-hd
+price_usd: 39.99
+price_checked: "2026-12-22"
+mass_g: 4.8
+dimensions_mm: {l: 31, w: 31, h: 6}
+provides: [elrs]
+firmware: [betaflight]
+supply: {v_min: 3.0, v_max: 4.4, typ_ma: 150, peak_ma: 250}
+rails: [{name: 5V, v: 5.0, max_ma: 3000}]
+uarts:
+  - {name: UART1, tx: false, default: SBUS}
+  - {name: UART2, default: free}
+  - {name: UART3, reserved: wired to the onboard ELRS receiver}
+  - {name: UART4, default: HD video MSP}
+specs: {cells: [1], esc_a: 12, esc_burst_a: 18, mount_mm: 25.5, battery_connector: BT2.0, builtin_rx: elrs, compass: false}
+assumed:
+  supply: Board draw is not published. 150 mA typical is our allowance.
+  mount_mm: Sold as a whoop board. The page text did not state the pattern.
+  battery_connector: BETAFPV's 1S boards ship with BT2.0. The page text did not state it.
+  dimensions_mm: Typical whoop board outline.
+sources:
+  - {url: "https://betafpv.com/products/matrix-1s-brushless-flight-controller-hd", method: search, quote: "4.8±0.1g (battery connector included) ... BEC: 5V/3A ... ESC: 12A continuous ... 18A peak ... STM32G473CEU6 ... $39.99 USD", fields: [mass_g, rails, esc_a, price_usd, uarts]}

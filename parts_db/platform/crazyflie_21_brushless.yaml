@@ -1,0 +1,21 @@
+id: crazyflie_21_brushless
+category: platform
+name: Crazyflie 2.1 Brushless
+manufacturer: Bitcraze
+vendor_url: https://www.bitcraze.io/products/crazyflie-2-1-brushless/
+price_usd: 480
+price_checked: "2026-12-22"
+mass_g: 37
+dimensions_mm: {l: 126, w: 126, h: 35}
+provides: [swarm_link, ros2, prop_guards]
+firmware: [crazyflie]
+specs:
+  {auw_g: 37, footprint_mm: 126, guards: true, flight_time_min: 10, max_payload_g: 40, thrust_total_g: 120, slots: {bottom: 1, top: 1}, rotor_span_mm: 100, prop_mm: 55, ground: [bitcraze_crazyradio_2]}
+assumed:
+  specs.footprint_mm: 71 mm between motors plus a 55 mm prop. The guards add a little more.
+sources:
+  - {url: "https://www.bitcraze.io/products/crazyflie-2-1-brushless/", method: page, quote: "Takeoff weight with guards: 37g", fields: [auw_g, mass_g, guards]}
+  - {url: "https://www.bitcraze.io/products/crazyflie-2-1-brushless/", method: page, quote: "Flight time with stock battery: 10 minutes", fields: [flight_time_min]}
+  - {url: "https://www.bitcraze.io/products/crazyflie-2-1-brushless/", method: page, quote: "generating up to 30 grams thrust each", fields: [thrust_total_g]}
+  - {url: "https://www.bitcraze.io/products/crazyflie-2-1-brushless/", method: page, quote: "Max recommended stock payload weight: 40 g", fields: [max_payload_g]}
+  - {url: "https://store.bitcraze.io/products/crazyflie-2-1-brushless", method: search, quote: "$480.00", fields: [price_usd]}

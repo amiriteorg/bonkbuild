@@ -1,0 +1,30 @@
+id: betafpv_f4_1s_12a_v3
+category: fc
+name: F4 1S 12A AIO V3 flight controller
+manufacturer: BETAFPV
+vendor_url: https://betafpv.com/products/f4-1s-12a-aio-brushless-flight-controller-v3-0
+price_usd: 39.99
+price_checked: "2026-12-22"
+mass_g: 4.68
+dimensions_mm: {l: 31, w: 31, h: 6}
+provides: [elrs]
+firmware: [ardupilot, betaflight]
+supply: {v_min: 3.0, v_max: 4.4, typ_ma: 150, peak_ma: 250}
+rails: [{name: 5V, v: 5.0, max_ma: 2000}]
+uarts:
+  - {name: UART1, port: SERIAL1, default: GPS}
+  - {name: UART4, port: SERIAL4, default: DisplayPort}
+  - {name: UART6, port: SERIAL6, default: user or SBUS}
+  - {name: UART3, port: SERIAL3, reserved: wired to the onboard ELRS receiver}
+specs: {cells: [1], esc_a: 12, mount_mm: 25.5, battery_connector: BT2.0, builtin_rx: elrs, compass: false, frame_type: 12}
+assumed:
+  supply: Board draw is not published. 150 mA typical is our allowance for an F405, gyro and ELRS receiver.
+  mount_mm: Sold as a whoop board. The V3 page text did not state the pattern.
+  battery_connector: BETAFPV's 1S boards ship with BT2.0. The V3 page text did not state it.
+  dimensions_mm: Typical whoop board outline.
+notes: ["ArduPilot's page for this board: no compass can be attached normally, so only ACRO, STABILIZE and ALTHOLD are recommended."]
+sources:
+  - {url: "https://ardupilot.org/copter/docs/common-betafpvf405.html", method: page, quote: "SERIAL3 -> UART3 (RCin,ELRS internal module)", fields: [uarts, builtin_rx, firmware]}
+  - {url: "https://ardupilot.org/copter/docs/common-betafpvf405.html", method: page, quote: "since a compass cannot be normally attached, only ACRO, STABILIZE, and ALTHOLD (if the unit has a BARO) modes are recommended", fields: [compass]}
+  - {url: "https://ardupilot.org/copter/docs/common-betafpvf405.html", method: page, quote: "5V, 2A BEC for internal and peripherals", fields: [rails]}
+  - {url: "https://betafpv.com/products/f4-1s-12a-aio-brushless-flight-controller-v3-0", method: search, quote: "4.23g (without motor connectors) / 4.68g (with motor connectors) ... from $39.99 USD", fields: [mass_g, price_usd]}

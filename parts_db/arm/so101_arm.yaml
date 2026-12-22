@@ -1,0 +1,24 @@
+id: so101_arm
+category: arm
+name: SO-101 follower arm (printed parts)
+manufacturer: TheRobotStudio
+vendor_url: https://github.com/TheRobotStudio/SO-ARM100
+price_usd: 12
+price_checked: "2026-12-22"
+mass_g: 302
+dimensions_mm: {l: 110, w: 100, h: 120}
+specs:
+  base_height_mm: 117
+  joints: 6
+  servo_mount: STS3215
+  links:
+    - {name: upper arm, length_mm: 116, mass_g: 103}
+    - {name: forearm, length_mm: 135, mass_g: 104}
+    - {name: wrist, length_mm: 61, mass_g: 79}
+    - {name: gripper, length_mm: 98, mass_g: 99}
+assumed:
+  price_usd: Our estimate for printing filament and screws. The files are free.
+  mass_g: The 632 g in the project's URDF minus six 55 g servos.
+notes: [Link masses include the servos they carry, as in the project's URDF.]
+sources:
+  - {url: "https://raw.githubusercontent.com/TheRobotStudio/SO-ARM100/main/Simulation/SO101/so101_new_calib.urdf", method: page, quote: "-0.11257 -0.028", fields: [specs, mass_g]}

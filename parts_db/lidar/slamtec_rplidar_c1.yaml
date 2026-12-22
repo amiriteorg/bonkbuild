@@ -1,0 +1,18 @@
+id: slamtec_rplidar_c1
+category: lidar
+name: RPLIDAR C1
+manufacturer: Slamtec
+vendor_url: https://www.waveshare.com/rplidar-c1.htm
+price_usd: 79.99
+price_checked: "2026-12-22"
+mass_g: 110
+dimensions_mm: {l: 55.6, w: 55.6, h: 41.3}
+provides: [lidar]
+supply: {v_min: 4.8, v_max: 5.2, typ_ma: 230, peak_ma: 800}
+links: [{bus: uart, role: lidar scan data, baud: 460800}]
+specs: {max_range_m: 12}
+assumed: {supply: "230 mA is printed. The start-up peak wasn't in the text we read, so 800 mA is our allowance."}
+sources:
+  - {url: "https://www.waveshare.com/rplidar-c1.htm", method: page, quote: "230mA", fields: [supply]}
+  - {url: "https://www.waveshare.com/rplidar-c1.htm", method: page, quote: "$79.99", fields: [price_usd]}
+  - {url: "https://www.slamtec.com/en/C1/Spec", method: search, quote: "Weight: 110g Size: 55.6 x 55.6 x 41.3mm ... TTL UART ... 460800", fields: [mass_g, dimensions_mm, links]}

@@ -1,0 +1,33 @@
+id: micoair743v2_aio_35a
+category: fc
+name: MicoAir743 V2 AIO 35A flight controller
+manufacturer: MicoAir
+vendor_url: https://store.micoair.com/product/micoair743v2-aio-35a/
+price_usd: 64.99
+price_checked: "2026-12-22"
+mass_g: 10
+dimensions_mm: {l: 36, w: 36, h: 8}
+firmware: [ardupilot, px4]
+supply: {v_min: 6.0, v_max: 25.2, typ_ma: 150, peak_ma: 250}
+rails: [{name: 5V, v: 5.0, max_ma: 2000}]
+uarts:
+  - {name: UART1, port: SERIAL1, default: MAVLink2}
+  - {name: UART4, port: SERIAL4, default: MAVLink2}
+  - {name: UART3, port: SERIAL3, default: GPS}
+  - {name: UART6, port: SERIAL5, default: RC input}
+  - {name: UART8, port: SERIAL7, default: user}
+  - {name: UART2, port: SERIAL2, default: DisplayPort}
+  - {name: UART7, port: SERIAL6, tx: false, reserved: ESC telemetry}
+i2c: [{name: I2C1, logic_v: 3.3}]
+specs: {cells: [2, 3, 4, 5, 6], esc_a: 35, mount_mm: 25.5, battery_connector: null, compass: false, frame_type: 12, pwm_outputs: 9}
+assumed:
+  mass_g: The 45A version of the same board is listed at 10 g.
+  dimensions_mm: From the 45A version, listed at 36 × 36 × 8 mm.
+  uarts: UART order is ArduPilot's for the MicoAir743-AIO, the same family.
+  supply: Board draw is not published. 150 mA typical is our allowance.
+  rails: 5V 2A is printed for the 45A version.
+sources:
+  - {url: "https://store.micoair.com/product/micoair743v2-aio-35a/", method: page, quote: "MicoAir H743V2 AIO 35A Bluejay 2-6S 25.5x25.5 FC&ESC All-In-One", fields: [cells, esc_a, mount_mm]}
+  - {url: "https://store.micoair.com/product/micoair743v2-aio-35a/", method: page, quote: "$64.99", fields: [price_usd]}
+  - {url: "https://ardupilot.org/copter/docs/common-MicoAir743-AIO.html", method: page, quote: "The MicoAir743-AIO does not have a built-in compass, but you can attach an external compass using I2C on the SDA and SCL connector.", fields: [compass, i2c]}
+  - {url: "https://ardupilot.org/copter/docs/common-MicoAir743-AIO.html", method: page, quote: "SERIAL7 -> UART8 (User, DMA-enabled)", fields: [uarts]}

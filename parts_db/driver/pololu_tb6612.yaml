@@ -1,0 +1,17 @@
+id: pololu_tb6612
+category: driver
+name: TB6612FNG dual motor driver
+manufacturer: Pololu
+vendor_url: https://www.pololu.com/product/713
+price_usd: 4.95
+price_checked: "2026-12-22"
+mass_g: 1.5
+dimensions_mm: {l: 20.3, w: 15.2, h: 3}
+supply: {v_min: 4.5, v_max: 13.5, typ_ma: 5, peak_ma: 5}
+links: [{bus: gpio, role: motor direction and PWM, pins: [AIN1, AIN2, PWMA, BIN1, BIN2, PWMB]}]
+specs: {cont_a: 1.0, peak_a: 3.0, logic_v_min: 2.7, logic_v_max: 5.5}
+assumed: {supply: "Quiescent draw is our allowance. It is lost in the motor current."}
+notes: [Tie STBY to the 3.3 V rail.]
+sources:
+  - {url: "https://www.pololu.com/product/713/specs", method: page, quote: "Peak output current per channel: 3 A", fields: [specs, supply, mass_g, dimensions_mm]}
+  - {url: "https://www.pololu.com/product/713", method: page, quote: "4.95", fields: [price_usd]}

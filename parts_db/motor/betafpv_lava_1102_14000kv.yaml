@@ -1,0 +1,20 @@
+id: betafpv_lava_1102_14000kv
+category: motor
+name: LAVA 1102 14000KV motor
+manufacturer: BETAFPV
+vendor_url: https://betafpv.com/products/lava-series-1102-brushless-motors
+price_usd: 10.99
+price_checked: "2026-12-22"
+mass_g: 3.6
+dimensions_mm: {l: 14, w: 14, h: 13}
+specs:
+  {kv: 14000, cells: [2], mount: 3xM1.4@6.6, shaft_mm: 1.5, max_current_a: 10.51, thrust: {test_v: 8.0, test_prop_mm: 40, points: [[130, 84.1]]}}
+assumed:
+  mass_g: Listings say 3.4 to 3.6 g. We take the heavier.
+  test_v: 84.1 W at 10.51 A is 8.0 V.
+  dimensions_mm: Typical 1102 can size. Only used for drawing and overlap checks.
+notes: [The full thrust table is an image on the maker's page. Only its peak is in text.]
+sources:
+  - {url: "https://betafpv.com/products/lava-series-1102-brushless-motors", method: search, quote: "KV: 14000KV - Maximum power: 84.1W - Maximum current: 10.51A - Rated voltage: 2S ... at peak thrust of 130g ... efficiency above 1.5g/W", fields: [thrust, max_current_a, cells]}
+  - {url: "https://rotorvillage.ca/betafpv-lava-1102-14000kv-motors-4pcs", method: search, quote: "Motor mounting hole size: 3*M1.4 EQS ø6.6 - Propeller mounting hole size: 4*M2 EQS ø5", fields: [mount]}
+  - {url: "https://betafpv.com/collections/1102-1104-motors", method: search, quote: "LAVA Series 1102 at $10.99 USD ... 1 * LAVA Series 1102 Brushless Motor", fields: [price_usd]}

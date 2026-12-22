@@ -1,0 +1,14 @@
+id: pololu_mini_plastic_120_hp
+category: gearmotor
+name: 120:1 mini plastic gearmotor HP
+manufacturer: Pololu
+vendor_url: https://www.pololu.com/product/1520
+price_usd: 9.95
+price_checked: "2026-12-22"
+mass_g: 19
+dimensions_mm: {l: 36.5, w: 20, h: 27.4}
+specs: {test_v: 4.5, rpm: 150, no_load_a: 0.13, stall_a: 1.25, stall_nm: 0.1765, mount: mini-plastic}
+notes: [Its built-in clutch may slip before the printed stall torque.]
+sources:
+  - {url: "https://www.pololu.com/product/1520/specs", method: page, quote: "Stall current @ 4.5V: 1250 mA", fields: [specs, mass_g]}
+  - {url: "https://www.pololu.com/product/1520", method: page, quote: "9.95", fields: [price_usd]}

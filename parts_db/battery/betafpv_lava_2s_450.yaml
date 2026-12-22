@@ -1,0 +1,17 @@
+id: betafpv_lava_2s_450
+category: battery
+name: LAVA 2S 450mAh 75C battery
+manufacturer: BETAFPV
+vendor_url: https://betafpv.com/products/lava-2s-3s-4s-450mah-75c-battery-2pcs
+price_usd: 17.99
+pack_qty: 2
+price_checked: "2026-12-22"
+mass_g: 26.1
+dimensions_mm: {l: 60, w: 15.5, h: 14.5}
+specs: {cells: 2, capacity_mah: 450, v_nom_cell: 3.7, chemistry: LiPo, max_a: 33, connector: XT30}
+assumed:
+  dimensions_mm: Scaled from BETAFPV's 2S 450 mAh 45C pack (60.8 × 15.2 × 14.5 mm).
+  connector: BETAFPV's other 2S packs use XT30. This page's text did not state it.
+  v_nom_cell: Chemistry was not in the page text. LiPo is the pessimistic reading.
+sources:
+  - {url: "https://betafpv.com/products/lava-2s-3s-4s-450mah-75c-battery-2pcs", method: search, quote: "26.1g (2S), 37.8g (3S), 49.4g (4S) ... $17.99 (2S), $23.99 (3S) and $29.99 (4S)", fields: [mass_g, price_usd, pack_qty]}

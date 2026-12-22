@@ -1,0 +1,20 @@
+id: crazyflie_21_plus
+category: platform
+name: Crazyflie 2.1+
+manufacturer: Bitcraze
+vendor_url: https://www.bitcraze.io/products/crazyflie-2-1-plus/
+price_usd: 240
+price_checked: "2026-12-22"
+mass_g: 29
+dimensions_mm: {l: 92, w: 92, h: 29}
+provides: [swarm_link, ros2]
+firmware: [crazyflie]
+specs:
+  {auw_g: 29, footprint_mm: 112, guards: false, flight_time_min: 7, max_payload_g: 15, thrust_total_g: null, slots: {bottom: 1, top: 1}, rotor_span_mm: 92, prop_mm: 47, ground: [bitcraze_crazyradio_2]}
+assumed:
+  specs.footprint_mm: 65 mm between motors plus a 47 mm prop.
+sources:
+  - {url: "https://www.bitcraze.io/products/crazyflie-2-1-plus/", method: page, quote: "Flight time with stock battery: 7 minutes", fields: [flight_time_min]}
+  - {url: "https://www.bitcraze.io/products/crazyflie-2-1-plus/", method: page, quote: "Max recommended payload weight: 15 g", fields: [max_payload_g]}
+  - {url: "https://www.bitcraze.io/products/crazyflie-2-1-plus/", method: page, quote: "Takeoff weight: 29g", fields: [auw_g, mass_g, dimensions_mm]}
+  - {url: "https://store.bitcraze.io/collections/kits", method: search, quote: "Crazyflie 2.1+ is listed at $240.00", fields: [price_usd]}

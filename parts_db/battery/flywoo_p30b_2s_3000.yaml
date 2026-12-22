@@ -1,0 +1,14 @@
+id: flywoo_p30b_2s_3000
+category: battery
+name: Explorer Molicel P30B 2S 3000mAh battery
+manufacturer: Flywoo
+vendor_url: https://rcdrone.top/products/src-flywoo-16068973573332334087124030-flywoo-explorer-molicell-p30b-18650-2s1p-3000mah-lionpack-battery
+price_usd: 29.99
+price_checked: "2026-12-22"
+mass_g: 100
+dimensions_mm: {l: 70, w: 38, h: 19.4}
+specs: {cells: 2, capacity_mah: 3000, v_nom_cell: 3.6, chemistry: Li-ion, max_a: 35, connector: XT30}
+assumed:
+  dimensions_mm: From ZOHD's 2S1P 18650 pack, the same two-cell layout.
+sources:
+  - {url: "https://rcdrone.top/products/src-flywoo-16068973573332334087124030-flywoo-explorer-molicell-p30b-18650-2s1p-3000mah-lionpack-battery", method: search, quote: "listed weight is 100g, with an XT30UP discharge plug and a rated discharge current of 35A ... $29.99 USD", fields: [mass_g, connector, max_a, price_usd]}

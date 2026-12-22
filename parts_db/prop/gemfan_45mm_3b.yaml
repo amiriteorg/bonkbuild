@@ -1,0 +1,13 @@
+id: gemfan_45mm_3b
+category: prop
+name: Gemfan 45mm 3-blade prop
+manufacturer: Gemfan
+vendor_url: https://pyrodrone.com/products/gemfan-45mm-3-tri-blade-1-5mm-shaft-propellers-4cw-4ccw-choose-color
+price_usd: 3.99
+pack_qty: 8
+price_checked: "2026-12-22"
+mass_g: 0.43
+specs: {diameter_mm: 45, blades: 3, shaft_mm: 1.5}
+sources:
+  - {url: "https://www.getfpv.com/gemfan-45mm-3-blade-polycarbonate-propeller-set-of-8-1mm-1-5mm.html", method: search, quote: "Weight: 0.43g ... Center Hole Diameter: 1.5mm ... Pitch: 1.5 inch", fields: [mass_g, shaft_mm]}
+  - {url: "https://pyrodrone.com/collections/in-stock-items-only/products/gemfan-45mm-3-tri-blade-1-5mm-shaft-propellers-4cw-4ccw-choose-color", method: search, quote: "Current price $3.99 ... 4CW+4CCW", fields: [price_usd, pack_qty]}

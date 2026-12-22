@@ -1,0 +1,19 @@
+id: pololu_zumo_chassis
+category: chassis
+name: Zumo tracked chassis kit
+manufacturer: Pololu
+vendor_url: https://www.pololu.com/product/1418
+price_usd: 23.49
+price_checked: "2026-12-22"
+mass_g: 85
+dimensions_mm: {l: 86, w: 98, h: 39}
+specs:
+  {drive: tracks, effective_radius_mm: 14.9, track_mm: 84, battery_cells: 4, battery_size: AA, motors: null, motor_mount: micro-metal, deck_mm: [80, 80]}
+assumed:
+  specs.effective_radius_mm: From Pololu's own table, 320 RPM gives 50 cm/s.
+  specs.track_mm: Centre to centre of the tracks, read off the 98 mm width.
+  specs.deck_mm: Usable area on the acrylic plate.
+sources:
+  - {url: "https://www.pololu.com/product/1418/specs", method: page, quote: "Size: 98 × 86 × 39 mm", fields: [dimensions_mm]}
+  - {url: "https://www.pololu.com/product/1418/specs", method: page, quote: "weighs 3.0 oz as shipped, without motors or batteries", fields: [mass_g]}
+  - {url: "https://www.pololu.com/product/1418", method: page, quote: "23.49", fields: [price_usd]}

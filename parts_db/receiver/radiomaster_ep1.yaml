@@ -1,0 +1,19 @@
+id: radiomaster_ep1
+category: receiver
+name: EP1 ELRS 2.4 GHz receiver
+manufacturer: RadioMaster
+vendor_url: https://www.firstquadcopter.com/reviews/radiomaster-elrs-ep1-ep2/
+price_usd: 16.99
+price_checked: "2026-12-22"
+mass_g: 0.44
+dimensions_mm: {l: 10, w: 10, h: 3}
+provides: [elrs]
+firmware: [ardupilot, px4, inav, betaflight]
+supply: {v_min: 4.5, v_max: 5.5, typ_ma: 60, peak_ma: 100}
+links: [{bus: uart, role: RC receiver (CRSF), baud: 420000}]
+specs: {protocol: crsf}
+assumed:
+  dimensions_mm: Typical nano receiver outline.
+  supply: 5V is stated, current is not. This is our allowance.
+sources:
+  - {url: "https://www.firstquadcopter.com/reviews/radiomaster-elrs-ep1-ep2/", method: search, quote: "5V working voltage, 0.44g weight, and a $16.99 price", fields: [mass_g, price_usd, supply]}

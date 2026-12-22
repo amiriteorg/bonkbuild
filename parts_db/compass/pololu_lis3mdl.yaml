@@ -1,0 +1,19 @@
+id: pololu_lis3mdl
+category: compass
+name: LIS3MDL compass carrier
+manufacturer: Pololu
+vendor_url: https://www.pololu.com/product/2737
+price_usd: 14.95
+price_checked: "2026-12-22"
+mass_g: 0.6
+dimensions_mm: {l: 10.2, w: 22.9, h: 2.5}
+provides: [compass]
+firmware: [ardupilot, px4]
+supply: {v_min: 2.5, v_max: 5.5, typ_ma: 3, peak_ma: 3}
+links: [{bus: i2c, role: compass, address: 0x1E, level: follows_supply}]
+notes: ["The carrier pulls SDA and SCL up to its own supply. On 5 V it would put 5 V on the controller's 3.3 V bus."]
+sources:
+  - {url: "https://www.pololu.com/product/2737/specs", method: page, quote: "Supply current: 3 mA", fields: [supply, mass_g, dimensions_mm]}
+  - {url: "https://www.pololu.com/product/2737", method: page, quote: "The carrier board pulls SA1 to VDD through a 10 kΩ resistor", fields: [links]}
+  - {url: "https://raw.githubusercontent.com/ArduPilot/ardupilot/master/libraries/AP_Compass/AP_Compass_LIS3MDL.h", method: page, quote: "HAL_COMPASS_LIS3MDL_I2C_ADDR2 0x1e", fields: [firmware]}
+  - {url: "https://www.pololu.com/product/2737/specs", method: page, quote: "14.95", fields: [price_usd]}

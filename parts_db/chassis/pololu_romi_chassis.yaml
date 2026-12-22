@@ -1,0 +1,18 @@
+id: pololu_romi_chassis
+category: chassis
+name: Romi chassis kit
+manufacturer: Pololu
+vendor_url: https://www.pololu.com/product/3500
+price_usd: 39.95
+price_checked: "2026-12-22"
+mass_g: 160
+dimensions_mm: {l: 163, w: 149, h: 70}
+specs:
+  {drive: wheels, effective_radius_mm: 35, track_mm: 141, battery_cells: 6, battery_size: AA, motors: pololu_mini_plastic_120_hp, motor_mount: mini-plastic, deck_mm: [150, 130]}
+assumed:
+  specs.effective_radius_mm: The kit's wheels are Pololu's 70 × 8 mm pair.
+  specs.track_mm: The 149 mm width minus one 8 mm wheel.
+  specs.deck_mm: Usable area inside the round 163 mm plate.
+sources:
+  - {url: "https://www.pololu.com/product/3500/specs", method: page, quote: "Weight: 160 g", fields: [mass_g, dimensions_mm]}
+  - {url: "https://www.pololu.com/product/3500", method: page, quote: "39.95", fields: [price_usd]}

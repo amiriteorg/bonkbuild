@@ -1,0 +1,17 @@
+id: heewing_t1_ranger_pnp_pro
+category: airframe
+name: T1 Ranger PNP Pro (motors, ESCs, servos and props fitted)
+manufacturer: HeeWing
+vendor_url: https://www.racedayquads.com/products/heewing-t1-ranger-pnp-twin-motor-wing-gre
+price_usd: 202.99
+price_checked: "2026-12-22"
+mass_g: 205
+dimensions_mm: {l: 645, w: 730, h: 140}
+specs: {wingspan_mm: 730, length_mm: 645, tow_min_g: 350, tow_max_g: 500, cells: [2, 3, 4], esc_a: 20, motors: 2, stall_mps_max: 5.6, servos: 4}
+assumed:
+  mass_g: "Listed as the grey version's empty weight. Whether that includes the fitted electronics isn't stated."
+  specs.esc_a: Sources say 20 A or 25 A. We take the lower.
+  specs.servos: Two ailerons and a two-servo tail. Count yours.
+sources:
+  - {url: "https://www.air-rc.com/aircraft/Hee-Wing-RC_Ranger-T-1_Ranger-T1", method: search, quote: "Wingspan 730mm, Length: 645mm, Height: 140mm, Empty Weight: 205g, Takeoff Weight: 350g ~ 500g", fields: [mass_g, dimensions_mm, specs]}
+  - {url: "https://www.racedayquads.com/products/heewing-t1-ranger-pnp-twin-motor-wing-gre", method: search, quote: "Regular price $202.99 for the PNP PRO wing in grey", fields: [price_usd]}

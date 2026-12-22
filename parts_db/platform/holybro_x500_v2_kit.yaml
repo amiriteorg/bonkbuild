@@ -1,0 +1,23 @@
+id: holybro_x500_v2_kit
+category: platform
+name: Holybro X500 V2 development kit (Pixhawk 6C, GPS, radio)
+manufacturer: Holybro
+vendor_url: https://holybro.com/products/px4-development-kit-x500-v2
+price_usd: 507.99
+price_checked: "2026-12-22"
+mass_g: 1085
+dimensions_mm: {l: 607, w: 607, h: 270}
+provides: [gps, compass, mavlink, ros2]
+firmware: [px4, ardupilot]
+specs:
+  {auw_g: 1577, footprint_mm: 607, guards: false, flight_time_min: 18, max_payload_g: 1000, thrust_total_g: 3680, needs_battery: true, battery_cells: [4], battery_connector: XT60, ref_battery_wh: 74, rotor_span_mm: 500, prop_mm: 254, position_hold: true}
+assumed:
+  mass_g: "Holybro prints 610 g for the frame kit. We add typical motors, ESCs, props, autopilot, GPS and radio. Weigh yours."
+  specs.auw_g: Our 1085 g plus a 492 g battery.
+  specs.thrust_total_g: Holybro's 1 kg payload at 70 % throttle, scaled linearly. Real peak thrust is likely higher.
+  specs.footprint_mm: 354 mm between motors plus a 254 mm prop.
+sources:
+  - {url: "https://docs.holybro.com/drone-development-kit/px4-development-kit-x500v2", method: page, quote: "Flight time: ~18 minutes hover with no additional payload. Tested with a 5000mAh Battery.", fields: [flight_time_min]}
+  - {url: "https://docs.holybro.com/drone-development-kit/px4-development-kit-x500v2", method: page, quote: "Max payload: ~1kg (w/ 4S 5000 mAh battery @70% Throttle)", fields: [max_payload_g, thrust_total_g]}
+  - {url: "https://docs.holybro.com/drone-development-kit/px4-development-kit-x500v2", method: page, quote: "Wheelbase: 500mm", fields: [rotor_span_mm]}
+  - {url: "https://holybro.com/products/px4-development-kit-x500-v2", method: search, quote: "Regular price $507.99", fields: [price_usd]}

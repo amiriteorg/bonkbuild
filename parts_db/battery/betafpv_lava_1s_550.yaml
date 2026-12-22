@@ -1,0 +1,14 @@
+id: betafpv_lava_1s_550
+category: battery
+name: LAVA 1S 550mAh 75C battery
+manufacturer: BETAFPV
+vendor_url: https://betafpv.com/products/lava-1s-550mah-75c-battery-4pcs
+price_usd: 25.99
+pack_qty: 4
+price_checked: "2026-12-22"
+mass_g: 14
+dimensions_mm: {l: 68, w: 15.5, h: 6.7}
+specs: {cells: 1, capacity_mah: 550, v_nom_cell: 3.8, chemistry: LiHV, max_a: 41, connector: BT2.0}
+notes: [Marked sold out when checked.]
+sources:
+  - {url: "https://betafpv.com/products/lava-1s-550mah-75c-battery-4pcs", method: page, quote: "Dimension: 68*15.5*6.7mm", fields: [dimensions_mm, mass_g, specs, price_usd, pack_qty]}

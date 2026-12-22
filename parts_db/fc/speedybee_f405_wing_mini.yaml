@@ -1,0 +1,28 @@
+id: speedybee_f405_wing_mini
+category: fc
+name: SpeedyBee F405 Wing Mini flight controller
+manufacturer: SpeedyBee
+vendor_url: https://www.getfpv.com/speedybee-f405-wing-mini-flight-controller-25-5x25-5.html
+price_usd: 43.49
+price_checked: "2026-12-22"
+mass_g: 19
+dimensions_mm: {l: 37, w: 26, h: 14}
+provides: [wifi, mavlink]
+firmware: [ardupilot, inav]
+supply: {v_min: 6.0, v_max: 25.2, typ_ma: 150, peak_ma: 250}
+rails: [{name: 5V, v: 5.0, max_ma: 2400}]
+uarts:
+  - {name: UART3, port: SERIAL3, default: GPS}
+  - {name: UART1, port: SERIAL1, default: RC input}
+  - {name: UART4, port: SERIAL4, default: user}
+  - {name: UART5, port: SERIAL5, default: user}
+  - {name: UART2, port: SERIAL2, default: SBUS}
+  - {name: UART6, port: SERIAL6, reserved: wired to the onboard wireless module}
+i2c: [{name: I2C1, logic_v: 3.3}]
+specs: {cells: [2, 3, 4, 5, 6], esc_a: 90, mount_mm: 25, battery_connector: null, compass: false, pwm_outputs: 11, wing: true}
+assumed: {supply: "Board draw is not published. 150 mA typical is our allowance."}
+sources:
+  - {url: "https://ardupilot.org/plane/docs/common-speedybeef405wing.html", method: page, quote: "5V, 2.4A BEC for internal and peripherals", fields: [rails]}
+  - {url: "https://ardupilot.org/plane/docs/common-speedybeef405wing.html", method: page, quote: "SERIAL6 -> UART6 (tied to internal wireless module, MAVLink2 telem)", fields: [uarts]}
+  - {url: "https://ardupilot.org/plane/docs/common-speedybeef405wing.html", method: page, quote: "Wing: 35g, Muini:19G", fields: [mass_g, dimensions_mm]}
+  - {url: "https://www.racedayquads.com/products/speedybee-f405-wing-mini-2-6s-fixed-wing-flight-controller", method: search, quote: "lists $43.49 for a 2-6S variant", fields: [price_usd]}

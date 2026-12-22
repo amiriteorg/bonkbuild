@@ -1,0 +1,17 @@
+id: waveshare_st3215_12v
+category: servo
+name: ST3215 12V 30 kg·cm bus servo
+manufacturer: Waveshare
+vendor_url: https://www.waveshare.com/st3215-servo.htm
+price_usd: 21.99
+price_checked: "2026-12-22"
+mass_g: 55
+dimensions_mm: {l: 45.2, w: 24.7, h: 35}
+specs: {test_v: 12, stall_kgcm: 30, rated_kgcm: 10, no_load_a: 0.2, stall_a: 2.7, mount: STS3215}
+assumed:
+  price_usd: The page gives $16.99 to $21.99 across versions. We take the top.
+  mass_g: Listed for the 7.4 V model in the same housing.
+sources:
+  - {url: "https://www.waveshare.com/st3215-servo.htm", method: page, quote: "Options For 30kg.cm@12V", fields: [stall_kgcm]}
+  - {url: "https://www.waveshare.com/st3215-servo.htm", method: page, quote: "$21.99", fields: [price_usd]}
+  - {url: "https://robotshop.com/products/feetech-12v-30kgcm-magnetic-encoding-servo-sts3215", method: search, quote: "Peak Stall Torque: 30 kg·cm at 12V and a Rated Torque: 10 kg·cm at 12V ... 2.7A at 12V", fields: [rated_kgcm, stall_a]}

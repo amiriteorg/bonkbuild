@@ -1,0 +1,15 @@
+id: pololu_s7v8f5
+category: regulator
+name: 5V step-up/step-down regulator S7V8F5
+manufacturer: Pololu
+vendor_url: https://www.pololu.com/product/2123
+price_usd: 9.95
+price_checked: "2026-12-22"
+mass_g: 0.6
+dimensions_mm: {l: 11, w: 17, h: 3}
+rails: [{name: 5V, v: 5.0, max_ma: 1000}]
+specs: {out_v: 5.0, in_min: 2.7, in_max: 11.8}
+notes: [Below 5 V input the limit drops towards 500 mA.]
+sources:
+  - {url: "https://www.pololu.com/product/2123/specs", method: page, quote: "Maximum operating voltage: 11.8 V", fields: [specs, rails, mass_g, dimensions_mm]}
+  - {url: "https://www.pololu.com/product/2123", method: page, quote: "9.95", fields: [price_usd]}

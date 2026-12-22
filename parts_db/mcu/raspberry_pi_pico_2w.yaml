@@ -1,0 +1,23 @@
+id: raspberry_pi_pico_2w
+category: mcu
+name: Raspberry Pi Pico 2 W
+manufacturer: Raspberry Pi
+vendor_url: https://www.sparkfun.com/products/27345
+price_usd: 7
+price_checked: "2026-12-22"
+mass_g: 4
+dimensions_mm: {l: 51, w: 21, h: 4}
+provides: [wifi, ros2]
+firmware: [micro_ros]
+supply: {v_min: 1.8, v_max: 5.5, typ_ma: 80, peak_ma: 350}
+rails: [{name: 3V3, v: 3.3, max_ma: 300}]
+uarts: [{name: UART0, port: Serial1, tx_pin: GP0, rx_pin: GP1}, {name: UART1, port: Serial2, tx_pin: GP4, rx_pin: GP5}]
+i2c: [{name: I2C0, sda: GP8, scl: GP9}]
+specs: {power_pin: VSYS, gpio: [GP0, GP1, GP4, GP5, GP2, GP3, GP6, GP7, GP8, GP9, GP10, GP11, GP12, GP13, GP14, GP15, GP16, GP17, GP18, GP19, GP20, GP21, GP22, GP26, GP27, GP28]}
+assumed:
+  mass_g: Not in the page text. Weigh yours.
+  supply: Input range and draw are our allowance for an RP2350 with Wi-Fi.
+  rails: 300 mA is our allowance for the 3V3 pin.
+  provides: micro-ROS on this exact board was not checked.
+sources:
+  - {url: "https://waveshare.com/wiki/Raspberry_Pi_Pico_2_W", method: search, quote: "GPIO pins | 26 ... 21 mm × 51 mm ... official price of $7", fields: [specs, dimensions_mm, price_usd]}

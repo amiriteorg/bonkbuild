@@ -1,0 +1,19 @@
+id: betafpv_1102_18000kv
+category: motor
+name: 1102 18000KV motor
+manufacturer: BETAFPV
+vendor_url: https://betafpv.com/products/1102-13500kv-brushless-motors
+price_usd: 39.99
+pack_qty: 4
+price_checked: "2026-12-22"
+mass_g: 2.95
+dimensions_mm: {l: 14, w: 14, h: 13}
+specs:
+  {kv: 18000, cells: [1], mount: 3xM1.4@6.6, shaft_mm: 1.5, max_current_a: 4.6, thrust: {test_v: 4.2, test_prop_mm: 40, points: [[40.6, 19.2]]}}
+assumed:
+  max_current_a: 40.6 g at 2.11 g/W is 19.2 W, or 4.6 A at 4.2 V. The maker prints no current.
+  test_v: The page says 1S without a test voltage. 4.2 V (full charge) is the pessimistic reading.
+  dimensions_mm: Typical 1102 can size. Only used for drawing and overlap checks.
+sources:
+  - {url: "https://betafpv.com/products/1102-13500kv-brushless-motors", method: search, quote: "Weight 2.95g/pc 2.79g/pc Thrust 40.6g (GF-1635-3B) 46.3g (GF-1635-3B) Efficiency 2.11g/w (GF-1635-3B) 1.90g/w (GF-1635-3B)", fields: [mass_g, thrust]}
+  - {url: "https://betafpv.com/collections/motors", method: search, quote: "1102 Brushless Motors ... $39.99 USD", fields: [price_usd]}
