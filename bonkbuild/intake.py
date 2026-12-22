@@ -419,6 +419,7 @@ def _clauses(part: str) -> list[str]:
 
 
 def _system(t: str, beyond: str | None = None) -> RequirementsSpec:
+    t = re.sub(r"(\d) ?([cf])\b(?! ?(?:cells?\b|batter|rate|rating))", r"\1 °\2", t)  # most people don't type the sign
     plain, t = t, re.sub(r"\bat (?:sunrise|dawn|first light)\b", "when it gets light", re.sub(r"\bat (?:sunset|dusk|nightfall)\b", "when it gets dark", t))
     said: list[str] = []
     ask: list[str] = []

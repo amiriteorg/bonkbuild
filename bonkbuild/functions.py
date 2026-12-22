@@ -111,7 +111,7 @@ DOES: dict[str, Does] = {
                  {"ml_min": Need("Flow", "mL/min", 80)}),
     "valve": Does("Water valve", "act", r"\bvalve|sprinkler|irrigation|\bfaucet|garden hose"),
     "lock": Does("Door lock", "act", r"\bun?lock|\block\b|\blocks\b|\block(?:er|box)|\blatch|\bsafe\b"),
-    "fan": Does("Small fan", "act", r"\bfan\b|\bfans\b|ventilat|cooling|blower|fresh air"),
+    "fan": Does("Small fan", "act", r"\bfan\b|\bfans\b|ventilat|cooling|\bcools? (?:the|my|it)\b|blower|fresh air"),
     "heater": Does("Heating pad", "act", r"\bheat(?:er|ing|s|ed)?\b(?! (?:index|wave))|warm(?:s|er|ing)? (?:up|it|the)|incubat|\bdefrost", "", None,
         {"watts": Need("Heat", "W", 5)}),
     "relay": Does("Switch for another circuit", "act", r"\brelay|switch(?:es)? (?:on |off )?(?:a|an|my|the) (?:\w+ )?(?:appliance|device|circuit|motor|"

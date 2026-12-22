@@ -145,3 +145,21 @@ def test_a_machine_over_the_weight_limit_isnt_offered():
     heavy = solve(parse_goal("a drone under 20 g, no guards"))[0]
     assert heavy.status == "INFEASIBLE" and any(c.id == "mass" and c.status == "FAIL" for c in heavy.checks)
     assert any("max_mass_g" in r.changes for r in heavy.relaxations)
+
+
+@pytest.mark.parametrize(
+    ("goal", "rule"),
+    [
+        ("Heat my greenhouse below 5 C, on a battery", ("temperature", "below", 5, "heater")),
+        ("Heat the greenhouse when it drops under 41F", ("temperature", "below", 5, "heater")),
+        ("Cool the server rack above 35 C", ("temperature", "above", 35, "fan")),
+        ("Fan on above 30c", ("temperature", "above", 30, "fan")),
+    ],
+)
+def test_degrees_without_the_sign(goal, rule):
+    assert rule in [(r.when, r.is_, r.value, r.then) for r in parse_goal(goal).rules]
+
+
+@pytest.mark.parametrize("goal", ["A cool lamp for my desk", "A buzzer that runs on 2 C cells", "A usb c lamp"])
+def test_not_every_c_is_a_temperature(goal):
+    assert not {"temperature", "fan"} & {f.does for f in parse_goal(goal).functions}
