@@ -12,6 +12,7 @@ from math import cos, log, radians, sin, sqrt
 
 from . import mech
 from .db import PartsDB, default_db
+from .functions import known
 from .report import markdown, part_name
 from .schemas import Part, Solid, VerifiedBuild
 from .vehicles.multirotor import MOTORS
@@ -25,13 +26,17 @@ def slug(b: VerifiedBuild) -> str:
 
 def files(b: VerifiedBuild, db: PartsDB | None = None) -> dict[str, str]:
     """File name -> contents."""
-    db = db or default_db()
+    db = known(db or default_db(), b.spec)
     out = {
         "verified_build.json": b.model_dump_json(indent=2),
         "report.md": markdown(b, db),
         "bom.csv": bom_csv(b),
         "wiring.csv": wiring_csv(b),
         "wiring.svg": wiring_svg(b, db),
+    }
+    if b.vehicle_type == "system":
+        return out | _system(b, db)
+    out |= {
         "robot.urdf": urdf(b, db),
         "robot.mjcf.xml": mjcf(b, db),
     }
@@ -40,6 +45,18 @@ def files(b: VerifiedBuild, db: PartsDB | None = None) -> dict[str, str]:
     if b.vehicle_type == "rover":
         out["pins.h"] = pins_h(b)
     return out
+
+
+def _system(b: VerifiedBuild, db: PartsDB) -> dict[str, str]:
+    """The program and the case. Nothing here has joints, so there is no model for a simulator."""
+    from . import case, esphome
+    from .vehicles.system import again
+
+    if not b.key:
+        return {}
+    plan, c = again(b.spec, b.key, db)
+    prints = {"case.stl": case.stl(case.mesh(case.body(c)), "case"), "lid.stl": case.stl(case.mesh(case.lid(c)), "lid")}
+    return (esphome.firmware(plan, b.name) if b.status == "FEASIBLE" else {}) | prints
 
 
 # ------------------------------------------------------------------------ tables
@@ -87,7 +104,7 @@ def wiring_svg(b: VerifiedBuild, db: PartsDB) -> str:
     for n in b.nets:
         for p in {n.from_part, n.to_part}:
             count[p] = count.get(p, 0) + 1
-    ctrl = next((x.part_id for x in b.bom if x.category in ("fc", "mcu", "platform", "servo_bus")), max(count, key=count.get))
+    ctrl = next((x.part_id for x in b.bom if x.category in ("fc", "mcu", "platform", "servo_bus", "controller")), max(count, key=count.get))
     others = [p for p in count if p != ctrl]
     left, right = [], []
     load = [0, 0]
@@ -95,7 +112,7 @@ def wiring_svg(b: VerifiedBuild, db: PartsDB) -> str:
     for i, n in enumerate(b.nets):
         pins[n.from_part].append((n.from_pin, i, True))
         pins[n.to_part].append((n.to_pin, i, False))
-    order = ["battery", "psu", "regulator", "motor", "gearmotor", "driver", "airframe", "servo"]
+    order = ["battery", "psu", "adapter", "pack", "converter", "regulator", "motor", "gearmotor", "driver", "airframe", "servo"]
     cat = {x.part_id: x.category for x in b.bom}
     for p in sorted(others, key=lambda p: order.index(cat.get(p, "")) if cat.get(p) in order else 99):
         side = 0 if load[0] <= load[1] else 1

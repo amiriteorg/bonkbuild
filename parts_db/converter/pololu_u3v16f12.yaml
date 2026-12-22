@@ -1,0 +1,42 @@
+id: pololu_u3v16f12
+category: converter
+name: Boost converter to 12 V
+manufacturer: Pololu
+vendor_url: https://www.pololu.com/product/4945
+price_usd: 7.95
+price_checked: '2026-12-22'
+mass_g: 0.4
+dimensions_mm:
+  l: 13.2
+  w: 8.1
+  h: 2.5
+specs:
+  out_v: 12.0
+  in_min: 3.0
+  in_max: 11
+  max_in_a: 2.0
+  max_out_a: 0.7
+  efficiency: 0.85
+assumed:
+  specs.max_out_a: 2 A in at 5 V and 85 % is 0.7 A out. From a battery it is less, and the check works that out.
+sources:
+- url: https://www.pololu.com/product/4945/specs
+  method: page
+  quote: '7.95'
+  fields: [price_usd]
+- url: https://www.pololu.com/product/4945/specs
+  method: page
+  quote: 'Weight: 0.4 g'
+  fields: [mass_g]
+- url: https://www.pololu.com/product/4945/specs
+  method: page
+  quote: 'Size: 0.32″ × 0.52″ × 0.1″'
+  fields: [dimensions_mm]
+- url: https://www.pololu.com/product/4945/specs
+  method: page
+  quote: 'Maximum input current: 2 A'
+  fields: [specs]
+- url: https://www.pololu.com/product/4945/specs
+  method: page
+  quote: 'Output voltage: 12 V'
+  fields: [specs]

@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from bonkbuild.looks import SHAPE_FROM, cad, parts, scene
+from bonkbuild.db import default_db
+from bonkbuild.looks import SHAPE_FROM, cad, gear, parts, scene
 from bonkbuild.looks.kit import MATERIALS, euler, mul, on, rpy
 
 from .conftest import GOALS
@@ -129,3 +130,24 @@ def test_a_hole_over_the_edge_is_cut_out_all_the_same():
     pytest.importorskip("build123d")
     square, bite = [[0, 0], [10, 0], [10, 10], [0, 10]], {"c": [10, 5, 2]}
     assert cad.solid({"k": "ext", "m": "steel", "o": square, "h": [bite], "t": 1}).volume == pytest.approx(100 - math.pi * 2, rel=1e-3)
+
+
+STICKS_OUT = {  # all of these lie beside the case or have room under them
+    "adafruit_thermocouple_k": "a meter of wire", "adafruit_neopixel_strip150": "on its reel", "adafruit_ds18b20": "cable", "adafruit_door_switch": "two halves",
+    "adafruit_tt_motor": "shaft on both sides", "adafruit_standard_servo": "horn", "feetech_fs5103r": "horn", "towerpro_mg92b": "horn", "towerpro_sg92r": "horn",
+    "dfrobot_soil": "plug", "adafruit_pir": "pins, over the free space for wires",
+}  # fmt: skip
+GEAR = [p for p in default_db().parts.values() if gear.draw(p)]
+
+
+@pytest.mark.parametrize("part", GEAR, ids=[p.id for p in GEAR])
+def test_drawings_of_modules_have_a_body_and_stay_near_their_size(part):
+    shapes = gear.draw(part).shapes
+    for s in shapes:
+        if s["k"] == "ext":
+            assert s["t"] > 2 * s.get("b", 0) >= 0 < s["t"], f"{part.id}: thickness {s['t']}, edge {s.get('b', 0)}"
+    if part.dimensions_mm and part.id not in STICKS_OUT:
+        m, at = part.dimensions_mm, box([s for s in shapes if s["k"] != "tube"])  # loose wires may go where they like
+        for (low, high), want in zip(at, (m.l, m.w, m.h), strict=True):
+            assert want * 0.5 - 3 <= high - low <= want * 1.15 + 4, f"{part.id} is drawn {[round(b - a, 1) for a, b in at]}, but is {(m.l, m.w, m.h)}"
+        assert at[2][0] > -2.5, f"{part.id} is drawn {-at[2][0]:.1f} mm into the floor"

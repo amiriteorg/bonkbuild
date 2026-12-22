@@ -1,0 +1,52 @@
+id: pololu_g2_24v13
+category: stage
+name: G2 motor driver 24v13
+manufacturer: Pololu
+vendor_url: https://www.pololu.com/product/2992
+price_usd: 44.95
+price_checked: '2026-12-22'
+mass_g: 3.3
+dimensions_mm:
+  l: 33
+  w: 20.3
+  h: 10
+links:
+- bus: pwm
+  role: motor speed and direction
+  pins: [PWM, DIR]
+specs:
+  drive: hbridge
+  v_min: 6.5
+  v_max: 40
+  cont_a: 13
+  peak_a: 30
+  tie: [[SLP, 3V3]]
+  outs: [OUTA, OUTB]
+assumed:
+  dimensions_mm: The height is ours.
+  specs.peak_a: It limits its own current. 30 A is our reading of that limit, far above what we use.
+sources:
+- url: https://www.pololu.com/product/2992/specs
+  method: page
+  quote: '44.95'
+  fields: [price_usd]
+- url: https://www.pololu.com/product/2992/specs
+  method: page
+  quote: 'Weight: 3.3 g'
+  fields: [mass_g]
+- url: https://www.pololu.com/product/2992/specs
+  method: page
+  quote: 'Size: 1.3″ × 0.8″'
+  fields: [dimensions_mm]
+- url: https://www.pololu.com/product/2992/specs
+  method: page
+  quote: 'Minimum operating voltage: 6.5 V'
+  fields: [specs]
+- url: https://www.pololu.com/product/2992/specs
+  method: page
+  quote: 'Maximum operating voltage: 40 V'
+  fields: [specs]
+- url: https://www.pololu.com/product/2992/specs
+  method: page
+  quote: 'Continuous output current per channel: 13 A'
+  fields: [specs]

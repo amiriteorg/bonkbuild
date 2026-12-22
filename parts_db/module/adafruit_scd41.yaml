@@ -1,0 +1,61 @@
+id: adafruit_scd41
+category: module
+name: SCD-41 CO2, temperature and humidity sensor
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/5190
+price_usd: 49.95
+price_checked: '2026-12-22'
+mass_g: 2.8
+dimensions_mm:
+  l: 25.5
+  w: 22.8
+  h: 7.7
+provides: [co2, temperature, humidity]
+supply:
+  v_min: 3.3
+  v_max: 5.5
+  typ_ma: 17
+  peak_ma: 205
+links:
+- bus: i2c
+  role: CO2 sensor
+  address: 98
+specs:
+  warmup_s: 30
+  esphome: |
+    sensor:
+      - platform: scd4x
+        address: <addr>
+        co2:
+          name: "CO2<#>"
+          id: <id>_co2
+        temperature:
+          name: "Temperature<#>"
+          id: <id>_temperature
+        humidity:
+          name: "Humidity<#>"
+          id: <id>_humidity
+        update_interval: <every>
+assumed:
+  supply: 17 mA on average is on the page. The short peak of about 205 mA is from memory of Sensirion's data sheet. Check it.
+sources:
+- url: https://www.adafruit.com/product/5190
+  method: page
+  quote: $49.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/5190
+  method: page
+  quote: 'Product Weight: 2.8g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/5190
+  method: page
+  quote: 'Product Dimensions: 25.5mm x 22.8mm x 7.7mm'
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/5190
+  method: page
+  quote: I2C digital interface address 0x62
+  fields: [links]
+- url: https://www.adafruit.com/product/5190
+  method: page
+  quote: 'Current consumption: 17 mA (meas. rate = 5 s)'
+  fields: [supply]

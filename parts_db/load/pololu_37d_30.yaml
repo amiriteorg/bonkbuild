@@ -1,0 +1,53 @@
+id: pololu_37d_30
+category: load
+name: 37D gear motor 30:1, 12 V
+manufacturer: Pololu
+vendor_url: https://www.pololu.com/product/4742
+price_usd: 38.95
+price_checked: '2026-12-22'
+mass_g: 185
+dimensions_mm:
+  l: 67
+  w: 37
+  h: 37
+provides: [spin]
+supply:
+  v_min: 6
+  v_max: 12.6
+  typ_ma: 1500
+  peak_ma: 5500
+specs:
+  drive: hbridge
+  v_nom: 12
+  ratings:
+    kgcm: 4.2
+    rpm: 248
+assumed:
+  supply: 1.5 A is our allowance for normal work. 5.5 A is the maker's stall current.
+  specs.ratings: 30 % of the stall torque, and the speed at that load.
+  dimensions_mm: 15 mm added for the shaft.
+sources:
+- url: https://www.pololu.com/product/4742/specs
+  method: page
+  quote: '38.95'
+  fields: [price_usd]
+- url: https://www.pololu.com/product/4742/specs
+  method: page
+  quote: 'Weight: 185 g'
+  fields: [mass_g]
+- url: https://www.pololu.com/product/4742/specs
+  method: page
+  quote: 37D × 52L mm
+  fields: [dimensions_mm]
+- url: https://www.pololu.com/product/4742/specs
+  method: page
+  quote: 'No-load speed @ 12V: 330 rpm'
+  fields: [specs]
+- url: https://www.pololu.com/product/4742/specs
+  method: page
+  quote: 'Stall current @ 12V: 5.5 A'
+  fields: [supply]
+- url: https://www.pololu.com/product/4742/specs
+  method: page
+  quote: 'Stall torque @ 12V: 14 kg·cm'
+  fields: [specs]

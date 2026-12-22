@@ -8,12 +8,13 @@ and one result: VerifiedBuild, which every report, file and screen is rendered f
 
 from __future__ import annotations
 
+import re
 from functools import cached_property
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, HttpUrl, model_validator
 
-Vehicle = Literal["multirotor", "rover", "fixed_wing", "manipulator"]
+Vehicle = Literal["multirotor", "rover", "fixed_wing", "manipulator", "system"]
 Localization = Literal["optical_flow", "tof", "uwb", "gps", "mocap", "vio", "lidar"]
 Comms = Literal["esp_now", "wifi", "elrs", "mavlink", "ros2_dds"]
 Status = Literal["PASS", "WARN", "FAIL", "UNKNOWN"]
@@ -47,6 +48,62 @@ class Constraints(Strict):
     can_print: bool = Field(False, description="The builder has a 3D printer, so parts no shop sells are allowed. Drones only so far.")
 
 
+class Function(Strict):
+    """One thing a system must do. `does` is a key of functions.DOES, or "own:<name>" for a part the user brings."""
+
+    does: Annotated[str, Field(pattern=r"^(own:)?[a-z0-9_]{1,40}$")]
+    qty: Annotated[int, Field(ge=1, le=64)] = 1
+    needs: dict[str, Annotated[float, Field(gt=0)]] = Field({}, description="how much of it, for example kgcm, ml_min, volts")
+
+
+class Rule(Strict):
+    """When this happens, do that. The firmware is written from these."""
+
+    when: str
+    is_: Literal["above", "below", "on", "sets"] = Field("on", alias="is", description="sets: a knob or a joystick that turns `then` up and down")
+    value: float | None = None
+    then: str
+    seconds: Annotated[float, Field(gt=0, le=86400)] | None = Field(None, description="stop again after this long. None: until the condition is over")
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True, serialize_by_alias=True)
+
+
+def _one_line(v: object) -> object:
+    """These travel in shared links and end up in reports and firmware."""
+    return re.sub(r"[\s\x00-\x1f\x7f-\x9f<>|`]+", " ", v).strip() if isinstance(v, str) else v
+
+
+Name = Annotated[str, BeforeValidator(_one_line), Field(min_length=1, max_length=80)]
+
+
+class OwnPart(Strict):
+    """A part the user has or wants that isn't in our list. The numbers are theirs, and the result says so."""
+
+    name: Name
+    url: HttpUrl | None = None
+    price_usd: Annotated[float, Field(ge=0)] = 0
+    mass_g: Annotated[float, Field(ge=0)] = 0
+    size_mm: tuple[Annotated[float, Field(gt=0, le=2000)], Annotated[float, Field(gt=0, le=2000)], Annotated[float, Field(gt=0, le=2000)]] = (30, 20, 10)
+    v_min: Annotated[float, Field(gt=0, le=60)]
+    v_max: Annotated[float, Field(gt=0, le=60)]
+    ma: Annotated[float, Field(ge=0, le=50_000)] = Field(description="the most it draws")
+    connects: Literal["power", "on_off", "motor", "output", "input", "pwm", "analog", "i2c", "uart", "spi"] = Field(
+        description="power: only a supply. on_off: a load that needs a switch. motor: a load that turns both ways. output and input: one logic pin."
+    )
+    address: Annotated[int, Field(ge=1, le=127)] | None = None
+    outside: bool = False
+
+    @model_validator(mode="after")
+    def _order(self) -> OwnPart:
+        if self.v_max < self.v_min:
+            raise ValueError(f"{self.name}: the highest voltage is below the lowest")
+        return self
+
+    @property
+    def slug(self) -> str:
+        return re.sub(r"[^a-z0-9]+", "_", self.name.lower()).strip("_")[:40].rstrip("_") or "part"  # web/system.js does the same
+
+
 class RequirementsSpec(Strict):
     vehicle_type: Vehicle
     environment: Literal["indoor", "outdoor", "mixed"] = "indoor"
@@ -56,6 +113,13 @@ class RequirementsSpec(Strict):
     fleet_size: Annotated[int, Field(ge=1, le=500)] = 1
     assumptions_made: list[str] = []
     clarifying_questions: Annotated[list[str], Field(max_length=3)] = []
+    # Only for systems:
+    functions: Annotated[list[Function], Field(max_length=40)] = []
+    rules: Annotated[list[Rule], Field(max_length=24)] = []
+    own_parts: Annotated[list[OwnPart], Field(max_length=24)] = []
+    missing: Annotated[list[Name], Field(max_length=24)] = Field([], description="asked for, but no part we know does it")
+    power: Literal["any", "battery", "plug"] = "any"
+    report_every_min: Annotated[float, Field(gt=0, le=1440)] | None = Field(None, description="sleeps in between if nothing else needs it awake")
 
 
 # ----------------------------------------------------------------------- parts
@@ -67,7 +131,7 @@ class Source(Strict):
     Only `page` quotes can be re-checked by `bonkbuild parts verify`."""
 
     url: HttpUrl
-    method: Literal["page", "search", "drawing", "made"]
+    method: Literal["page", "search", "drawing", "made", "yours"]
     quote: str
     fields: list[str]
 
@@ -77,6 +141,7 @@ class Supply(Strict):
     v_max: float
     typ_ma: float
     peak_ma: float
+    sleep_ma: float | None = Field(None, description="while the controller sleeps, if the maker says so")
 
 
 class Rail(Strict):
@@ -107,13 +172,14 @@ class I2cBus(Strict):
 class Link(Strict):
     """A bus connection this part needs from the controller."""
 
-    bus: Literal["uart", "i2c", "gpio"]
+    bus: Literal["uart", "i2c", "gpio", "spi", "adc", "pwm", "i2s"]
     role: str
     baud: int | None = None
     needs_tx: bool = Field(True, description="controller must transmit to the part")
     address: int | None = None
+    more_addresses: list[int] = Field([], description="others it can be set to, with a jumper or a solder bridge")
     level: Literal["3v3", "follows_supply"] = "3v3"
-    pins: list[str] = Field([], description="gpio only: signal names on the part")
+    pins: list[str] = Field([], description="signal names on the part, where they need a pin each")
 
 
 class Dims(Strict):
@@ -326,6 +392,94 @@ class ReceiverSpecs(Strict):
     protocol: str
 
 
+class Extra(Strict):
+    """A part this one is useless without, such as the load cell of a load cell amplifier."""
+
+    part: str
+    wires: list[tuple[str, str]] = Field(description="(pin here, wire there)")
+    signal: str = Field("", description="its pin that takes the controller's signal, when it sits in between")
+    power: str = Field("", description="its supply pin, if it needs 3.3 V")
+
+
+class ModuleSpecs(Strict):
+    """Anything the controller talks to directly."""
+
+    place: Literal["inside", "lid", "outside"] = "inside"
+    ratings: dict[str, float] = {}
+    window_mm: tuple[float, float] | None = Field(None, description="opening it needs in the lid")
+    extra: Extra | None = None
+    logic_v: float = Field(3.3, description="what it puts on the controller's pins when it runs on its own supply")
+    awake: bool = Field(False, description="has to stay on to do its job")
+    warmup_s: float = Field(1, description="until the first good reading")
+    leds: int = 0
+    esphome: str = Field("", description="its block for the firmware. See esphome.py for the placeholders")
+
+
+class LoadSpecs(Strict):
+    """Something that only wants power, through a switch or a motor driver."""
+
+    drive: Literal["switch", "hbridge", "stepper"]
+    ratings: dict[str, float] = {}
+    v_nom: float
+    inductive: bool = True
+    place: Literal["inside", "lid", "outside"] = "outside"
+    phase_a: float | None = Field(None, description="stepper motors only")
+
+
+class StageSpecs(Strict):
+    """A switch, a motor driver or a stepper driver between the controller and a load."""
+
+    drive: Literal["switch", "hbridge", "stepper"]
+    v_min: float
+    v_max: float
+    cont_a: float
+    peak_a: float
+    tie: list[tuple[str, str]] = Field([], description="pins that go to a fixed level: (pin, 3V3 or GND)")
+    outs: list[str] = ["OUT +", "OUT −"]
+
+
+class BatteryPort(Strict):
+    pin: str
+    connector: str
+    charges: bool
+
+
+class ControllerSpecs(Strict):
+    gpio: list[str]
+    adc: list[str]
+    spi: dict[str, str]
+    board: str = Field(description="ESPHome's name for it")
+    supply_pin: str = Field(description="where 5 V goes in")
+    battery: BatteryPort | None = None
+    pass_a: float = Field(0.5, description="how much 5 V may go through it from its own USB socket")
+    usb_mm: tuple[float, float, float] | None = Field(None, description="opening for its USB sockets: width, height, middle over the underside")
+    gate: str | None = Field(None, description="a pin that cuts the power of the I2C socket")
+    sleep_ma: float
+
+
+class ConverterSpecs(Strict):
+    out_v: float
+    in_min: float
+    in_max: float
+    max_in_a: float | None = None
+    max_out_a: float
+    efficiency: float = 0.85
+
+
+class PackSpecs(Strict):
+    capacity_mah: float
+    v_nom: float = 3.7
+    v_min: float = 3.0
+    v_max: float = 4.2
+    max_a: float
+    connector: str
+
+
+class AccessorySpecs(Strict):
+    place: Literal["inside", "lid", "outside"] = "inside"
+    window_mm: tuple[float, float] | None = None
+
+
 class EmptySpecs(Strict):
     pass
 
@@ -337,6 +491,8 @@ SPEC_MODELS: dict[str, type[Strict]] = {
     "addon": AddonSpecs, "ground": EmptySpecs, "chassis": ChassisSpecs, "gearmotor": GearmotorSpecs,
     "driver": DriverSpecs, "encoder": SensorSpecs, "mcu": McuSpecs, "regulator": RegulatorSpecs, "arm": ArmSpecs,
     "servo": ServoSpecs, "servo_bus": ServoBusSpecs, "psu": PsuSpecs, "airframe": AirframeSpecs,
+    "module": ModuleSpecs, "load": LoadSpecs, "stage": StageSpecs, "controller": ControllerSpecs, "converter": ConverterSpecs,
+    "pack": PackSpecs, "adapter": PsuSpecs, "accessory": AccessorySpecs,
 }  # fmt: skip
 
 

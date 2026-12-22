@@ -1,0 +1,62 @@
+id: dfrobot_soil
+category: module
+name: Capacitive soil moisture sensor
+manufacturer: DFRobot
+vendor_url: https://www.dfrobot.com/product-1385.html
+price_usd: 5.9
+price_checked: '2026-12-22'
+mass_g: 15
+dimensions_mm:
+  l: 98
+  w: 23
+  h: 4
+provides: [soil]
+supply:
+  v_min: 3.3
+  v_max: 5.5
+  typ_ma: 5
+  peak_ma: 8
+links:
+- bus: adc
+  role: soil sensor
+  pins: [AOUT]
+specs:
+  place: outside
+  esphome: |
+    sensor:
+      - platform: adc
+        pin: <pin:AOUT>
+        attenuation: auto
+        name: "Soil moisture<#>"
+        id: <id>_soil
+        unit_of_measurement: "%"
+        update_interval: <every>
+        filters:
+          - calibrate_linear: ["2.5 -> 0", "1.2 -> 100"]
+          - clamp: {min_value: 0, max_value: 100}
+assumed:
+  supply: The page gives no current. This is our allowance.
+  dimensions_mm: The thickness is ours.
+notes: ['Push it in up to the line, not further. Its electronics must stay dry.', Set 0 % in air and 100 % in a glass of water. The two voltages in the
+    firmware are only a start.]
+sources:
+- url: https://www.dfrobot.com/product-1385.html
+  method: page
+  quote: '5.90'
+  fields: [price_usd]
+- url: https://www.dfrobot.com/product-1385.html
+  method: page
+  quote: 'Weight: 15g'
+  fields: [mass_g]
+- url: https://www.dfrobot.com/product-1385.html
+  method: page
+  quote: 98mm * 23mm
+  fields: [dimensions_mm]
+- url: https://www.dfrobot.com/product-1385.html
+  method: page
+  quote: 'Operating Voltage: 3.3 ~ 5.5 VDC'
+  fields: [supply]
+- url: https://www.dfrobot.com/product-1385.html
+  method: page
+  quote: 'Output Voltage: 1.2 ~ 2.5V'
+  fields: [links, specs]

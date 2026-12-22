@@ -1,0 +1,68 @@
+id: adafruit_standard_servo
+category: module
+name: Strong metal gear servo
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/1142
+price_usd: 19.95
+price_checked: '2026-12-22'
+mass_g: 62.41
+dimensions_mm:
+  l: 41
+  w: 20
+  h: 38
+provides: [servo]
+supply:
+  v_min: 4.8
+  v_max: 6
+  typ_ma: 250
+  peak_ma: 2000
+links:
+- bus: pwm
+  role: servo
+  pins: [orange wire]
+specs:
+  place: outside
+  ratings:
+    kgcm: 2.8
+  esphome: |
+    output:
+      - platform: <pwm>
+        id: <id>_out
+    servo:
+      - id: <id>_servo
+        output: <id>_out
+        transition_length: 1s
+    number:
+      - platform: template
+        name: "Servo<#>"
+        id: <id>_servo_target
+        min_value: -100
+        max_value: 100
+        step: 1
+        initial_value: 0
+        optimistic: true
+        set_action:
+          - servo.write:
+              id: <id>_servo
+              level: !lambda "return x / 100.0;"
+assumed:
+  supply: No stall current on the page. This is our allowance for a servo this strong.
+  specs.ratings: A third of the stall torque, so it holds without burning.
+  dimensions_mm: The usual size of a standard servo.
+sources:
+- url: https://www.adafruit.com/product/1142
+  method: page
+  quote: $19.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/1142
+  method: page
+  quote: 'Weight: 62.41g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/1142
+  method: page
+  quote: 'Power: 4.8V - 6V DC max (5V works well)'
+  fields: [supply]
+- url: https://www.adafruit.com/product/1142
+  method: page
+  quote: 'At 4.8V: 8.5 kg-cm'
+  fields: [specs]

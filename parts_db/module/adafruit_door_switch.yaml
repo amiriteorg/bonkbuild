@@ -1,0 +1,46 @@
+id: adafruit_door_switch
+category: module
+name: Magnetic door switch
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/375
+price_usd: 3.95
+price_checked: '2026-12-22'
+mass_g: 12
+dimensions_mm:
+  l: 29
+  w: 15.2
+  h: 9
+provides: [door]
+links:
+- bus: gpio
+  role: door switch
+  pins: [one wire]
+specs:
+  place: outside
+  awake: true
+  esphome: |
+    binary_sensor:
+      - platform: gpio
+        pin:
+          number: <pin:one wire>
+          mode: INPUT_PULLUP
+        device_class: door
+        name: "Door<#>"
+        id: <id>_door
+        filters:
+          - delayed_on_off: 30ms
+assumed:
+  mass_g: Adafruit prints no weight. Ours is a guess for both halves.
+sources:
+- url: https://www.adafruit.com/product/375
+  method: page
+  quote: $3.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/375
+  method: page
+  quote: 'Box size (each side): 29mm x 15.2mm x 9mm'
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/375
+  method: page
+  quote: 'Rated current: 100 mA max'
+  fields: [specs]

@@ -1,0 +1,72 @@
+id: adafruit_keypad_4x4
+category: module
+name: 4×4 keypad
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/3844
+price_usd: 5.95
+price_checked: '2026-12-22'
+mass_g: 21.2
+dimensions_mm:
+  l: 69.0
+  w: 65.5
+  h: 9.7
+provides: [keypad]
+links:
+- bus: gpio
+  role: keypad
+  pins: ['1', '2', '3', '4', '5', '6', '7', '8']
+specs:
+  place: lid
+  window_mm: [60, 58]
+  awake: true
+  esphome: |
+    matrix_keypad:
+      - id: <id>_pad
+        rows:
+          - pin: <pin:1>
+          - pin: <pin:2>
+          - pin: <pin:3>
+          - pin: <pin:4>
+        columns:
+          - pin: <pin:5>
+          - pin: <pin:6>
+          - pin: <pin:7>
+          - pin: <pin:8>
+        keys: "123A456B789C*0#D"
+        has_diodes: false
+    key_collector:
+      - id: <id>_typed
+        source_id: <id>_pad
+        max_length: 12
+        end_keys: "#"
+        end_key_required: true
+        clear_keys: "*"
+        timeout: 10s
+        on_result:
+          - if:
+              condition:
+                lambda: 'return x == "${keypad_code}";'
+              then:
+                - binary_sensor.template.publish: {id: <id>_keypad, state: true}
+                - delay: 500ms
+                - binary_sensor.template.publish: {id: <id>_keypad, state: false}
+              else:
+                - delay: 3s # slows down guessing
+    binary_sensor:
+      - platform: template
+        name: "Right code<#>"
+        id: <id>_keypad
+notes: ['Type the code and then #.', 'Find rows and columns with a meter first. The order of the eight pins is ours, not the maker''s.']
+sources:
+- url: https://www.adafruit.com/product/3844
+  method: page
+  quote: $5.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/3844
+  method: page
+  quote: 'Product Weight: 21.2g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/3844
+  method: page
+  quote: 'Product Dimensions: 69.0mm x 65.5mm x 9.7mm'
+  fields: [dimensions_mm]

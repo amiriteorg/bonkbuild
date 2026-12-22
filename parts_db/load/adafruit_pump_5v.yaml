@@ -1,0 +1,48 @@
+id: adafruit_pump_5v
+category: load
+name: Peristaltic pump, 5 V
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/3910
+price_usd: 24.95
+price_checked: '2026-12-22'
+mass_g: 104
+dimensions_mm:
+  l: 66.8
+  w: 27.8
+  h: 27.8
+provides: [pump]
+supply:
+  v_min: 5
+  v_max: 6
+  typ_ma: 500
+  peak_ma: 500
+specs:
+  drive: switch
+  v_nom: 5
+  ratings:
+    ml_min: 100
+sources:
+- url: https://www.adafruit.com/product/3910
+  method: page
+  quote: $24.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/3910
+  method: page
+  quote: 'Motor voltage: 5 to 6 VDC'
+  fields: [supply, specs]
+- url: https://www.adafruit.com/product/3910
+  method: page
+  quote: 'Motor current: 500mA'
+  fields: [supply]
+- url: https://www.adafruit.com/product/3910
+  method: page
+  quote: 'Flow rate: up to 100 mL/min'
+  fields: [specs]
+- url: https://www.adafruit.com/product/3910
+  method: page
+  quote: 'Weight: 104 grams'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/3910
+  method: page
+  quote: 27.8mm diameter motor, 66.8mm total length
+  fields: [dimensions_mm]

@@ -13,7 +13,7 @@ from .. import frame as fr
 from .. import mech
 from ..db import PartsDB, default_db
 from ..schemas import Part, Solid, VerifiedBuild
-from . import air, ground, parts, wires
+from . import air, gear, ground, parts, wires
 from . import elec as e
 from . import made as mk
 from .kit import MATERIALS, Pen, circle, euler, mul, on, rect, rpy, turned, used
@@ -33,6 +33,7 @@ class Scene:
         self.looks: list[list[dict]] = []
         self.keys: dict[str, int] = {}
         self.items: list[dict[str, Any]] = []
+        self.view: list[float] | None = None  # where the first look comes from, if not from ahead and to the left
 
     def add(
         self,
@@ -68,7 +69,7 @@ class Scene:
     def out(self) -> dict[str, Any]:
         names = sorted({m for look in self.looks for m in used(look)})
         table = {m: ([int(m[1:], 16), 0.55, 0] if m.startswith("#") else list(MATERIALS[m])) for m in names}
-        return {"items": self.items, "looks": self.looks, "materials": table, "shape_from": SHAPE_FROM}
+        return {"items": self.items, "looks": self.looks, "materials": table, "shape_from": SHAPE_FROM, "view": self.view}
 
 
 def _turn(s: Solid, extra: float = 0) -> list[float]:
@@ -106,6 +107,10 @@ def _plain(sc: Scene, s: Solid) -> None:
 def scene(b: VerifiedBuild, db: PartsDB, made: mk.Made | None = None) -> dict[str, Any]:
     """Everything needed to draw the machine. Lengths in mm, x forward, y left, z up, as in the solids."""
     solids, sc = b.solids, Scene()
+    if b.vehicle_type == "system":
+        _system(sc, b, db)
+        sc.view = [0.42, -0.72, 0.66]  # from the front, so screens and keys can be read
+        return sc.out()
     known: dict[str, Part] = {}
     for s in solids:
         if p := fr.by_id(s.part_id) or db.parts.get(s.part_id):
@@ -705,3 +710,108 @@ def _plane(sc: Scene, solids: list[Solid], known: dict[str, Part], kinds: dict[s
             _board(sc, p, s)
         else:
             _plain(sc, s)
+
+
+# --------------------------------------------------------------------------- systems
+
+
+def _system(sc: Scene, b: VerifiedBuild, db: PartsDB) -> None:
+    """The printed case as it will come off the printer, everything in its place, and a cable to every part."""
+    from .. import case as box
+    from ..functions import known
+    from ..vehicles.system import again
+
+    db = known(db, b.spec)
+    pl, c = again(b.spec, b.key, db)
+    height = c.outer[2]
+    rest = -0.45 * height  # taken apart, the boards rise out of the case, and what is beside it stays on the table
+    for id, label, ops in (("case", "Case", box.body(c)), ("lid", "Lid", box.lid(c))):
+        v, f = box.mesh(ops)
+        pen = Pen()
+        if id == "lid":  # the file is upside down for printing
+            v = [(x, -y, height - z) for x, y, z in v]
+        pen.shapes.append({"k": "tri", "m": "pla_white", "v": [round(q, 2) for p in v for q in p], "f": [i for t in f for i in t]})
+        sc.add(id, label, pen, (0, 0, 0), src="made", mid=rest if id == "case" else height)
+    spots: dict[str, list[Solid]] = {}
+    for s in b.solids:
+        if s.part_id in ("case", "lid"):
+            continue
+        spots.setdefault(s.part_id, []).append(s)
+        p = db.parts.get(s.part_id)
+        pen = gear.draw(p) if p else None
+        if pen is None:
+            _plain(sc, s)
+            continue
+        sc.add(s.part_id, s.label, None if sc.has(s.part_id) else pen, _low(s), _turn(s), key=s.part_id, src="" if s.part_id.startswith("own_") else "size",
+               mid=rest if s.pos[0] > c.outer[0] / 2 else s.size[2] / 2)
+    _cables(sc, c, pl, spots)
+
+
+COLOR_OF = {"power": "red", "ground": "black", "signal": "yellow", "motor": "white"}
+
+
+def _cables(sc: Scene, c: Any, pl: Any, spots: dict[str, list[Solid]]) -> None:
+    """One bundle per pair of parts, with as many wires as the list has, kept under the lid and out through the slots."""
+    from ..vehicles.system import groups
+
+    bundles: dict[tuple[int, int], list[str]] = {}
+    where = [s for ss in spots.values() for s in ss]
+    turn: dict[str, int] = {}
+    for key, nets in groups(pl, default_db_of(pl)).items():
+        unit = next((u for u in pl.units if u.id == key), None)
+        for n in nets:
+            ends = []
+            for id in (n.from_part, n.to_part):
+                ss = spots.get(id, [])
+                k = (unit.n - 1) if unit and unit.part.id == id else turn.get(f"{key}/{id}", 0)
+                ends.append(where.index(ss[min(k, len(ss) - 1)]) if ss else -1)
+            if -1 not in ends and ends[0] != ends[1]:
+                a, z = ends
+                bundles.setdefault((min(a, z), max(a, z)), []).append(COLOR_OF.get(n.kind, "yellow"))
+    x, y, _ = c.inner
+    wall = x / 2
+    slot = 0
+    outside = sorted({i for k in bundles for i in k if where[i].pos[0] > wall}, key=lambda i: where[i].pos[1])
+    n = max(1, min(len(outside), max(1, int((y - 2 * 8) // 8))))
+    exits = {i: ((min(k, n - 1) - (n - 1) / 2) * 8) for k, i in enumerate(outside)}
+    pen = Pen()
+    for (i, j), colours in bundles.items():
+        a, z = where[i], where[j]
+        if a.pos[0] > z.pos[0]:
+            i, j, a, z = j, i, z, a
+        slot += 1
+        colours = (sorted(set(colours), key=["red", "black", "yellow", "white"].index) + ["green", "blue", "orange"])[: max(2, min(4, len(colours)))]
+        start, end = _edge(a, z.pos), _edge(z, a.pos)
+        high = min(c.outer[2] - box_lid() - 3.5, max(start[2], end[2] if j not in exits else 0) + 4 + slot % 3)
+        if j in exits:
+            ex = exits[j]
+            points = [start, [(start[0] + wall) / 2, (start[1] + ex) / 2, high], [wall - 2, ex, c.outer[2] - 5], [wall + 5, ex, c.outer[2] - 5.4],
+                      [wall + 14, (ex + end[1]) / 2, 4], [end[0] - 3, end[1], max(1.4, end[2])], end]  # fmt: skip
+        else:
+            points = [start, [start[0] * 0.75 + end[0] * 0.25, start[1] * 0.75 + end[1] * 0.25, high], [start[0] * 0.25 + end[0] * 0.75,
+                start[1] * 0.25 + end[1] * 0.75, high], end]
+        wires.twisted(pen, points, 1.0, colours, 18.0)
+    if pen.shapes:
+        sc.add("wiring", "Wires", pen, (0, 0, 0), mid=-0.45 * c.outer[2])
+
+
+def box_lid() -> float:
+    from ..case import LID
+
+    return LID
+
+
+def default_db_of(pl: Any) -> PartsDB:
+    from ..functions import known
+
+    return known(default_db(), pl.spec)
+
+
+def _edge(s: Solid, to: tuple[float, float, float]) -> list[float]:
+    """A point just inside a part's edge, on the side that looks at the other one."""
+    from ..mech import half_extents
+
+    hx, hy, hz = half_extents(s)
+    dx, dy = to[0] - s.pos[0], to[1] - s.pos[1]
+    k = min(hx / abs(dx) if dx else 9e9, hy / abs(dy) if dy else 9e9, 1)
+    return [s.pos[0] + dx * k * 0.86, s.pos[1] + dy * k * 0.86, s.pos[2] - hz + min(2 * hz, 2.2)]

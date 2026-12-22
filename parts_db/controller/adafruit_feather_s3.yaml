@@ -1,0 +1,72 @@
+id: adafruit_feather_s3
+category: controller
+name: Feather ESP32-S3
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/5477
+price_usd: 17.5
+price_checked: '2026-12-22'
+mass_g: 6.3
+dimensions_mm:
+  l: 52.3
+  w: 22.7
+  h: 7.2
+provides: [wifi, ble]
+supply:
+  v_min: 4.5
+  v_max: 5.5
+  typ_ma: 80
+  peak_ma: 350
+  sleep_ma: 0.1
+rails:
+- name: 3V3
+  v: 3.3
+  max_ma: 400
+i2c:
+- name: I2C
+  sda: GPIO3
+  scl: GPIO4
+specs:
+  gpio: [GPIO5, GPIO6, GPIO9, GPIO10, GPIO11, GPIO12, GPIO13, GPIO18, GPIO17, GPIO16, GPIO15, GPIO14, GPIO8, GPIO39, GPIO38]
+  adc: [GPIO5, GPIO6, GPIO9, GPIO10, GPIO8]
+  spi:
+    clk: GPIO36
+    mosi: GPIO35
+    miso: GPIO37
+  board: adafruit_feather_esp32s3
+  supply_pin: USB
+  pass_a: 1.5
+  battery:
+    pin: BAT
+    connector: JST PH
+    charges: true
+  gate: GPIO7
+  sleep_ma: 0.1
+assumed:
+  supply: Average with Wi-Fi on and the peak while sending are our allowance for an ESP32-S3.
+  rails: The regulator gives 500 mA at best. 100 mA of that we leave for the chip.
+  specs.pass_a: How much 5 V may pass through the board from its own USB socket. Our limit.
+sources:
+- url: https://www.adafruit.com/product/5477
+  method: page
+  quote: $17.50
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/5477
+  method: page
+  quote: 'Product Weight: 6.3g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/5477
+  method: page
+  quote: 'Product Dimensions: 52.3mm x 22.7mm x 7.2mm'
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/5477
+  method: page
+  quote: In deep sleep mode we can get down to ~100uA
+  fields: [specs]
+- url: https://www.adafruit.com/product/5477
+  method: page
+  quote: USB type C or Lipoly battery Built-in battery charging when powered over USB-C
+  fields: [specs]
+- url: https://raw.githubusercontent.com/espressif/arduino-esp32/3.3.5/variants/adafruit_feather_esp32s3/pins_arduino.h
+  method: page
+  quote: static const uint8_t SDA = 3; static const uint8_t SCL = 4;
+  fields: [i2c, specs]

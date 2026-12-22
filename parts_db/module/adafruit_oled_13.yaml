@@ -1,0 +1,62 @@
+id: adafruit_oled_13
+category: module
+name: 1.3 inch OLED screen
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/938
+price_usd: 19.95
+price_checked: '2026-12-22'
+mass_g: 6
+dimensions_mm:
+  l: 35.6
+  w: 33
+  h: 6.2
+provides: [screen]
+supply:
+  v_min: 3.3
+  v_max: 5.5
+  typ_ma: 40
+  peak_ma: 60
+links:
+- bus: i2c
+  role: screen
+  address: 61
+  more_addresses: [60]
+specs:
+  place: lid
+  window_mm: [34.5, 23]
+  awake: true
+  esphome: |
+    display:
+      - platform: ssd1306_i2c
+        model: "SSD1306 128x64"
+        address: <addr>
+        id: <id>_screen
+        lambda: |-
+    <lines:128x64>
+assumed:
+  supply: The peak is our allowance.
+sources:
+- url: https://www.adafruit.com/product/938
+  method: page
+  quote: $19.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/938
+  method: page
+  quote: 'Weight: 6g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/938
+  method: page
+  quote: 'PCB: 35.6mm x 33mm x 6.2mm'
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/938
+  method: page
+  quote: on average the display uses about 40mA from the 3.3V supply
+  fields: [supply]
+- url: https://www.adafruit.com/product/938
+  method: page
+  quote: so you can use with 3V or 5V devices
+  fields: [supply]
+- url: https://www.adafruit.com/product/938
+  method: page
+  quote: between 0x3C-0x3D, selectable with jumpers
+  fields: [links]

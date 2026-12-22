@@ -45,7 +45,12 @@ def _agent(name: str, output: Any, model: Any, extra: str = ""):
 
 
 def intake(goal: str, model: Any = None) -> RequirementsSpec:
-    return _agent("intake", RequirementsSpec, model).run_sync(goal).output
+    from .functions import catalogue
+
+    c, amount = catalogue(), lambda d: "".join(f", needs.{n['id']} in {n['unit'] or 'pieces'}" for n in d["needs"])
+    ids = "\n".join(f"- `{d['id']}`: {d['label']}" + (f", rules compare {d['unit'] or 'a number'}" if d["usual"] is not None else "") + amount(d)
+        for d in c["does"] + c["timers"])
+    return _agent("intake", RequirementsSpec, model, f"\n\nWhat a system can do. Use these ids only:\n{ids}\n").run_sync(goal).output
 
 
 # ------------------------------------------------------------------------ 2. auditor

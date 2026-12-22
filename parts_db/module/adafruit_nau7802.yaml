@@ -1,0 +1,64 @@
+id: adafruit_nau7802
+category: module
+name: NAU7802 scale amplifier
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/4538
+price_usd: 5.95
+price_checked: '2026-12-22'
+mass_g: 2.3
+dimensions_mm:
+  l: 25.3
+  w: 23.0
+  h: 4.5
+provides: [weight]
+supply:
+  v_min: 3.3
+  v_max: 5.5
+  typ_ma: 3
+  peak_ma: 8
+links:
+- bus: i2c
+  role: scale
+  address: 42
+specs:
+  ratings:
+    kg: 5
+  extra:
+    part: adafruit_load_cell_5kg
+    wires: [[E+, red], [E−, black], [A−, white], [A+, green]]
+  esphome: |
+    sensor:
+      - platform: nau7802
+        address: <addr>
+        gain: 128
+        name: "Weight<#>"
+        id: <id>_weight
+        unit_of_measurement: kg
+        accuracy_decimals: 2
+        update_interval: <every>
+        filters: # put known weights on it and write down the raw numbers
+          - calibrate_linear: ["0 -> 0", "1000000 -> 1"]
+assumed:
+  supply: The page gives no current. This is our allowance.
+notes: [Bolt one end of the load cell down and put the load on the other end.]
+sources:
+- url: https://www.adafruit.com/product/4538
+  method: page
+  quote: $5.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/4538
+  method: page
+  quote: 'Product Weight: 2.3g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/4538
+  method: page
+  quote: 'Product Dimensions: 25.3mm x 23.0mm x 4.5mm'
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/4538
+  method: page
+  quote: The E- pad connects to ground (often a black wire), the E+ pad connects to a generated voltage
+  fields: [specs]
+- url: https://raw.githubusercontent.com/esphome/esphome/2026.12.2/esphome/components/nau7802/sensor.py
+  method: page
+  quote: i2c_device_schema(0x2A
+  fields: [links]

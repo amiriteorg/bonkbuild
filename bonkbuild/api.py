@@ -8,6 +8,7 @@ from typing import Any
 
 from .db import default_db
 from .export import files
+from .functions import catalogue
 from .intake import parse_goal
 from .looks import scene
 from .report import verdict
@@ -45,6 +46,8 @@ def handle(req: dict[str, Any]) -> dict[str, Any]:
         spec = RequirementsSpec.model_validate(req["spec"])
         b = rebuild(spec, list(req["key"]), db)
         return {"model": scene(b, db), "steps": as_data(b, db)}
+    if op == "functions":
+        return catalogue()
     raise ValueError(f"unknown op {op!r}")
 
 

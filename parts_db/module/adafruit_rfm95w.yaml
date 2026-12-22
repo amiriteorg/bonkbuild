@@ -1,0 +1,62 @@
+id: adafruit_rfm95w
+category: module
+name: RFM95W LoRa radio
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/3072
+price_usd: 19.95
+price_checked: '2026-12-22'
+mass_g: 3.1
+dimensions_mm:
+  l: 29
+  w: 25
+  h: 4
+provides: [lora]
+supply:
+  v_min: 3.3
+  v_max: 5.5
+  typ_ma: 30
+  peak_ma: 110
+  sleep_ma: 0.1
+links:
+- bus: spi
+  role: LoRa radio
+  pins: [CS, RST, G0]
+specs:
+  esphome: |
+    sx127x:
+      id: <id>_lora
+      cs_pin: <pin:CS>
+      rst_pin: <pin:RST>
+      dio0_pin: <pin:G0>
+      modulation: LORA
+      frequency: 868100000 # 915000000 in the Americas
+      bandwidth: 125_0kHz
+      spreading_factor: 7
+      preamble_size: 8
+      coding_rate: CR_4_5
+      crc_enable: true
+      pa_power: 14
+      rx_start: true
+      on_packet:
+        then:
+          - logger.log: "LoRa packet received"
+assumed:
+  supply: The current while it sleeps is ours. The firmware puts the radio to sleep first.
+notes: ['Solder an antenna on before you power it: 78 mm of wire for 915 MHz, 82 mm for 868 MHz.', Set the frequency your country allows.]
+sources:
+- url: https://www.adafruit.com/product/3072
+  method: page
+  quote: $19.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/3072
+  method: page
+  quote: Weight 3.1g
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/3072
+  method: page
+  quote: 'Dimensions: 29mm x 25mm x 4mm'
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/3072
+  method: page
+  quote: ~100mA peak during +20dBm transmit, ~30mA during active radio listening
+  fields: [supply]

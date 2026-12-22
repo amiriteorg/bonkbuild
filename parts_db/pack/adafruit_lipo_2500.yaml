@@ -1,0 +1,35 @@
+id: adafruit_lipo_2500
+category: pack
+name: LiPo battery, 2500 mAh
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/328
+price_usd: 14.95
+price_checked: '2026-12-22'
+mass_g: 50
+dimensions_mm:
+  l: 60
+  w: 50
+  h: 7.3
+specs:
+  capacity_mah: 2500
+  max_a: 2.0
+  connector: JST PH
+assumed:
+  specs.max_a: The plug is good for 2 A.
+sources:
+- url: https://www.adafruit.com/product/328
+  method: page
+  quote: $14.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/328
+  method: page
+  quote: 'Weight: 50g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/328
+  method: page
+  quote: 50mm x 60mm x 7.3mm
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/328
+  method: page
+  quote: 'Output: 2500mAh at 3.7V nominal'
+  fields: [specs]

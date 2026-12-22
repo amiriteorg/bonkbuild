@@ -1,0 +1,50 @@
+id: pololu_nema17
+category: load
+name: NEMA 17 stepper motor, 1.7 A
+manufacturer: Pololu
+vendor_url: https://www.pololu.com/product/2267
+price_usd: 35.12
+price_checked: '2026-12-22'
+mass_g: 285
+dimensions_mm:
+  l: 42.3
+  w: 42.3
+  h: 62
+provides: [step]
+supply:
+  v_min: 8
+  v_max: 35
+  typ_ma: 900
+  peak_ma: 1700
+specs:
+  drive: stepper
+  v_nom: 12
+  ratings:
+    kgcm: 1.8
+  inductive: false
+  phase_a: 1.7
+assumed:
+  supply: What it takes from 12 V through a driver is less than its coil current. This is our allowance.
+  specs.ratings: Half the holding torque, at walking speed.
+  dimensions_mm: 24 mm added for the shaft.
+sources:
+- url: https://www.pololu.com/product/2267/specs
+  method: page
+  quote: '35.12'
+  fields: [price_usd]
+- url: https://www.pololu.com/product/2267/specs
+  method: page
+  quote: 'Weight: 285 g'
+  fields: [mass_g]
+- url: https://www.pololu.com/product/2267/specs
+  method: page
+  quote: 42.3 mm square × 38 mm
+  fields: [dimensions_mm]
+- url: https://www.pololu.com/product/2267/specs
+  method: page
+  quote: 'Holding torque: 51 oz·in'
+  fields: [specs]
+- url: https://www.pololu.com/product/2267/specs
+  method: page
+  quote: 1.7 A/Phase
+  fields: [specs]

@@ -1,0 +1,65 @@
+id: adafruit_neopixel_ring24
+category: module
+name: 24 LED NeoPixel ring
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/1586
+price_usd: 16.95
+price_checked: '2026-12-22'
+mass_g: 6.5
+dimensions_mm:
+  l: 65.5
+  w: 65.5
+  h: 3.2
+provides: [lights]
+supply:
+  v_min: 4.5
+  v_max: 5.5
+  typ_ma: 430
+  peak_ma: 1296
+links:
+- bus: gpio
+  role: LEDs
+  pins: [DIN]
+specs:
+  place: lid
+  window_mm: [60, 60]
+  leds: 24
+  ratings:
+    leds: 24
+  extra:
+    part: adafruit_pixel_shifter
+    wires: [[DIN, OUT]]
+    signal: IN
+    power: V+
+  esphome: |
+    light:
+      - platform: esp32_rmt_led_strip
+        pin: <pin:DIN>
+        num_leds: 24
+        rgb_order: GRB
+        chipset: ws2812
+        color_correct: [80%, 80%, 80%] # keeps the current within what the supply was picked for
+        name: "Lights<#>"
+        id: <id>_lights
+        effects:
+          - addressable_rainbow:
+          - pulse:
+assumed:
+  supply: 'As on the Jewel: three colors of 18 mA per LED at full white. A third of it on average.'
+sources:
+- url: https://www.adafruit.com/product/1586
+  method: page
+  quote: $16.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/1586
+  method: page
+  quote: 'Weight: 6.5g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/1586
+  method: page
+  quote: 'Outer diameter: 65.5mm'
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/1586
+  method: page
+  quote: 'Thickness: 3.2mm'
+  fields: [dimensions_mm]

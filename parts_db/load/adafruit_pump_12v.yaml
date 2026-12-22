@@ -1,0 +1,48 @@
+id: adafruit_pump_12v
+category: load
+name: Peristaltic pump, 12 V
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/1150
+price_usd: 24.95
+price_checked: '2026-12-22'
+mass_g: 200
+dimensions_mm:
+  l: 72
+  w: 27
+  h: 27
+provides: [pump]
+supply:
+  v_min: 11
+  v_max: 13
+  typ_ma: 300
+  peak_ma: 300
+specs:
+  drive: switch
+  v_nom: 12
+  ratings:
+    ml_min: 100
+sources:
+- url: https://www.adafruit.com/product/1150
+  method: page
+  quote: $24.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/1150
+  method: page
+  quote: 'Motor voltage: 12VDC'
+  fields: [supply, specs]
+- url: https://www.adafruit.com/product/1150
+  method: page
+  quote: 'Motor current: 200-300mA'
+  fields: [supply]
+- url: https://www.adafruit.com/product/1150
+  method: page
+  quote: 'Flow rate: up to 100 mL/min'
+  fields: [specs]
+- url: https://www.adafruit.com/product/1150
+  method: page
+  quote: 'Weight: 200 grams'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/1150
+  method: page
+  quote: 27mm diameter motor, 72mm total length
+  fields: [dimensions_mm]

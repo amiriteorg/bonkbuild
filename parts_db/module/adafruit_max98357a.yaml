@@ -1,0 +1,68 @@
+id: adafruit_max98357a
+category: module
+name: MAX98357A sound amplifier
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/3006
+price_usd: 5.95
+price_checked: '2026-12-22'
+mass_g: 1.2
+dimensions_mm:
+  l: 19.4
+  w: 17.8
+  h: 11
+provides: [speaker]
+supply:
+  v_min: 2.7
+  v_max: 5.5
+  typ_ma: 10
+  peak_ma: 900
+links:
+- bus: i2s
+  role: amplifier
+  pins: [BCLK, LRC, DIN]
+specs:
+  extra:
+    part: adafruit_speaker_3in
+    wires: [[speaker +, +], [speaker −, −]]
+  esphome: |
+    i2s_audio:
+      - id: <id>_i2s
+        i2s_lrclk_pin: <pin:LRC>
+        i2s_bclk_pin: <pin:BCLK>
+    speaker:
+      - platform: i2s_audio
+        i2s_audio_id: <id>_i2s
+        dac_type: external
+        i2s_dout_pin: <pin:DIN>
+        id: <id>_out
+    rtttl:
+      - id: <id>_speaker
+        speaker: <id>_out
+assumed:
+  dimensions_mm: The page says 3 mm, without the terminal block that is soldered on. The height with it is ours.
+  supply: 3.2 W at 5 V and 80 % is about 0.8 A. The rest is allowance.
+sources:
+- url: https://www.adafruit.com/product/3006
+  method: page
+  quote: $5.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/3006
+  method: page
+  quote: 'Product Weight: 1.2g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/3006
+  method: page
+  quote: 'Product Dimensions: 19.4mm x 17.8mm x 3.0mm'
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/3006
+  method: page
+  quote: The audio input is I2S standard, you can use 3.3V or 5V logic data
+  fields: [links]
+- url: https://www.adafruit.com/product/3006
+  method: page
+  quote: able to run from 2.7V-5.5VDC
+  fields: [supply]
+- url: https://www.adafruit.com/product/3006
+  method: page
+  quote: 3.2W at 4Ω, 10% THD
+  fields: [specs]

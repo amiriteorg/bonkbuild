@@ -1,0 +1,65 @@
+id: adafruit_gps_pa1010d
+category: module
+name: Mini GPS PA1010D
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/4415
+price_usd: 29.95
+price_checked: '2026-12-22'
+mass_g: 5.0
+dimensions_mm:
+  l: 25.5
+  w: 25.4
+  h: 8.2
+provides: [position]
+supply:
+  v_min: 3.3
+  v_max: 5.5
+  typ_ma: 30
+  peak_ma: 40
+links:
+- bus: uart
+  role: GPS
+  baud: 9600
+specs:
+  awake: true
+  warmup_s: 60
+  esphome: |
+    uart:
+      - id: <id>_uart
+        tx_pin: <pin:RX>
+        rx_pin: <pin:TX>
+        baud_rate: 9600
+    gps:
+      uart_id: <id>_uart
+      latitude:
+        name: "Latitude"
+        id: <id>_position
+      longitude:
+        name: "Longitude"
+      speed:
+        name: "Speed"
+sources:
+- url: https://www.adafruit.com/product/4415
+  method: page
+  quote: $29.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/4415
+  method: page
+  quote: 'Product Weight: 5.0g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/4415
+  method: page
+  quote: 'Product Dimensions: 25.5mm x 25.4mm x 8.2mm'
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/4415
+  method: page
+  quote: so you can power it with 3.3-5VDC in
+  fields: [supply]
+- url: https://www.adafruit.com/product/4415
+  method: page
+  quote: only 30 mA during navigation
+  fields: [supply]
+- url: https://www.adafruit.com/product/4415
+  method: page
+  quote: both I2C and UART interfaces
+  fields: [links]

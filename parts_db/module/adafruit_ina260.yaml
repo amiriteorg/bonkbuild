@@ -1,0 +1,68 @@
+id: adafruit_ina260
+category: module
+name: INA260 current and voltage meter
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/4226
+price_usd: 9.95
+price_checked: '2026-12-22'
+mass_g: 2.0
+dimensions_mm:
+  l: 22.9
+  w: 22.8
+  h: 2.7
+provides: [power]
+supply:
+  v_min: 3.3
+  v_max: 5.5
+  typ_ma: 1
+  peak_ma: 3
+links:
+- bus: i2c
+  role: power meter
+  address: 64
+  more_addresses: [65, 68, 69]
+specs:
+  ratings:
+    volts: 36
+  esphome: |
+    sensor:
+      - platform: ina260
+        address: <addr>
+        power:
+          name: "Power<#>"
+          id: <id>_power
+        current:
+          name: "Current<#>"
+          id: <id>_current
+        bus_voltage:
+          name: "Voltage<#>"
+          id: <id>_voltage
+        update_interval: <every>
+assumed:
+  supply: The page gives no current. This is our allowance.
+notes: ['Put VIN+ and VIN− into the plus wire of what you want to measure. Direct current only, never mains.']
+sources:
+- url: https://www.adafruit.com/product/4226
+  method: page
+  quote: $9.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/4226
+  method: page
+  quote: 'Product Weight: 2.0g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/4226
+  method: page
+  quote: 'Product Dimensions: 22.9mm x 22.8mm x 2.7mm'
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/4226
+  method: page
+  quote: can measure bus voltages up to +36VDC
+  fields: [specs]
+- url: https://www.adafruit.com/product/4226
+  method: page
+  quote: It is compatible with 3V or 5V logic
+  fields: [supply]
+- url: https://raw.githubusercontent.com/esphome/esphome/2026.12.2/esphome/components/ina260/sensor.py
+  method: page
+  quote: i2c_device_schema(0x40
+  fields: [links]

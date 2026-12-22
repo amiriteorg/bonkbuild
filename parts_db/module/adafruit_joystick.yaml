@@ -1,0 +1,63 @@
+id: adafruit_joystick
+category: module
+name: Thumb joystick
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/512
+price_usd: 5.95
+price_checked: '2026-12-22'
+mass_g: 12
+dimensions_mm:
+  l: 38
+  w: 38
+  h: 32
+provides: [joystick]
+supply:
+  v_min: 3.0
+  v_max: 3.6
+  typ_ma: 1
+  peak_ma: 1
+links:
+- bus: adc
+  role: joystick
+  pins: [Xout, Yout]
+specs:
+  place: lid
+  window_mm: [26, 26]
+  awake: true
+  esphome: |
+    sensor:
+      - platform: adc
+        pin: <pin:Xout>
+        attenuation: auto
+        name: "Joystick x<#>"
+        id: <id>_joystick
+        unit_of_measurement: "%"
+        update_interval: 100ms
+        filters:
+          - calibrate_linear: ["0.0 -> -100", "3.15 -> 100"]
+          - delta: 2
+      - platform: adc
+        pin: <pin:Yout>
+        attenuation: auto
+        name: "Joystick y<#>"
+        id: <id>_joystick_y
+        unit_of_measurement: "%"
+        update_interval: 100ms
+        filters:
+          - calibrate_linear: ["0.0 -> -100", "3.15 -> 100"]
+          - delta: 2
+assumed:
+  dimensions_mm: Not on the page. Measure yours before you cut the lid.
+sources:
+- url: https://www.adafruit.com/product/512
+  method: page
+  quote: $5.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/512
+  method: page
+  quote: 'Weight: 12 grams'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/512
+  method: page
+  quote: Usable with any voltage up to 5V, 2 analog outputs. 1 milliamp draw when used with 5V
+  fields: [supply, links]

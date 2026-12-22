@@ -1,0 +1,43 @@
+id: adafruit_piezo
+category: module
+name: Piezo buzzer
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/160
+price_usd: 1.5
+price_checked: '2026-12-22'
+mass_g: 0.7
+dimensions_mm:
+  l: 11.9
+  w: 11.9
+  h: 6.53
+provides: [buzzer]
+links:
+- bus: pwm
+  role: buzzer
+  pins: [one leg]
+specs:
+  esphome: |
+    output:
+      - platform: ledc
+        pin: <pin:one leg>
+        id: <id>_out
+    rtttl:
+      - id: <id>_buzzer
+        output: <id>_out
+sources:
+- url: https://www.adafruit.com/product/160
+  method: page
+  quote: $1.50
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/160
+  method: page
+  quote: 'Weight: 0.70g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/160
+  method: page
+  quote: 'Diameter: 11.90mm'
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/160
+  method: page
+  quote: 'Height: 6.53mm'
+  fields: [dimensions_mm]

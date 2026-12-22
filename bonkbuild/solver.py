@@ -9,13 +9,13 @@ from __future__ import annotations
 from math import ceil, floor
 from typing import Any
 
-from . import frame
+from . import frame, functions
 from .db import PartsDB, default_db
 from .draft import Draft, Made
 from .schemas import Part, Relaxation, RequirementsSpec, VerifiedBuild
-from .vehicles import fixed_wing, manipulator, multirotor, rover
+from .vehicles import fixed_wing, manipulator, multirotor, rover, system
 
-VEHICLES = {"multirotor": multirotor, "rover": rover, "fixed_wing": fixed_wing, "manipulator": manipulator}
+VEHICLES = {"multirotor": multirotor, "rover": rover, "fixed_wing": fixed_wing, "manipulator": manipulator, "system": system}
 
 WEIGHTS = {  # cost, running time, size, performance
     "balanced": (0.40, 0.30, 0.15, 0.15),
@@ -23,7 +23,7 @@ WEIGHTS = {  # cost, running time, size, performance
     "endurance": (0.10, 0.80, 0.05, 0.05),
     "light": (0.15, 0.10, 0.65, 0.10),
 }
-CORE = ("frame", "platform", "chassis", "airframe", "arm", "battery", "motor", "fc", "mcu", "gearmotor")
+CORE = ("frame", "platform", "chassis", "airframe", "arm", "battery", "motor", "fc", "mcu", "gearmotor", "controller", "adapter", "pack", "module", "load")
 CAUTION = {"balanced": 0.03, "cost": 0.005, "endurance": 0.01, "light": 0.01}  # taken off per warning or unknown
 
 
@@ -33,6 +33,8 @@ def score(d: Draft) -> float:
     time = min((p.get("time_min") or 0) / 20, 1) if d.spec.optimize != "endurance" else (p.get("time_min") or 0) / (
         (p.get("time_min") or 0) + 20
     )
+    if d.spec.vehicle_type == "system" and p.get("time_min") is None:
+        time = 1.0  # it is plugged in
     size = 1 / (1 + (p.get("auw_g") or 0) / 100) if d.spec.optimize == "light" else 1 / (1 + (p.get("footprint_mm") or 0) / 150)
     perf = min((p.get("twr") or 2) / 5, 1)
     cautions = sum(c.status in ("WARN", "UNKNOWN") for c in d.checks)
@@ -63,11 +65,17 @@ def finish(d: Draft, *, searched: int = 1) -> VerifiedBuild:
     )  # fmt: skip
 
 
+def how_long(minutes: float) -> str:
+    if minutes >= 2880:
+        return f"{minutes / 1440:.0f} days"
+    return f"{minutes / 60:.0f} hours" if minutes >= 180 else f"{minutes:.0f} min"
+
+
 def _summary(d: Draft) -> str:
     p = d.physics
     bits = [f"${p['cost_usd']:.0f}"]
     if p.get("time_min"):
-        bits.append(f"{p['time_min']:.0f} min")
+        bits.append(how_long(p["time_min"]))
     if p.get("auw_g"):
         bits.append(f"{p['auw_g']:.0f} g")
     if p.get("footprint_mm"):
@@ -117,6 +125,20 @@ def change_for(d: Draft) -> tuple[dict[str, Any], list[str]] | None:
         elif req in _DROP:
             changes[req] = _DROP[req][1]
             texts.append(_DROP[req][0])
+        elif req.startswith("functions:"):
+            gone = req.split(":", 1)[1]
+            changes["functions"] = [f for f in changes.get("functions", _dump(d.spec.functions)) if f["does"] != gone]
+            changes["rules"] = [r for r in changes.get("rules", _dump(d.spec.rules)) if gone not in (r["when"], r["then"])]
+            text = f"Do without {_lower(functions.label(d.spec, gone))}"
+            if text not in texts:
+                texts.append(text)
+        elif req.startswith("needs:"):
+            does, key = req.split(":", 1)[1].rsplit(".", 1)
+            if chk.value is None:
+                return None
+            now = changes.get("functions", _dump(d.spec.functions))
+            changes["functions"] = [f | {"needs": f["needs"] | {key: chk.value}} if f["does"] == does else f for f in now]
+            texts.append(f"Accept {chk.value:g}{' ' + chk.unit if chk.unit else ''} ({_lower(chk.label)})")
         elif ":" in req:
             name, item = req.split(":")
             now = changes.get(name, d.spec.mission_tags if name == "mission_tags" else getattr(c, name))
@@ -127,10 +149,18 @@ def change_for(d: Draft) -> tuple[dict[str, Any], list[str]] | None:
     return changes, texts
 
 
+def _dump(xs: list) -> list[dict]:
+    return [x.model_dump(mode="json") for x in xs]
+
+
+def _lower(s: str) -> str:
+    return s if s[:2].isupper() else s[0].lower() + s[1:]
+
+
 def apply(spec: RequirementsSpec, changes: dict[str, Any]) -> RequirementsSpec:
     data = spec.model_dump()
     for k, v in changes.items():
-        (data if k == "mission_tags" else data["constraints"])[k] = v
+        (data if k in ("mission_tags", "functions", "rules") else data["constraints"])[k] = v
     return RequirementsSpec.model_validate(data)
 
 
@@ -163,6 +193,14 @@ def relaxations(drafts: list[Draft], limit: int = 4) -> list[Relaxation]:
     return out
 
 
+def _far(d: Draft) -> tuple[int, float]:
+    """How many things are wrong, and by how much."""
+    if not d.blocked:
+        return len(d.unmet), 0
+    bad = [c for c in d.checks if c.status == "FAIL"]
+    return len(bad), round(sum(_miss(c.value, c.limit) for c in bad), 1)
+
+
 def _miss(value: float | None, limit: float | None) -> float:
     return abs(value - limit) / limit if value is not None and limit else 0.5
 
@@ -172,11 +210,14 @@ def _miss(value: float | None, limit: float | None) -> float:
 
 def solve(spec: RequirementsSpec, db: PartsDB | None = None, *, exclude: list[str] = (), limit: int = 5) -> list[VerifiedBuild]:
     """Best build first, then different alternatives. If nothing fits, the nearest miss with what to change."""
-    db = _without(db or default_db(), exclude)
+    db = _without(functions.known(db or default_db(), spec), exclude)
     drafts = search(spec, db)
     if not spec.constraints.can_print and not any(d.feasible for d in drafts):  # nothing to buy: would a printed frame do it?
         drafts += _printed(spec, db)
     drafts = [d for d in drafts if not set(d.key) & set(exclude)]  # printed frames aren't in the database
+    if spec.vehicle_type == "system" and not spec.functions:
+        return [VerifiedBuild(status="INFEASIBLE", name="Nothing to build yet", vehicle_type="system", spec=spec,
+                              summary="Say what it must measure, show, move or switch, or pick that below.")]  # fmt: skip
     if not drafts:
         return [VerifiedBuild(status="INFEASIBLE", name="No machine", vehicle_type=spec.vehicle_type, spec=spec,
                               summary="The parts list has nothing that pairs up for this kind of machine.")]  # fmt: skip
@@ -189,7 +230,7 @@ def solve(spec: RequirementsSpec, db: PartsDB | None = None, *, exclude: list[st
         first = apply(spec, options[0].changes)
         names = [d for d in near if (got := change_for(d)) and set(got[0]) <= set(options[0].changes)]
         near = [d for d in names if VEHICLES[spec.vehicle_type].evaluate(first, d.items, db).feasible] or names or near
-    best = min(near, key=lambda d: (len(d.unmet), -score(d)))
+    best = min(near, key=lambda d: (*_far(d), -score(d)))
     build = finish(best, searched=len(drafts))
     build.relaxations = options
     return [build]
@@ -220,7 +261,7 @@ def _diverse(good: list[Draft], limit: int) -> list[Draft]:
 
 def rebuild(spec: RequirementsSpec, key: list[str], db: PartsDB | None = None, made: Made | None = None) -> VerifiedBuild:
     """Judge one exact set of parts, for example one the user picked, with the parts made for it if there are any."""
-    db = db or default_db()
+    db = functions.known(db or default_db(), spec)
     how = {"invent": True} if key and frame.by_id(key[0]) else {}
     for items in VEHICLES[spec.vehicle_type].candidates(spec, db, **how):
         if [p.id for p, _ in items] == key:

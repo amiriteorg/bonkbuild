@@ -1,0 +1,66 @@
+id: adafruit_pir
+category: module
+name: PIR motion sensor
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/189
+price_usd: 9.95
+price_checked: '2026-12-22'
+mass_g: 5.87
+dimensions_mm:
+  l: 32.34
+  w: 24.03
+  h: 24.66
+provides: [motion]
+supply:
+  v_min: 5
+  v_max: 12
+  typ_ma: 1
+  peak_ma: 5
+links:
+- bus: gpio
+  role: motion sensor
+  pins: [OUT]
+specs:
+  place: lid
+  window_mm: [23.5, 23.5]
+  awake: true
+  ratings:
+    max_m: 7
+  esphome: |
+    binary_sensor:
+      - platform: gpio
+        pin: <pin:OUT>
+        device_class: motion
+        name: "Motion<#>"
+        id: <id>_motion
+assumed:
+  supply: The page gives no current. This is our allowance.
+sources:
+- url: https://www.adafruit.com/product/189
+  method: page
+  quote: $9.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/189
+  method: page
+  quote: 'Weight: 5.87g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/189
+  method: page
+  quote: 'Width: 32.34mm'
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/189
+  method: page
+  quote: 'Height (with lens): 24.66mm'
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/189
+  method: page
+  quote: Runs on 5V-12V power
+  fields: [supply]
+- url: https://www.adafruit.com/product/189
+  method: page
+  quote: Digital signal output is 3.3V high/low
+  fields: [links, specs]
+- url: https://www.adafruit.com/product/189
+  method: page
+  quote: Sensing range is about 7 meters
+  fields: [specs]

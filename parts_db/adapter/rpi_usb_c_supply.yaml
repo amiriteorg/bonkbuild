@@ -1,0 +1,24 @@
+id: rpi_usb_c_supply
+category: adapter
+name: USB-C power supply, 5.1 V 3 A
+manufacturer: Raspberry Pi
+vendor_url: https://www.adafruit.com/product/4298
+price_usd: 8.74
+price_checked: '2026-12-22'
+mass_g: 0
+specs:
+  out_v: 5.0
+  out_a: 3.0
+  connector: usb_c
+assumed:
+  mass_g: Stays at the wall.
+notes: [Any good USB-C charger does the same.]
+sources:
+- url: https://www.adafruit.com/product/4298
+  method: page
+  quote: $8.74
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/4298
+  method: page
+  quote: DC 5.1V 3A output
+  fields: [specs]

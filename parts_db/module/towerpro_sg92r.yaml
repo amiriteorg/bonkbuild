@@ -1,0 +1,71 @@
+id: towerpro_sg92r
+category: module
+name: SG92R micro servo
+manufacturer: TowerPro
+vendor_url: https://www.adafruit.com/product/169
+price_usd: 5.95
+price_checked: '2026-12-22'
+mass_g: 9
+dimensions_mm:
+  l: 23
+  w: 11
+  h: 29
+provides: [servo]
+supply:
+  v_min: 4.5
+  v_max: 6
+  typ_ma: 150
+  peak_ma: 700
+links:
+- bus: pwm
+  role: servo
+  pins: [orange wire]
+specs:
+  place: outside
+  ratings:
+    kgcm: 0.8
+  esphome: |
+    output:
+      - platform: <pwm>
+        id: <id>_out
+    servo:
+      - id: <id>_servo
+        output: <id>_out
+        transition_length: 1s
+    number:
+      - platform: template
+        name: "Servo<#>"
+        id: <id>_servo_target
+        min_value: -100
+        max_value: 100
+        step: 1
+        initial_value: 0
+        optimistic: true
+        set_action:
+          - servo.write:
+              id: <id>_servo
+              level: !lambda "return x / 100.0;"
+assumed:
+  supply: No stall current on the page. This is our allowance for a servo this strong.
+  specs.ratings: A third of the stall torque, so it holds without burning.
+sources:
+- url: https://www.adafruit.com/product/169
+  method: page
+  quote: $5.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/169
+  method: page
+  quote: 'Size : 23x11x29 mm'
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/169
+  method: page
+  quote: 'Weight: 9g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/169
+  method: page
+  quote: 'Voltage : 4.8V nominal (3V to 6V DC)'
+  fields: [supply]
+- url: https://www.adafruit.com/product/169
+  method: page
+  quote: 'Torque : 2.5 kg-cm'
+  fields: [specs]

@@ -1,0 +1,57 @@
+id: adafruit_vl53l0x
+category: module
+name: VL53L0X distance sensor
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/3317
+price_usd: 14.95
+price_checked: '2026-12-22'
+mass_g: 1.3
+dimensions_mm:
+  l: 21.0
+  w: 18.0
+  h: 2.8
+provides: [distance]
+supply:
+  v_min: 3.3
+  v_max: 5.0
+  typ_ma: 20
+  peak_ma: 40
+links:
+- bus: i2c
+  role: distance sensor
+  address: 41
+specs:
+  place: lid
+  window_mm: [8, 8]
+  ratings:
+    max_m: 1.2
+  esphome: |
+    sensor:
+      - platform: vl53l0x
+        address: <addr>
+        name: "Distance<#>"
+        id: <id>_distance
+        update_interval: <every>
+assumed:
+  supply: The page gives no current. This is our allowance.
+sources:
+- url: https://www.adafruit.com/product/3317
+  method: page
+  quote: $14.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/3317
+  method: page
+  quote: 'Product Weight: 1.3g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/3317
+  method: page
+  quote: 'Product Dimensions: 21.0mm x 18.0mm x 2.8mm'
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/3317
+  method: page
+  quote: measure approximately 30mm to 1.2 meter in default mode
+  fields: [specs]
+- url: https://raw.githubusercontent.com/esphome/esphome/2026.12.2/esphome/components/vl53l0x/sensor.py
+  method: page
+  quote: i2c_device_schema(0x29
+  fields: [links]

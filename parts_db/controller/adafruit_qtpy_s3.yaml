@@ -1,0 +1,59 @@
+id: adafruit_qtpy_s3
+category: controller
+name: QT Py ESP32-S3
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/5700
+price_usd: 12.5
+price_checked: '2026-12-22'
+mass_g: 2.2
+dimensions_mm:
+  l: 21.7
+  w: 17.8
+  h: 5.7
+provides: [wifi, ble]
+supply:
+  v_min: 4.5
+  v_max: 5.5
+  typ_ma: 80
+  peak_ma: 350
+  sleep_ma: 0.1
+rails:
+- name: 3V
+  v: 3.3
+  max_ma: 500
+i2c:
+- name: I2C
+  sda: GPIO7
+  scl: GPIO6
+specs:
+  gpio: [GPIO18, GPIO17, GPIO9, GPIO8, GPIO5, GPIO16]
+  adc: [GPIO9, GPIO8, GPIO5]
+  spi:
+    clk: GPIO36
+    mosi: GPIO35
+    miso: GPIO37
+  board: adafruit_qtpy_esp32s3_n4r2
+  supply_pin: 5V
+  pass_a: 0.5
+  sleep_ma: 0.1
+assumed:
+  supply: Average with Wi-Fi on and the peak while sending are our allowance for an ESP32-S3.
+  rails: 600 mA at best. 100 mA of that we leave for the chip.
+  specs.pass_a: How much 5 V may pass through the board from its own USB socket. Our limit.
+sources:
+- url: https://www.adafruit.com/product/5700
+  method: page
+  quote: $12.50
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/5700
+  method: page
+  quote: 'Product Weight: 2.2g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/5700
+  method: page
+  quote: 'Product Dimensions: 21.7mm x 17.8mm x 5.7mm'
+  fields: [dimensions_mm]
+- url: https://raw.githubusercontent.com/espressif/arduino-esp32/3.3.5/variants/adafruit_qtpy_esp32s3_n4r2/pins_arduino.h
+  method: page
+  quote: static const uint8_t SDA = 7; static const uint8_t SCL = 6;
+  fields: [i2c, specs]

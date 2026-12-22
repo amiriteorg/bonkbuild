@@ -1,0 +1,58 @@
+id: glideforce_50kg_100mm
+category: load
+name: Linear actuator, 50 kg, 100 mm
+manufacturer: Glideforce
+vendor_url: https://www.pololu.com/product/2304
+price_usd: 162.17
+price_checked: '2026-12-22'
+mass_g: 930
+dimensions_mm:
+  l: 255
+  w: 50
+  h: 75
+provides: [push]
+supply:
+  v_min: 10
+  v_max: 12.6
+  typ_ma: 3200
+  peak_ma: 4500
+specs:
+  drive: hbridge
+  v_nom: 12
+  ratings:
+    kg: 50
+    mm: 100
+    mm_s: 12.2
+assumed:
+  supply: The maker gives up to 7 A when it starts from standing. The firmware starts it softly over half a second, so we count 4.5 A.
+  dimensions_mm: The page's drawing has the exact lengths. These are ours.
+notes: [It stops by itself at both ends., Let it rest three times as long as it moves.]
+sources:
+- url: https://www.pololu.com/product/2304/specs
+  method: page
+  quote: '162.17'
+  fields: [price_usd]
+- url: https://www.pololu.com/product/2304/specs
+  method: page
+  quote: 'Weight: 0.93 kg'
+  fields: [mass_g]
+- url: https://www.pololu.com/product/2304/specs
+  method: page
+  quote: 'Actual stroke length: 3.94 in'
+  fields: [specs, dimensions_mm]
+- url: https://www.pololu.com/product/2304/specs
+  method: page
+  quote: 'Linear speed @ 12V, max load: 0.48 in/s'
+  fields: [specs]
+- url: https://www.pololu.com/product/2304/specs
+  method: page
+  quote: 'Max linear force @ 12V: 110 lb'
+  fields: [specs]
+- url: https://www.pololu.com/product/2304/specs
+  method: page
+  quote: 'Current @ 12V, max load: 3.2 A'
+  fields: [supply]
+- url: https://www.pololu.com/product/2304/specs
+  method: page
+  quote: 'Maximum duty cycle: 25%'
+  fields: [specs]

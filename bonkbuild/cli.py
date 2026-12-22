@@ -13,7 +13,7 @@ from .report import verdict
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="bonkbuild", description="Say what the robot must do. Get a machine that fits and wires up.")
+    ap = argparse.ArgumentParser(prog="bonkbuild", description="Say what it must do. Get a machine that fits and wires up.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build", help="work out a machine for a goal")
     b.add_argument("goal")
@@ -92,6 +92,9 @@ def _design(a: argparse.Namespace) -> int:
         raise ValueError(f"unknown part: {', '.join(unknown)}. See: bonkbuild parts list")
     best = pipeline.run(a.goal, db, llm=a.llm, exclude=a.without).best
     print(f"{best.name}: {verdict(best)}")
+    if best.vehicle_type == "system":
+        raise ValueError("The design stage draws boards and frames for drones and robots. For this one, bonkbuild build -o FOLDER already writes the case "
+            "and the firmware.")
     look = direction.read(a.look, a.image, a.mark, llm=a.llm)
     for line in look.because:
         print(f"  {line}")
@@ -138,6 +141,8 @@ def _fly(a: argparse.Namespace) -> int:
 
     best = pipeline.run(a.goal).best
     print(f"{best.name}: {verdict(best)}")
+    if best.vehicle_type == "system":
+        raise ValueError("Only drones and robots can be flown or driven in the simulation.")
     result = run(best, scene=a.scene)
     for k, v in result.items():
         print(f"  {k}: {v}")

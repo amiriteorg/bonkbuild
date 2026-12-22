@@ -1,0 +1,39 @@
+id: adafruit_miniboost_5v
+category: converter
+name: MiniBoost, battery to 5 V
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/4654
+price_usd: 3.95
+price_checked: '2026-12-22'
+mass_g: 1.0
+dimensions_mm:
+  l: 17.8
+  w: 11.3
+  h: 5.6
+specs:
+  out_v: 5.0
+  in_min: 2.7
+  in_max: 4.5
+  max_out_a: 1.0
+  efficiency: 0.88
+sources:
+- url: https://www.adafruit.com/product/4654
+  method: page
+  quote: $3.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/4654
+  method: page
+  quote: 'Product Weight: 1.0g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/4654
+  method: page
+  quote: 'Product Dimensions: 17.8mm x 11.3mm x 5.6mm'
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/4654
+  method: page
+  quote: Input 2-5VDC on one side, and get 5V at up to 1A supply on the other
+  fields: [specs]
+- url: https://www.adafruit.com/product/4654
+  method: page
+  quote: 5.2V 500mA out requires 800mA in at 3.7V (88%)
+  fields: [specs]

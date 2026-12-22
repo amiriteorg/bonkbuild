@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 from .db import PartsDB, default_db
+from .functions import known, label
 from .schemas import VerifiedBuild
 from .steps import steps
 from .vehicles.multirotor import FW_NAMES
 
 MARK = {"PASS": "OK", "WARN": "Check", "FAIL": "Fails", "UNKNOWN": "Not known"}
 GROUPS = [("mission", "What you asked for"), ("mechanical", "Fit"), ("electrical", "Electronics"), ("physics", "Physics")]
-FIRMWARE = {**FW_NAMES, "arduino": "Arduino, with your own sketch", "micro_ros": "micro-ROS", "lerobot": "LeRobot"}
+FIRMWARE = {**FW_NAMES, "arduino": "Arduino, with your own sketch", "micro_ros": "micro-ROS", "lerobot": "LeRobot",
+    "esphome": "ESPHome. firmware.yaml is ready to load"}
 
 
 def part_name(b: VerifiedBuild, part_id: str, db: PartsDB | None = None) -> str:
@@ -18,12 +20,18 @@ def part_name(b: VerifiedBuild, part_id: str, db: PartsDB | None = None) -> str:
     return next((x.name for x in b.bom if x.part_id == part_id), part.name if part else part_id)
 
 
+def _listed(names: list[str]) -> str:
+    low = [n[0].lower() + n[1:] for n in names]
+    return " and ".join([", ".join(low[:-1]), low[-1]] if len(low) > 1 else low)
+
+
 def verdict(b: VerifiedBuild) -> str:
     fails = [c for c in b.checks if c.status in ("FAIL", "UNKNOWN") and c.requirement]
     if b.status == "FEASIBLE":
         n = sum(c.status == "WARN" for c in b.checks)
         tail = f" {n} things to check while building." if n > 1 else " One thing to check while building." if n else ""
-        return "This can be built." + tail
+        less = f", but without {_listed(b.spec.missing)}: no part we know does that" if b.spec.missing else ""
+        return f"This can be built{less}." + tail
     if not b.bom:
         return b.summary
     why = "; ".join(f"{c.label.lower()}: {c.detail.rstrip('.')}" for c in fails[:3]) or "the parts don't work together"
@@ -31,17 +39,19 @@ def verdict(b: VerifiedBuild) -> str:
 
 
 def markdown(b: VerifiedBuild, db: PartsDB | None = None) -> str:
-    p = b.physics
+    p, db = b.physics, known(db or default_db(), b.spec)
     out = [f"# {b.name}", "", verdict(b), ""]
     if b.relaxations:
         out += ["To make it possible, change one of these:", ""]
         out += [f"- {r.text} ({r.build_name})" for r in b.relaxations] + [""]
-    rows = [("Cost per machine", "cost_usd", "${:.2f}"), ("Running time", "time_min", "{:.1f} min"), ("Weight", "auw_g", "{:.0f} g"),
+    rows = [("Cost per machine", "cost_usd", "${:.2f}"), ("Running time", "time_min", ""), ("Weight", "auw_g", "{:.0f} g"),
             ("Widest side", "footprint_mm", "{:.0f} mm"), ("Thrust to weight", "twr", "{:.2f}x"), ("Hover power", "hover_w", "{:.0f} W"),
             ("Speed", "speed_mps", "{:.2f} m/s"), ("Reach", "reach_mm", "{:.0f} mm")]  # fmt: skip
-    out += ["| | |", "|---|---|"] + [f"| {n} | {f.format(p[k])} |" for n, k, f in rows if p.get(k)]
+    out += ["| | |", "|---|---|"] + [f"| {n} | {f.format(p[k]) if f else _span(p[k])} |" for n, k, f in rows if p.get(k)]
     if b.firmware:
         out.append(f"| Firmware | {FIRMWARE.get(b.firmware, b.firmware)} |")
+    if b.spec.rules:
+        out += ["", "## What it does by itself", ""] + [f"- {rule_text(b.spec, r)}" for r in b.spec.rules]
     if b.spec.assumptions_made:
         out += ["", "## What we assumed", ""] + [f"- {a}" for a in b.spec.assumptions_made]
     out += ["", "## Parts", "", "| Part | Per machine | Buy | Cost |", "|---|---|---|---|"]
@@ -71,6 +81,19 @@ def markdown(b: VerifiedBuild, db: PartsDB | None = None) -> str:
         out += [f"| {n.net} | {_cell(part_name(b, n.from_part))}, {n.from_pin} | {_cell(part_name(b, n.to_part))}, {n.to_pin} | {n.note} |"
                 for n in b.nets]  # fmt: skip
     return "\n".join(out) + "\n"
+
+
+def rule_text(spec, r) -> str:
+    when, then = label(spec, r.when), label(spec, r.then)
+    lead = {"clock": f"At {int(r.value or 0) % 24}:{round((r.value or 0) % 1 * 60) % 60:02d}", "every": f"Every {r.value or 60:g} minutes"}.get(r.when)
+    if r.is_ == "sets":
+        return f"{when} turns {then} up and down."
+    lead = lead or (f"When {when} is {r.is_} {r.value:g}" if r.value is not None and r.is_ != "on" else f"When {when} says yes")
+    return f"{lead}: {then}" + (f" for {r.seconds:g} seconds" if r.seconds else "") + "."
+
+
+def _span(minutes: float) -> str:
+    return f"{minutes / 1440:.0f} days" if minutes >= 2880 else f"{minutes:.1f} min"
 
 
 def _cell(s: str) -> str:

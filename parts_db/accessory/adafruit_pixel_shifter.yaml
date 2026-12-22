@@ -1,0 +1,26 @@
+id: adafruit_pixel_shifter
+category: accessory
+name: Pixel shifter, 3.3 V to 5 V for LED data
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/6066
+price_usd: 4.5
+price_checked: '2026-12-22'
+mass_g: 3.5
+dimensions_mm:
+  l: 25.5
+  w: 15.0
+  h: 10.2
+specs: {}
+sources:
+- url: https://www.adafruit.com/product/6066
+  method: page
+  quote: $4.50
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/6066
+  method: page
+  quote: 'Product Weight: 3.5g'
+  fields: [mass_g]
+- url: https://www.adafruit.com/product/6066
+  method: page
+  quote: 'Product Dimensions: 25.5mm x 15.0mm x 10.2mm'
+  fields: [dimensions_mm]

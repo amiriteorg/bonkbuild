@@ -1,0 +1,60 @@
+id: espressif_devkitc_s3
+category: controller
+name: ESP32-S3-DevKitC-1
+manufacturer: Espressif
+vendor_url: https://www.adafruit.com/product/5364
+price_usd: 19.95
+price_checked: '2026-12-22'
+mass_g: 12
+dimensions_mm:
+  l: 63
+  w: 25.5
+  h: 14
+provides: [wifi, ble]
+supply:
+  v_min: 4.5
+  v_max: 5.5
+  typ_ma: 80
+  peak_ma: 350
+  sleep_ma: 1.5
+rails:
+- name: 3V3
+  v: 3.3
+  max_ma: 600
+i2c:
+- name: I2C
+  sda: GPIO8
+  scl: GPIO9
+specs:
+  gpio: [GPIO1, GPIO2, GPIO4, GPIO5, GPIO6, GPIO7, GPIO10, GPIO14, GPIO15, GPIO16, GPIO17, GPIO18, GPIO21, GPIO39, GPIO40, GPIO41, GPIO42, GPIO47]
+  adc: [GPIO1, GPIO2, GPIO4, GPIO5, GPIO6, GPIO7, GPIO10]
+  spi:
+    clk: GPIO12
+    mosi: GPIO11
+    miso: GPIO13
+  board: esp32-s3-devkitc-1
+  supply_pin: 5V
+  pass_a: 0.7
+  sleep_ma: 1.5
+  usb_mm: [23, 8, 11.5]
+assumed:
+  supply: Average with Wi-Fi on and the peak while sending are our allowance for an ESP32-S3.
+  rails: Our allowance.
+  mass_g: No weight on the page. Typical.
+  dimensions_mm: Not in the page's text. Typical, with the pins that point down.
+  specs.usb_mm: Two sockets side by side, over the pins. Typical.
+  specs.pass_a: How much 5 V may pass through the board from its own USB socket. Our limit.
+  specs.sleep_ma: Its power light and USB chip stay on.
+sources:
+- url: https://www.adafruit.com/product/5364
+  method: page
+  quote: $19.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/5364
+  method: page
+  quote: All available GPIO pins (except for the SPI bus for flash) are broken out to the pin headers
+  fields: [specs]
+- url: https://www.adafruit.com/product/5364
+  method: page
+  quote: 5V and G (GND) pins
+  fields: [supply, specs]

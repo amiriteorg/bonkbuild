@@ -1,0 +1,51 @@
+id: adafruit_nema17_350
+category: load
+name: NEMA 17 stepper motor, 350 mA
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/324
+price_usd: 14.0
+price_checked: '2026-12-22'
+mass_g: 220
+dimensions_mm:
+  l: 42
+  w: 42
+  h: 58
+provides: [step]
+supply:
+  v_min: 8
+  v_max: 35
+  typ_ma: 400
+  peak_ma: 700
+specs:
+  drive: stepper
+  v_nom: 12
+  ratings:
+    kgcm: 1.0
+  inductive: false
+  phase_a: 0.35
+assumed:
+  mass_g: No weight on the page. Typical for this size.
+  supply: Two coils of 350 mA at 12 V.
+  specs.ratings: Half the holding torque, at walking speed.
+  dimensions_mm: The length is ours.
+sources:
+- url: https://www.adafruit.com/product/324
+  method: page
+  quote: $14.00
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/324
+  method: page
+  quote: 42mm/1.65" square body
+  fields: [dimensions_mm]
+- url: https://www.adafruit.com/product/324
+  method: page
+  quote: 12V rated voltage
+  fields: [supply, specs]
+- url: https://www.adafruit.com/product/324
+  method: page
+  quote: at 350mA max current
+  fields: [supply, specs]
+- url: https://www.adafruit.com/product/324
+  method: page
+  quote: 20 N*cm
+  fields: [specs]

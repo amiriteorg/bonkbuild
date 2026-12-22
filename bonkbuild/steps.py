@@ -37,6 +37,8 @@ def steps(b: VerifiedBuild, db: PartsDB | None = None) -> list[Step]:
     db = db or default_db()
     if not b.bom:
         return []
+    if b.vehicle_type == "system":
+        return _system(b, db)
     ids: dict[str, list[str]] = {}
     for x in b.bom:
         if not x.shared:
@@ -217,3 +219,72 @@ def _plane(b: VerifiedBuild, db: PartsDB, ids: dict[str, list[str]], warn: dict[
         Step("Put the props on", "Last. Check that both blow backwards.", ids["airframe"]),
     ]
     return out
+
+
+def _system(b: VerifiedBuild, db: PartsDB) -> list[Step]:
+    """On the table first, one part at a time, and into the case only once everything works."""
+    from .functions import DOES, known, label
+    from .vehicles.system import again, groups
+
+    db = known(db, b.spec)
+    pl, _ = again(b.spec, b.key, db)
+    wires = groups(pl, db)
+    conv = [p for _, p, _ in pl.made_from.values() if p is not pl.ctrl]
+    volts = ", ".join(f"{pl.volts[r]:g} V" for r in pl.volts if r not in ("3V3", "BAT"))
+    out = [
+        Step("Print the case and the lid", " ".join(h for m in b.made for h in m.how[:1]) + " They print while you do the rest.", ["case", "lid"]),
+        Step(
+            "Load the program",
+            "Connect only the controller to a computer. Copy secrets.example.yaml to secrets.yaml, fill it in, then run `esphome run firmware.yaml`.",
+            [pl.ctrl.id],
+        ),
+    ]
+    if pl.battery:
+        text = "Compare plus and minus on the plug with the marks on the board before you push it in. Other makers swap them. Charge through the USB-C socket."
+    elif pl.jack:
+        text = "Unplug USB. Wire this without the controller first and measure it, then connect the controller."
+    else:
+        text = "The same USB-C socket that loads the program also feeds it."
+    if conv:
+        text += f" Measure behind {' and '.join(p.name for p in conv)}: {volts}, give or take 5 %."
+    power = [pl.src, *([pl.jack] if pl.jack else []), *conv]
+    out.append(Step("Wire the power", text, [p.id for p in power] + [pl.ctrl.id], wires.pop("power", [])))
+    if pl.hub:
+        out.append(Step("Add the servo board", "The servos get their power at its screw terminal, not from the controller.", [pl.hub.id], wires.pop("hub", [])))
+    kinds: dict[str, list] = {}
+    for u in pl.units:
+        kinds.setdefault(u.part.id, []).append(u)
+    for id, units in kinds.items():
+        u = units[0]
+        p, ids = u.part, [id]
+        if u.stage:
+            ids.append(u.stage.id)
+        if p.category == "module" and p.s.extra:
+            ids.append(p.s.extra.part)
+        what = [DOES[k].label if k in DOES else label(b.spec, k) for k in u.does]
+        n = f"{len(units)} of them, one at a time. " if len(units) > 1 else ""
+        if len(what) > 1:
+            n += f"It measures {', '.join(w if w[1:2].isupper() else w.lower() for w in what)}. "
+        notes = " ".join(p.notes + (u.stage.notes if u.stage else []))
+        text = f"{n}Power off while you wire. {notes}"
+        out.append(Step(f"Connect the {_the(p.name)}", text.strip(), ids, [w for x in units for w in wires.pop(x.id, [])]))
+    out += [
+        Step("Try everything on the table", f"Open its page at http://{_host(b)}.local, user name admin. Every sensor must show a number and every switch "
+            f"must do its job.", [pl.ctrl.id]),
+        Step("Put it in the case", "Each part has its corners. A piece of double-sided foam tape under it holds it. Lead the cables out through the slots.",
+            ["case"]),
+        Step("Close the lid", "Fix the parts that belong in the lid first, then the four screws.", ["lid"]),
+    ]
+    return out
+
+
+def _host(b: VerifiedBuild) -> str:
+    from .esphome import slug
+
+    return slug(b.name)
+
+
+def _the(name: str) -> str:
+    """Keeps a name that starts with a model number or a brand as it is."""
+    first = name.split(" ")[0]
+    return name if any(c.isupper() for c in first[1:]) or any(c.isdigit() for c in first) else name[0].lower() + name[1:]

@@ -1,0 +1,23 @@
+id: adafruit_psu_12v_1a
+category: adapter
+name: Power adapter, 12 V 1 A
+manufacturer: Adafruit
+vendor_url: https://www.adafruit.com/product/798
+price_usd: 8.95
+price_checked: '2026-12-22'
+mass_g: 0
+specs:
+  out_v: 12
+  out_a: 1
+  connector: 5.5x2.1mm
+assumed:
+  mass_g: Stays at the wall.
+sources:
+- url: https://www.adafruit.com/product/798
+  method: page
+  quote: $8.95
+  fields: [price_usd]
+- url: https://www.adafruit.com/product/798
+  method: page
+  quote: 12V DC 1000mA (1A) regulated
+  fields: [specs]
