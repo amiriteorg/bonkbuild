@@ -10,6 +10,8 @@ from bonkbuild import mech, pipeline
 from bonkbuild.db import default_db
 from bonkbuild.export import _csv, files, wiring_csv
 from bonkbuild.fly import Hover, find_bonk, run
+from bonkbuild.intake import parse_goal
+from bonkbuild.solver import apply, solve
 
 from .conftest import GOALS
 
@@ -184,3 +186,10 @@ def test_micoair_v2_ports_and_motor_order_match_the_maker():
     assert where == {"M1": "front right", "M2": "rear left", "M3": "front left", "M4": "rear right"}
     uart = b.electrical_audit["uart_map"]
     assert uart == {"micoair_mtf_02p": "SERIAL4", "seeed_xiao_esp32c3": "SERIAL1", "radiomaster_ep1": "SERIAL6"}
+
+
+def test_one_cell_gets_no_voltage_scaling(db):
+    """ArduPilot accepts MOT_BAT_VOLT_MAX from 6 V up. One cell never gets there."""
+    spec = apply(parse_goal(GOALS["spec"]), {"position_hold": False})
+    b = next(b for b in solve(spec, db) if next(db[x.part_id] for x in b.bom if x.category == "battery").s.cells == 1)
+    assert "MOT_BAT_VOLT" not in files(b)["ardupilot.param"]

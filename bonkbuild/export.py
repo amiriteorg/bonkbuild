@@ -247,7 +247,7 @@ def ardupilot_param(b: VerifiedBuild, db: PartsDB) -> str:
     batt = parts["battery"]
     put("BATT_MONITOR", 4, "analog voltage and current")
     put("BATT_CAPACITY", round(batt.s.capacity_mah))
-    if not wing:
+    if not wing and batt.s.cells > 1:  # ArduPilot scales thrust with voltage from 6 V up, so not on one cell
         put("MOT_BAT_VOLT_MAX", round(batt.s.cells * (4.35 if batt.s.chemistry == "LiHV" else 4.2), 2))
         put("MOT_BAT_VOLT_MIN", round(batt.s.cells * (3.0 if batt.s.chemistry == "Li-ion" else 3.3), 2))
     put("BATT_LOW_VOLT", round(batt.s.cells * (3.2 if batt.s.chemistry == "Li-ion" else 3.5), 2), "land soon")
