@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from typing import Any
 
 from .db import default_db
@@ -41,8 +42,8 @@ def handle(req: dict[str, Any]) -> dict[str, Any]:
     raise ValueError(f"unknown op {op!r}")
 
 
-def handle_json(text: str) -> str:
+def handle_json(text: str, handle: Callable[[dict[str, Any]], dict[str, Any]] = handle) -> str:
     try:
         return json.dumps({"ok": True, **handle(json.loads(text))})
-    except (ValueError, KeyError, TypeError) as e:
+    except (ValueError, KeyError, TypeError, RuntimeError) as e:
         return json.dumps({"ok": False, "error": str(e)})

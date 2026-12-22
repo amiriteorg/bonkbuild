@@ -8,6 +8,7 @@ MUJOCO_LOG.TXT
 .venv/
 .wrangler/
 __pycache__/
+bonkbuild-designs/
 build/
 dist/
 web/engine.zip

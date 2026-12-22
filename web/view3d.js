@@ -11,6 +11,7 @@ const LOOK = {
   arm: [0xf0efe9, 0.6, 0], servo: [0x23262e, 0.45, 0.1], servo_bus: [0x1d7a52, 0.5, 0.05], airframe: [0xe9e7e0, 0.75, 0], payload: [0xff7a59, 0.6, 0],
 };
 
+const MASK = { Black: 0x19191c, White: 0xf0f0f0, Green: 0x146432, Blue: 0x193c96, Red: 0xaa191e, Yellow: 0xe1b414, Purple: 0x501e6e }; // solder mask
 const boards = new Set(["fc", "radio", "compass", "driver", "mcu", "regulator", "range_sensor", "servo_bus", "addon", "receiver"]);
 
 function slab(l, w, h, r) {
@@ -76,13 +77,15 @@ export class View {
     this.camera.position.set(o.x, -o.z, o.y).add(this.controls.target); this.wake();
   }
 
-  show(solids, category) {
+  /** `meshes` are parts with a true shape, already in place: {id, color, points, faces}. */
+  show(solids, category, meshes = []) {
     this.root.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); this.root.clear(); this.items = []; this.props = [];
+    const shaped = new Set(meshes.map((m) => m.id));
     for (const s of solids) {
-      if (s.part_id === "wiring") continue;
+      if (s.part_id === "wiring" || shaped.has(s.part_id)) continue;
       const cat = s.part_id === "payload" ? "payload" : category[s.part_id] ?? "frame", [l, w, h] = s.size;
       const isProp = s.label === "Prop", key = isProp ? "prop" : s.label === "Motor" && cat !== "motor" ? "motor" : /wheel|track$/.test(s.label) ? "radio" : cat;
-      const [color, roughness, metalness] = LOOK[key] ?? LOOK.frame, mat = new THREE.MeshStandardMaterial({ color, roughness, metalness });
+      const [color, roughness, metalness] = key.startsWith("made ") ? [MASK[key.slice(5)] ?? MASK.Black, 0.5, 0.05] : LOOK[key] ?? LOOK.frame, mat = new THREE.MeshStandardMaterial({ color, roughness, metalness });
       let body = new THREE.Group();
       if (isProp) { body = blades(l); if (this.spin) this.props.push(body); }
       else if (s.shape === "duct") body = duct(l, h);
@@ -98,6 +101,14 @@ export class View {
       body.traverse((o) => { if (o.isMesh) { if (!o.userData.own) o.material = mat; o.castShadow = o.receiveShadow = true; } });
       const g = new THREE.Group(); g.add(body); g.rotation.set(0, (s.pitch_deg * Math.PI) / 180, (s.yaw_deg * Math.PI) / 180, "ZYX");
       g.userData = { part: s.part_id, label: s.label }; this.root.add(g); this.items.push({ g, mat, pos: new THREE.Vector3(...s.pos), part: s.part_id });
+    }
+    for (const m of meshes) {
+      let g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(m.points, 3)); g.setIndex(m.faces);
+      g = g.toNonIndexed(); g.computeVertexNormals(); // flat faces: these are CAD solids with real edges
+      const box = new THREE.Box3().setFromBufferAttribute(g.getAttribute("position")), pos = solids.find((s) => s.part_id === m.id), at = pos ? new THREE.Vector3(...pos.pos) : box.getCenter(new THREE.Vector3());
+      g.translate(-at.x, -at.y, -at.z);
+      const mat = new THREE.MeshStandardMaterial({ color: m.color, roughness: 0.62, metalness: 0 }), mesh = new THREE.Mesh(g, mat), group = new THREE.Group(); mesh.castShadow = mesh.receiveShadow = true;
+      group.add(mesh); group.userData = { part: m.id, label: m.label ?? m.id }; this.root.add(group); this.items.push({ g: group, mat, pos: at, part: m.id });
     }
     this.fit();
   }

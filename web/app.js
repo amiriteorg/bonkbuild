@@ -1,3 +1,4 @@
+import { design } from "./design.js";
 import { call, warm } from "./engine.js";
 
 const $ = (id) => document.getElementById(id);
@@ -89,33 +90,41 @@ const MARK = { PASS: "OK", WARN: "Check", FAIL: "Fails", UNKNOWN: "Not known" };
 const FIRMWARE = { ardupilot: "ArduPilot", px4: "PX4", betaflight: "Betaflight", inav: "INAV", crazyflie: "Crazyflie firmware", stampfly: "StampFly firmware", arduino: "Arduino", micro_ros: "micro-ROS", lerobot: "LeRobot" };
 
 function render() {
-  const b = state.builds[state.at], p = b.physics, c = state.spec.constraints;
+  const b = state.builds[state.at], p = b.physics;
   renderSpec();
   const bad = b.checks.filter((x) => x.requirement && (x.status === "FAIL" || x.status === "UNKNOWN"));
   const watch = b.checks.filter((x) => x.status === "WARN").length;
   $("verdict").textContent = b.status === "FEASIBLE" ? "This can be built" : b.bom.length ? `Not quite: ${listed(bad.map((x) => WHY[x.id] ?? `no ${x.label.toLowerCase()}`))}` : b.summary;
   $("machine").replaceChildren(...(b.bom.length ? [h("b", {}, b.name), b.status === "FEASIBLE" ? (watch ? `. ${watch} ${watch > 1 ? "things" : "thing"} to check while building.` : ".") : ` comes closest. ${bad.map((x) => x.detail).join(" ")}`] : []));
   $("fixes").replaceChildren(...(b.relaxations.length ? [h("p", {}, "Change one of these and it works:"), ...b.relaxations.map((r) => h("button", { type: "button", title: r.build_name, onclick: () => change((s) => { for (const [k, v] of Object.entries(r.changes)) (k === "mission_tags" ? s : s.constraints)[k] = v; }) }, r.text))] : []));
-  const miss = new Set(bad.map((x) => x.requirement));
+  numbers(p, new Set(bad.map((x) => x.requirement)));
+  renderParts(b); renderChecks(b); renderOthers(); renderFiles();
+  draw(b);
+  design($("designBody"), h, { spec: state.spec, build: b, onDone: (d) => { if (b !== state.builds[state.at]) return; numbers(d?.physics ?? p, new Set()); draw(b, d); } }).catch((e) => $("designBody").replaceChildren(h("p", { className: "quiet" }, e.message)));
+}
+
+function numbers(p, miss) {
+  const c = state.spec.constraints;
   const n = [["cost_usd", "Each", (v) => money(v), "max_budget_usd"], ["time_min", state.spec.vehicle_type === "rover" ? "Driving" : "In the air", (v) => (v > 180 ? `${(v / 60).toFixed(1)} h` : `${Math.round(v)} min`), "min_flight_time_min"],
     ["auw_g", "Weight", (v) => `${Math.round(v)} g`], ["footprint_mm", "Across", (v) => `${Math.round(v)} mm`, "max_footprint_mm"], ["twr", "Thrust to weight", (v) => `${v.toFixed(1)}×`, "min_thrust_to_weight"],
     ["speed_mps", "Speed", (v) => `${v.toFixed(v < 3 ? 2 : 0)} m/s`, "min_speed_mps"], ["max_slope_deg", "Climbs", (v) => `${v}°`, "max_slope_deg"], ["reach_mm", "Reach", (v) => `${v} mm`, "min_reach_mm"],
     ["payload_full_reach_g", "At full stretch", (v) => `${v} g`, "payload_mass_g"], ["payload_half_reach_g", "At half reach", (v) => `${v} g`]];
   $("numbers").replaceChildren(...n.filter(([k]) => p[k]).slice(0, 6).map(([k, t, f, r]) => h("div", { className: miss.has(r) ? "miss" : "" }, h("dt", {}, t + (r && c[r] && r.startsWith("max_b") ? `, limit ${money(c[r])}` : "")), h("dd", {}, f(p[k])))));
-  renderParts(b); renderChecks(b); renderOthers(); renderFiles();
-  draw(b);
 }
 const listed = (a) => (a.length < 2 ? a[0] ?? "it" : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
 
-async function draw(b) {
+/** `made` is a finished design: the same machine with its own board and printed part. */
+async function draw(b, made = null) {
   const cat = Object.fromEntries(b.bom.map((x) => [x.part_id, x.category]));
-  for (const s of b.solids) cat[s.part_id] ??= /motor$/i.test(s.label) ? "gearmotor" : "frame";
+  const solids = made?.solids ?? b.solids;
+  for (const m of made?.made ?? []) if (m.process === "circuit board") cat[m.id] = `made ${made.colors.board}`;
+  for (const s of solids) cat[s.part_id] ??= /motor$/i.test(s.label) ? "gearmotor" : "frame";
   try {
     if (!view) {
       const { View } = await import("./view3d.js");
       view ??= new View($("view"), { onHover: (x) => { $("hover").hidden = !x; if (x) $("hover").textContent = nameOf(x); light(x?.part, false); }, onPick: (x) => document.querySelector(`tr[data-part="${CSS.escape(x.part)}"]`)?.scrollIntoView({ block: "center" }) });
     }
-    if (b === state.builds[state.at]) { view.show(b.solids, cat); view.explode($("explode").value / 100); }
+    if (b === state.builds[state.at]) { view.show(solids, cat, made?.meshes); view.explode($("explode").value / 100); }
   } catch { $("hover").hidden = false; $("hover").textContent = "3D needs WebGL, which this browser has turned off."; }
 }
 const nameOf = (x) => { const p = state.builds[state.at].bom.find((y) => y.part_id === x.part)?.name; return !p || p.toLowerCase().includes(x.label.toLowerCase()) ? p ?? x.label : `${x.label}: ${p}`; };
@@ -127,7 +136,7 @@ function renderParts(b) {
     return h("tr", { "data-part": x.part_id, onpointerenter: () => light(x.part_id), onpointerleave: () => light(null) },
       h("td", {}, h("a", { href: web(x.url), target: "_blank", rel: "noopener noreferrer" }, x.name),
         h("details", {}, h("summary", {}, guesses.length ? `Source, and ${guesses.length} ${guesses.length > 1 ? "numbers" : "number"} we filled in` : "Source"),
-          h("p", {}, `“${x.source_quote}”, ${x.source_method === "page" ? "read on the page." : "read through a search engine, because the shop blocks automated reading."}`),
+          h("p", {}, `“${x.source_quote}”, ${x.source_method === "page" ? "read on the page." : x.source_method === "drawing" ? "read off the maker’s drawing." : "read through a search engine, because the shop blocks automated reading."}`),
           guesses.map(([k, t]) => h("p", {}, `${k.replace("specs.", "").replaceAll("_", " ")}: ${t}`)))),
       h("td", { className: "n" }, x.shared ? "1 for all" : `${x.qty}`),
       h("td", { className: "n wide" }, x.pack_qty > 1 ? `${x.packs_for_fleet} × ${x.pack_qty}-pack` : `${x.packs_for_fleet}`),

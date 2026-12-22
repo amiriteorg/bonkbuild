@@ -46,6 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--by", required=True, metavar="NAME")
     s = sub.add_parser("serve", help="open the configurator in a browser")
     s.add_argument("--port", type=int, default=8787)
+    s.add_argument("--out", type=Path, default=Path("bonkbuild-designs"), help="where designs made on the page are saved")
     f = sub.add_parser("fly", help="build it, then hover or drive it in a Bonk simulation")
     f.add_argument("goal")
     f.add_argument("--scene", default="room")
@@ -128,7 +129,7 @@ def _qa(a: argparse.Namespace) -> int:
 def _serve(a: argparse.Namespace) -> int:
     from .server import serve
 
-    serve(a.port)
+    serve(a.port, a.out)
     return 0
 
 

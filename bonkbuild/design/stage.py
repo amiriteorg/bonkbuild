@@ -216,6 +216,6 @@ def meshes(d: Design) -> str:
             pts, tris = shape.mesh(body, 0.1)
             at = d.printed.at
             placed = [(*shape.turn(x, y, d.printed.yaw_deg), z + at[2]) for x, y, z in pts]
-            out.append({"id": d.printed.id, "color": color, "points": [round(v, 2) for p in placed for v in (p[0] + at[0], p[1] + at[1], p[2])],
-                        "faces": [i for t in tris for i in t]})  # fmt: skip
+            xyz = [round(v, 2) for p in placed for v in (p[0] + at[0], p[1] + at[1], p[2])]
+            out.append({"id": d.printed.id, "label": d.printed.label, "color": color, "points": xyz, "faces": [i for t in tris for i in t]})
     return json.dumps(out)
