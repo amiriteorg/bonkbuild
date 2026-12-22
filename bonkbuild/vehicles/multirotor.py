@@ -196,6 +196,9 @@ def _custom(d: Draft, db: PartsDB) -> Draft:
         d.check("bench_data", "physics", "Motor test data", "WARN",
                 f"The maker tested this motor with a {mo.s.thrust.test_prop_mm:g} mm prop, not {prop:g} mm. "
                 "Hover power is scaled by disc area.")  # fmt: skip
+    if len(mo.s.thrust.points) == 1:
+        d.check("peak_only", "physics", "Motor efficiency in hover", "WARN",
+                "The maker prints only the figures at full throttle. Power in hover is our estimate from other small motors.")  # fmt: skip
     minutes = ph.endurance_min(ba.s, hover_w)
     d.check_time(minutes, f"Hovering at {hover_w:.0f} W from a {ph.pack_wh(ba.s):.1f} Wh pack. Estimate, give or take 25 %.")  # noqa: E501
     later = minutes * (auw / (auw + BOARD_G)) ** 1.5

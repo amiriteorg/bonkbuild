@@ -147,7 +147,8 @@ def relaxations(drafts: list[Draft], limit: int = 4) -> list[Relaxation]:
         miss = sum(_miss(c.value, c.limit) for c in d.unmet)
         if kinds not in best or miss < best[kinds][0]:
             best[kinds] = (miss, d, *got)
-    ranked = sorted(best.items(), key=lambda kv: (len(kv[0]), kv[1][0]))
+    # Smallest step first: a little less time and a few dollars more beat giving up a whole ability.
+    ranked = sorted(best.items(), key=lambda kv: (kv[1][0], len(kv[0])))
     # Anything that contains an already offered change adds nothing.
     out: list[Relaxation] = []
     offered: list[set[str]] = []

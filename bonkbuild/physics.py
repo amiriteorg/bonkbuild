@@ -15,6 +15,7 @@ RHO = 1.225  # kg/m3, sea level, 15 C
 USABLE = 0.85  # share of a pack you can use before it sags or gets damaged
 PEUKERT = 1.05  # LiPo and Li-ion, referenced to a one hour discharge
 C_DERATE = 0.6  # printed C ratings are optimistic; plan with this share of them
+PART_LOAD = 0.85  # efficiency a small motor keeps at low throttle when the maker only prints its peak
 REG_EFF = 0.85  # onboard 5 V regulator
 WIRING_G = 3.0  # leads, connectors, screws and tape on a palm-size drone
 WASH_DRAG = 0.6  # share of thrust lost per share of disc area with something in its wash (Cd 1.2 plate)
@@ -44,8 +45,11 @@ def ideal_hover_w(thrust_g: float, prop_mm: float) -> float:
 
 
 def efficiency(m: MotorSpecs, thrust_g: float) -> float:
-    """Ideal power over measured electrical power, interpolated between the maker's bench points."""
+    """Ideal power over measured electrical power, interpolated between the maker's bench points.
+    A motor with a single point loses some of it towards low thrust, where hovering happens."""
     pts = [(t, ideal_hover_w(t, m.thrust.test_prop_mm) / w) for t, w in sorted(m.thrust.points)]
+    if len(pts) == 1:
+        return pts[0][1] * (PART_LOAD + (1 - PART_LOAD) * min(1.0, thrust_g / pts[0][0]))
     if thrust_g <= pts[0][0]:
         return pts[0][1]
     for (t0, e0), (t1, e1) in zip(pts, pts[1:], strict=False):

@@ -13,8 +13,8 @@ from .conftest import GOALS
 def test_the_full_brief_is_just_out_of_reach(solved):
     b = solved("spec")[0]
     assert b.status == "INFEASIBLE" and b.searched > 1000
-    assert [c.requirement for c in b.checks if c.status == "FAIL"] == ["max_budget_usd"]
-    assert b.relaxations[0].changes.keys() == {"max_budget_usd"}
+    assert [c.requirement for c in b.checks if c.status == "FAIL"] == ["min_flight_time_min", "max_budget_usd"]
+    assert b.relaxations[0].changes.keys() == {"min_flight_time_min", "max_budget_usd"}, "small steps come before giving up an ability"
 
 
 EXTRA = ["outdoor quad carrying 500 g for 12 min, ROS2", "indoor drone under 60 mm for 30 min under $80", "rover at 5 m/s with lidar under $100", "arm lifting 300 g with 60 cm reach",
@@ -34,11 +34,12 @@ def test_every_suggestion_really_works(goal):
         assert solve(apply(spec, r.changes))[0].status == "FEASIBLE", r.text
 
 
-def test_single_suggestions_are_minimal():
-    """If one change is offered, a clearly smaller version of it must not work."""
+def test_suggestions_are_minimal():
+    """A clearly smaller version of any part of the suggestion must not work."""
     spec = parse_goal(GOALS["spec"])
-    r = solve(spec)[0].relaxations[0]
-    assert solve(apply(spec, {"max_budget_usd": r.changes["max_budget_usd"] - 5}))[0].status == "INFEASIBLE"
+    r = solve(spec)[0].relaxations[0].changes
+    assert solve(apply(spec, r | {"max_budget_usd": r["max_budget_usd"] - 5}))[0].status == "INFEASIBLE"
+    assert solve(apply(spec, r | {"min_flight_time_min": r["min_flight_time_min"] + 0.5}))[0].status == "INFEASIBLE"
 
 
 def test_search_skips_nothing_that_fits(db):

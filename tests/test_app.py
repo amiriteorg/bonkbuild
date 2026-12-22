@@ -53,6 +53,6 @@ def test_cli(tmp_path, capsys):
     assert "This can be built" in capsys.readouterr().out
     assert (tmp_path / "out" / "pins.h").exists()
     assert main(["build", GOALS["spec"]]) == 1, "exit code says it isn't feasible"
-    assert "Raise the budget" in capsys.readouterr().out
+    assert "raise the budget" in capsys.readouterr().out
     assert main(["build", "drone", "--without", "nonsense"]) == 2
     assert main(["parts", "list"]) == 0

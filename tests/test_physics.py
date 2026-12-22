@@ -64,3 +64,30 @@ def test_blocked_share():
     assert mech.blocked_share([box((0, 0, -20), size=(200, 200, 5))], (0, 0), 20) == 1
     assert mech.blocked_share([box((100, 0, -20))], (0, 0), 20) == 0
     assert mech.blocked_share([box((50, 0, -20), size=(100, 200, 5))], (0, 0), 20) == pytest.approx(0.5, abs=0.1)
+
+
+# BETAFPV's own bench table for the LAVA 1102 14000KV at 8 V with a Gemfan 1608 (40 mm): thrust in g, input in W
+BENCH_1102 = [(2.70, 1.24), (9.83, 4.14), (20.03, 8.63), (32.31, 15.25), (46.31, 22.89), (62.05, 31.94), (78.24, 41.78), (95.21, 53.18), (113.08, 67.36), (129.69, 83.43)]
+
+
+@pytest.mark.parametrize(("thrust", "watts"), BENCH_1102)
+def test_hover_power_matches_the_makers_bench(db, thrust, watts):
+    """Hover happens at a sixth of full thrust, where a small motor is far less efficient than at the top of its range."""
+    assert ph.motor_w(db["betafpv_lava_1102_14000kv"].s, thrust, 40) == pytest.approx(watts, rel=0.05)
+
+
+def test_flight_time_of_a_real_2s_whoop(db):
+    """BETAFPV Pavo Femto: these motors, 40 mm props, 84.4 g with its 2S 550 mAh pack. Oscar Liang flew it for 4:45.
+    Its DJI O4 video unit draws about 7 W (our allowance)."""
+    m, b = db["betafpv_lava_1102_14000kv"].s, db["betafpv_lava_2s_550"].s
+    minutes = ph.endurance_min(b, 4 * ph.motor_w(m, 84.4 / 4, 40) + 7.0)
+    assert 4.75 * 0.8 <= minutes <= 4.75 * 1.2
+
+
+def test_a_motor_with_only_a_peak_figure_is_not_credited_with_peak_efficiency_in_hover(db):
+    for id in ("betafpv_1102_18000kv", "betafpv_1102_22000kv"):
+        m = db[id].s
+        peak = max(m.thrust.points)[0]
+        assert ph.efficiency(m, peak * 0.2) < 0.9 * ph.efficiency(m, peak)
+        draws = [ph.motor_w(m, t, 40) for t in range(1, 40)]
+        assert draws == sorted(draws)
