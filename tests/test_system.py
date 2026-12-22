@@ -321,6 +321,8 @@ SAID = [
     ("Tell me when the CO2 in my classroom goes over 1200 ppm with a red light", {"co2": 1, "lights": 1}, [("co2", "above", 1200, "lights")]),
     ("Beep when PM2.5 is over 40", {"dust": 1, "buzzer": 1}, [("dust", "above", 40, "buzzer")]),
     ("Beep when the CO2 is high", {"co2": 1, "buzzer": 1}, [("co2", "above", 1000, "buzzer")]),
+    ("Open the greenhouse window above 28 °C", {"push": 1, "temperature": 1}, [("temperature", "above", 28, "push")]),
+    ("Turn the fan on above 30 C temperature", {"fan": 1, "temperature": 1}, [("temperature", "above", 30, "fan")]),
     ("Feed my cat at 7:00 and 18:30 every day", {"servo": 1}, [("clock", "on", 7, "servo"), ("clock", "on", 18.5, "servo")]),
     ("Turn on a fan when it gets hotter than 80 F", {"fan": 1, "temperature": 1}, [("temperature", "above", 26.7, "fan")]),
     ("A pan-tilt mount with two servos and a joystick", {"servo": 2, "joystick": 1}, [("joystick", "sets", None, "servo")]),

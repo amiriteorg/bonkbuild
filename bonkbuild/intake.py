@@ -316,10 +316,10 @@ def _qty(k: str, t: str) -> int:
     """A number right before it, unless that number measures something."""
     if DOES[k].group in ("show", "link"):
         return 1
-    units = r"(?!(?:v|volts?|kg|g|a|amps?|w|watts?|mm|cm|m|min\w*|hours?|days?|sec\w*|ppm|ml|percent|degrees|leds?|and|or|with|at|over|every)\b)"
+    units = r"(?!(?:v|volts?|kg|g|a|amps?|w|watts?|mm|cm|m|min\w*|hours?|days?|sec\w*|ppm|ml|percent|degrees|°|°?[cf]|leds?|and|or|with|at|over|every)\b)"
     n = 1
     for m in re.finditer(DOES[k].rx, t):
-        if m[0] == "db":
+        if m[0] == "db" or m[0].startswith("°"):
             continue
         if before := re.search(rf"(?:^|\s)(\d+|{'|'.join(WORDS)})\s+(?:{units}[a-z-]+\s+){{0,2}}$", t[: m.start()]):
             n = max(n, int(before[1]) if before[1].isdigit() else WORDS[before[1]])
