@@ -6,14 +6,15 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
-from . import workshop
+from . import agents, workshop
 from .api import handle, handle_json
 
 MAX_BODY = 34_000_000  # a picture and a logo of 12 MB each, in base64
 
 
 def answer(req: dict) -> dict:
-    return workshop.handle(req) if isinstance(req, dict) and req.get("op") in workshop.OPS else handle(req)
+    op = req.get("op") if isinstance(req, dict) else None
+    return next((m.handle for m in (workshop, agents) if op in m.OPS), handle)(req)
 
 
 def web_dir() -> Path:

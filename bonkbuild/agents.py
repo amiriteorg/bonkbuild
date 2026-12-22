@@ -6,8 +6,7 @@ short list of design choices.
 
 There is no agent for simulation files, boards or firmware. Pins and inertia have to be exact, so code writes them.
 
-    BONKBUILD_MODEL=anthropic:claude-sonnet-5-5   (default)
-    BONKBUILD_MODEL=openai:...  google-gla:...  ollama:...   anything Pydantic AI knows
+Which model does them: see models.py. `bonkbuild models` lists what is ready on this computer.
 """
 
 from __future__ import annotations
@@ -20,6 +19,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from . import models
+from .db import default_db
 from .schemas import SPEC_MODELS, Constraints, RequirementsSpec, Rule, VerifiedBuild
 
 DEFAULT_MODEL = "anthropic:claude-sonnet-5-5"
@@ -31,7 +32,7 @@ class Unusable(RuntimeError):
 
 
 def model_name() -> str:
-    return os.environ.get("BONKBUILD_MODEL", DEFAULT_MODEL)
+    return models.default(DEFAULT_MODEL)
 
 
 def prompt(name: str) -> str:
@@ -42,13 +43,48 @@ def _agent(name: str, output: Any, model: Any, extra: str = ""):
     os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
     os.environ.setdefault("PYDANTIC_AI_NO_VERSION_CHECK", "1")
     try:
-        from pydantic_ai import Agent, NativeOutput
+        from pydantic_ai import Agent, NativeOutput, PromptedOutput
     except ImportError as e:
         raise RuntimeError("The language model parts need: pip install 'bonkbuild[agents]'") from e
     model = model or model_name()
     if output is not str and (model.startswith("ollama:") if isinstance(model, str) else getattr(model, "system", "") == "ollama"):
         output = NativeOutput(output)  # small models slip on a big form. This way Ollama only lets them write what fits it
-    return Agent(model, output_type=output, instructions=prompt(name) + extra, retries=2, name=name)
+    elif output is not str and models.is_program(model):
+        output = PromptedOutput(output)  # they print text, so the form goes into the instructions
+    return Agent(models.connect(model), output_type=output, instructions=prompt(name) + extra, retries=2, name=name)
+
+
+# --------------------------------------------------------------------------- the page
+
+OPS = {"models", "key", "read", "explain"}
+
+
+def handle(req: dict[str, Any]) -> dict[str, Any]:
+    """What the local server adds to api.handle(): the page can choose who reads a goal and who explains a build."""
+    op, name = req["op"], str(req.get("model", ""))
+    if op == "key":
+        models.remember(name, str(req.get("key", "")).strip())
+    if op in ("models", "key"):
+        return {"models": models.here()}
+    if not models.known(name):
+        raise ValueError("Choose one of the models on the list.")
+    from .api import MAX_GOAL
+
+    try:
+        if op == "read":
+            goal = str(req.get("goal", "")).strip()
+            if not goal:
+                raise ValueError("Say what the machine should do.")
+            return {"spec": intake(goal[:MAX_GOAL], name).model_dump(mode="json")}
+        from .solver import rebuild
+
+        db = default_db()
+        text = audit(rebuild(RequirementsSpec.model_validate(req["spec"]), list(req["key"]), db), name)
+    except RuntimeError as e:
+        raise RuntimeError(models.why(e)) from e
+    if text is None:
+        raise RuntimeError("It wrote a number that isn't in the build, so we threw its text away. Try again.")
+    return {"text": text}
 
 
 # ------------------------------------------------------------------------- 1. intake

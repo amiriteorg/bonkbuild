@@ -21,7 +21,8 @@ from pathlib import Path
 from typing import Any
 
 from . import frame as fr
-from .agents import model_name
+from . import models
+from .agents import DEFAULT_MODEL
 from .db import default_db
 from .schemas import RequirementsSpec
 from .solver import rebuild
@@ -49,11 +50,10 @@ def installed() -> bool:
     return all(importlib.util.find_spec(m) for m in ("build123d", "numpy", "PIL"))
 
 
-def _model() -> str | None:
-    """The language model that could look at a picture, if one is set up here."""
-    if not importlib.util.find_spec("pydantic_ai") or not (os.environ.get("BONKBUILD_MODEL") or os.environ.get("ANTHROPIC_API_KEY")):
-        return None
-    return model_name()
+def _model(req: dict[str, Any]) -> str | None:
+    """The language model that could look at a picture: the one chosen on the page, or the one set up for this program."""
+    chosen = str(req.get("model") or os.environ.get("BONKBUILD_MODEL") or (DEFAULT_MODEL if os.environ.get("ANTHROPIC_API_KEY") else ""))
+    return chosen if chosen and models.known(chosen) and importlib.util.find_spec("pydantic_ai") else None
 
 
 def handle(req: dict[str, Any]) -> dict[str, Any]:
@@ -95,7 +95,7 @@ def _workshop(req: dict[str, Any]) -> dict[str, Any]:
         tools.append(("ArduPilot's simulator", importlib.util.find_spec("pymavlink") and sitl.find()))
     else:
         tools += [("PlatformIO", firmware.find()), ("MuJoCo", importlib.util.find_spec("mujoco"))]
-    return {"installed": True, "covers": covers, "missing": [n for n, there in tools if not there], "model": _model()}
+    return {"installed": True, "covers": covers, "missing": [n for n, there in tools if not there], "model": (m := _model(req)) and models.reader(m)}
 
 
 def _picture(x: Any, folder: Path, name: str) -> Path | None:
@@ -125,7 +125,8 @@ def _start(req: dict[str, Any]) -> dict[str, Any]:
     try:
         with tempfile.TemporaryDirectory() as t:
             picture, mark = _picture(req.get("image"), Path(t), "picture"), _picture(req.get("mark"), Path(t), "logo")
-            look = direction.read(str(req.get("look", ""))[:2000], picture, mark, llm=bool(req.get("llm")) and _model() is not None)
+            model = _model(req) if req.get("llm") else None
+            look = direction.read(str(req.get("look", ""))[:2000], picture, mark, llm=model is not None, model=model)
         id = f"{re.sub(r'[^a-z0-9]+', '-', b.name.lower()).strip('-')[:40]}-{datetime.now():%Y%m%d-%H%M%S}"
         job = jobs[id] = Job((OUT / id).resolve(), [*look.because])
     except BaseException:

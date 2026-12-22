@@ -1,4 +1,4 @@
-"""bonkbuild build "a goal"  |  design "a goal"  |  qa show|measure|waive|sign  |  serve  |  fly "a goal"  |  parts list|verify|add"""
+"""bonkbuild build "a goal"  |  design "a goal"  |  qa show|measure|waive|sign  |  serve  |  fly "a goal"  |  parts list|verify|add  |  models"""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("-o", "--out", type=Path, help="write all files to this folder")
     b.add_argument("--json", action="store_true", help="print verified_build.json instead of the report")
     b.add_argument("--llm", action="store_true", help="read the goal and explain the result with a language model")
+    b.add_argument("--model", metavar="NAME", help="which one, see: bonkbuild models. Turns --llm on")
     b.add_argument("--without", action="append", default=[], metavar="PART", help="leave out a part, for example one that is sold out")
     d = sub.add_parser("design", help="then draw the board, the printed part and the firmware, and check them")
     d.add_argument("goal")
@@ -28,6 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--image", type=Path, help="a picture whose colors to use; with --llm also its shapes")
     d.add_argument("--mark", type=Path, help="a logo to sink into the canopy")
     d.add_argument("--llm", action="store_true", help="read the goal and the picture with a language model")
+    d.add_argument("--model", metavar="NAME", help="which one, see: bonkbuild models. Turns --llm on")
     d.add_argument("--without", action="append", default=[], metavar="PART")
     q = sub.add_parser("qa", help="the quality record of a design").add_subparsers(dest="what", required=True)
     q.add_parser("show").add_argument("folder", type=Path)
@@ -47,6 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("serve", help="open the configurator in a browser")
     s.add_argument("--port", type=int, default=8787)
     s.add_argument("--out", type=Path, default=Path("bonkbuild-designs"), help="where designs made on the page are saved")
+    sub.add_parser("models", help="which language models are ready on this computer")
     f = sub.add_parser("fly", help="build it, then hover or drive it in a Bonk simulation")
     f.add_argument("goal")
     f.add_argument("--scene", default="room")
@@ -57,19 +60,43 @@ def main(argv: list[str] | None = None) -> int:
     add.add_argument("text", type=Path)
     add.add_argument("--url", required=True)
     add.add_argument("--out", type=Path, default=Path("parts_inbox"))
+    add.add_argument("--model", metavar="NAME", help="which one, see: bonkbuild models")
     a = ap.parse_args(argv)
     try:
-        return {"build": _build, "design": _design, "qa": _qa, "serve": _serve, "fly": _fly, "parts": _parts}[a.cmd](a)
+        return {"build": _build, "design": _design, "qa": _qa, "serve": _serve, "fly": _fly, "parts": _parts, "models": _models}[a.cmd](a)
     except (RuntimeError, FileNotFoundError, FileExistsError, ValueError) as e:
         print(f"bonkbuild: {e}", file=sys.stderr)
         return 2
+
+
+def _llm(a: argparse.Namespace) -> dict:
+    """Which language model to use, and says who gets to read the goal."""
+    if not (a.llm or a.model):
+        return {"llm": False}
+    from .agents import model_name
+    from .models import reader
+
+    name = a.model or model_name()
+    print(f"Sending this to {reader(name)} ({name}).", file=sys.stderr)
+    return {"llm": True, "model": name}
+
+
+def _models(a: argparse.Namespace) -> int:
+    from .agents import model_name
+    from .models import here
+
+    used = model_name()
+    for m in here():
+        print(f"{'*' if m['id'] == used else ' '} {m['id']:38}{m['lacks'] or 'ready'}")
+    print("* is what --llm uses. Choose another with --model, or for good with BONKBUILD_MODEL.")
+    return 0
 
 
 def _build(a: argparse.Namespace) -> int:
     db = default_db()
     if unknown := [x for x in a.without if x not in db.parts]:
         raise ValueError(f"unknown part: {', '.join(unknown)}. See: bonkbuild parts list")
-    r = pipeline.run(a.goal, db, llm=a.llm, exclude=a.without)
+    r = pipeline.run(a.goal, db, **_llm(a), exclude=a.without)
     print(r.best.model_dump_json(indent=2) if a.json else r.report)
     for n in r.notes:
         print(n, file=sys.stderr)
@@ -90,12 +117,13 @@ def _design(a: argparse.Namespace) -> int:
     db = default_db()
     if unknown := [x for x in a.without if x not in db.parts]:
         raise ValueError(f"unknown part: {', '.join(unknown)}. See: bonkbuild parts list")
-    best = pipeline.run(a.goal, db, llm=a.llm, exclude=a.without).best
+    llm = _llm(a)
+    best = pipeline.run(a.goal, db, **llm, exclude=a.without).best
     print(f"{best.name}: {verdict(best)}")
     if best.vehicle_type == "system":
         raise ValueError("The design stage draws boards and frames for drones and robots. For this one, bonkbuild build -o FOLDER already writes the case "
             "and the firmware.")
-    look = direction.read(a.look, a.image, a.mark, llm=a.llm)
+    look = direction.read(a.look, a.image, a.mark, **llm)
     for line in look.because:
         print(f"  {line}")
     r = stage.run(best, db, look, a.out, say=print)
@@ -165,7 +193,7 @@ def _parts(a: argparse.Namespace) -> int:
         n = Counter(r for _, r, _ in rows)
         print(", ".join(f"{n[k]} {k}" for k in ("ok", "gone", "unreadable", "skipped")))
         return 1 if n["gone"] else 0
-    part, problems = m.draft(a.text.read_text(encoding="utf-8"), a.url)
+    part, problems = m.draft(a.text.read_text(encoding="utf-8"), a.url, a.model)
     print(m.write_draft(part, a.out))
     for x in problems:
         print(f"  {x}")
