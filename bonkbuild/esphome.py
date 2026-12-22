@@ -19,14 +19,13 @@ import re
 
 from . import functions as fn
 from .schemas import Also, Rule
-from .vehicles.system import Plan, Unit, awake_s, rule_ok, sleeps
+from .vehicles.system import PULSE, Plan, Unit, awake_s, lasts, rule_ok, sleeps
 
 NOT_NOW = {"pump": 10, "valve": 10, "heater": 0}  # minutes to wait before a dose is repeated while the condition holds
 SECRETS = {  # what the firmware asks for by name, and how the example file explains it
     "keypad_code": '"choose at least 6 digits"', "card_id": '"00-00-00-00" # hold your card to the reader, its number then shows up on the page as Last card',
     "music_url": '"http://example.com/stream.mp3" # an MP3 stream, such as your favorite radio station\'s',
 }  # fmt: skip
-PULSE = 3  # seconds a beep or an unlocked door lasts when no time is given
 
 
 def _numbers(pl: Plan) -> list[tuple[str, str, Unit, str]]:
@@ -362,7 +361,7 @@ def _rule(pl: Plan, n: int, r: Rule) -> str:
     todo = [u for u in pl.units if r.then in u.does]
     on = [a for u in todo for a in _do(pl, u, r.then, True)]
     off = [a for u in todo for a in _do(pl, u, r.then, False)]
-    secs = r.seconds or (PULSE if r.then in ("buzzer", "speaker", "lock") or r.when in fn.TIMERS else None)
+    secs = lasts(r)
     only = " && ".join(_also(pl, a) for a in r.also)
     text = f"Rule {n}: {_when(pl, r)}{''.join(' and ' + fn.too(pl.spec, a) for a in r.also)}, {_lower(fn.label(pl.spec, r.then))}"
     text += (f" for {secs:g} s" if secs else "")
@@ -384,6 +383,8 @@ def _rule(pl: Plan, n: int, r: Rule) -> str:
     if only:  # once it is on it stays on until the first condition ends, or a lamp that makes the room bright would switch itself off
         test = f"({test}) && (id(rule_{n}).state || ({only}))" if _event(pl, r) else f"({test}) && {only}"
     out = f'binary_sensor:\n  - platform: template\n    name: "{_clean(text)}"\n    id: rule_{n}\n    lambda: |-\n{ready}      return {test};\n'
+    if not (secs and _event(pl, r)):  # a dry soil counts when it starts, a visit that is over doesn't
+        out += "    trigger_on_initial_state: true\n"
     if r.when not in fn.ON_OFF and not r.when.startswith("own:"):
         out += "    filters:\n      - delayed_on_off: 2s # so it doesn't flicker around the limit\n"
     alarm = r.when in ("co", "gas")  # keeps going until the air is clean

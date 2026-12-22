@@ -515,3 +515,30 @@ def test_print_files_come_with_the_motor(made):
     names = set(files(made["lid"]))
     assert {"mount_feetech_fs5115m.stl", "hinge.stl", "case.stl"} <= names
     assert not any(n.startswith(("mount_", "hinge")) for n in files(made["co2"]))
+
+
+# --------------------------------------------------------------------- after switching on
+
+
+def rules_of(b):
+    return {x["id"]: x for x in yaml.load(firmware(b)["firmware.yaml"], Loose)["binary_sensor"] if str(x.get("id", "")).startswith("rule_")}
+
+
+def test_a_rule_counts_what_is_already_true_when_it_starts(made):
+    """ESPHome skips on_press for the first state after it starts, unless it is told not to. Every sleep ends with a start."""
+    assert rules_of(made["waterer"])["rule_1"]["trigger_on_initial_state"] is True
+    assert rules_of(made["co2"])["rule_1"]["trigger_on_initial_state"] is True
+    assert rules_of(made["coop"])["rule_1"]["trigger_on_initial_state"] is True
+
+
+def test_a_power_cut_is_no_visitor(made):
+    """A short thing that follows from somebody doing something isn't done because the power came back."""
+    assert all("trigger_on_initial_state" not in x for x in rules_of(made["lock"]).values())
+
+
+def test_what_a_rule_holds_on_keeps_it_awake():
+    warm = solve(spec("temperature", "fan", rules=[Rule(when="temperature", is_="above", value=28, then="fan")], power="battery", report_every_min=30))[0]
+    assert "deep_sleep" not in firmware(warm)["firmware.yaml"]
+    assert "can't sleep" in next(c.detail for c in warm.checks if c.id == "time")
+    window = solve(spec("temperature", "push", rules=[Rule(when="temperature", is_="above", value=28, then="push")], power="battery", report_every_min=30))[0]
+    assert "deep_sleep" in firmware(window)["firmware.yaml"]  # stays where it is without power

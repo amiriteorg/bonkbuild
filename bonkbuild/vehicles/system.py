@@ -17,12 +17,14 @@ from .. import functions as fn
 from .. import mount
 from ..db import PartsDB
 from ..draft import Draft
-from ..schemas import Also, MadePart, Net, Part, RequirementsSpec, Solid
+from ..schemas import Also, MadePart, Net, Part, RequirementsSpec, Rule, Solid
 
 LEDC = 8  # PWM channels of an ESP32-S3
 RMT = 4  # its channels for addressable LEDs
 HEADROOM = 0.8
 WIFI_S = 20  # awake for this long to join the Wi-Fi and report
+PULSE = 3  # seconds a beep or an unlocked door lasts when no time is given
+STAYS = {"servo", "push"}  # what stays where it is without power
 BED_MM = 210
 NOMINAL = {"3V3": 3.3, "5V": 5.0, "12V": 12.0}
 SUN_H = 1.0  # hours of full sun a day we plan with: a gray winter. Ours, not measured
@@ -665,7 +667,14 @@ def _awake(pl: Plan) -> list[str]:
         out.append("the clock")
     if any(r.when == "every" and r.value != pl.spec.report_every_min for r in pl.spec.rules):
         out.append("the timer")
+    held = [r.then for r in pl.spec.rules if not lasts(r) and r.then not in STAYS and not rule_ok(pl.spec, r)]
+    out += [f"what it switches ({fn.label(pl.spec, k).lower()})" for k in held]
     return out
+
+
+def lasts(r: Rule) -> float | None:
+    """For how many seconds a rule runs something. None is as long as it holds."""
+    return r.seconds or (PULSE if r.then in ("buzzer", "speaker", "lock") or r.when in fn.TIMERS else None)
 
 
 def awake_s(pl: Plan) -> float:
