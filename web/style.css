@@ -65,11 +65,12 @@ h1 { font-size: clamp(26px, 2.7vw, 36px); line-height: 1.15; letter-spacing: -.0
 .numbers dd { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.2; }
 .numbers .miss dd { color: var(--bad); }
 
-.stage { position: relative; height: min(56vh, 560px); min-height: 340px; background: radial-gradient(ellipse at 50% 38%, #272b36, #14161c 72%); border-radius: 14px; overflow: hidden; }
+.stage { position: relative; height: min(56vh, 560px); min-height: 340px; background: radial-gradient(ellipse at 50% 42%, #687182, #343a46 55%, #1b1e26 100%); border-radius: 14px; overflow: hidden; }
 canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
 canvas:active { cursor: grabbing; }
 canvas:focus-visible { outline-offset: -3px; }
 .hover { position: absolute; left: 16px; top: 14px; background: var(--bg); padding: 6px 11px; border-radius: 8px; font-weight: 600; pointer-events: none; }
+.hover small { display: block; color: var(--dim); font-weight: 400; font-size: 13px; }
 .tools { position: absolute; left: 16px; right: 16px; bottom: 12px; display: flex; align-items: center; gap: 12px; }
 .tools input { width: 170px; accent-color: var(--accent); height: 30px; }
 .tools button { margin-left: auto; background: var(--bg); }
@@ -134,6 +135,12 @@ code { overflow-wrap: anywhere; }
 .sheet { overflow: auto; border-radius: 12px; background: var(--panel); }
 .sheet img { display: block; width: 100%; min-width: 900px; }
 .scroll { overflow-x: auto; }
+.steps { list-style: none; padding: 0; margin: 0; counter-reset: step; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 34px 1fr auto; gap: 2px 8px; border-top: 1px solid var(--line); padding: 13px 0; }
+.steps li::before { content: counter(step); color: var(--dim); font-variant-numeric: tabular-nums; }
+.steps p, .steps details { grid-column: 2 / -1; max-width: 68ch; }
+.steps p { color: var(--dim); }
+.steps td { font-size: 14px; padding: 6px 14px 6px 0; }
 .files { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 4px 28px; }
 .files li { list-style: none; border-top: 1px solid var(--line); padding: 10px 0; }
 .files { padding: 0; margin: 0 0 16px; }

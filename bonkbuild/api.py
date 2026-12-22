@@ -9,9 +9,11 @@ from typing import Any
 from .db import default_db
 from .export import files
 from .intake import parse_goal
+from .looks import scene
 from .report import verdict
 from .schemas import RequirementsSpec, VerifiedBuild
 from .solver import rebuild, solve
+from .steps import as_data
 
 MAX_GOAL = 2000
 
@@ -21,7 +23,7 @@ def _build(b: VerifiedBuild) -> dict[str, Any]:
 
 
 def handle(req: dict[str, Any]) -> dict[str, Any]:
-    """{"op": "solve", "goal": str | "spec": {...}, "exclude": [ids]}  or  {"op": "files", "spec", "key"}."""
+    """{"op": "solve", "goal": str | "spec": {...}, "exclude": [ids]}  or  {"op": "files" | "model", "spec", "key"}."""
     if not isinstance(req, dict):
         raise ValueError("send a JSON object")
     db, op = default_db(), req.get("op")
@@ -39,6 +41,10 @@ def handle(req: dict[str, Any]) -> dict[str, Any]:
     if op == "files":
         spec = RequirementsSpec.model_validate(req["spec"])
         return {"files": files(rebuild(spec, list(req["key"]), db), db)}
+    if op == "model":
+        spec = RequirementsSpec.model_validate(req["spec"])
+        b = rebuild(spec, list(req["key"]), db)
+        return {"model": scene(b, db), "steps": as_data(b, db)}
     raise ValueError(f"unknown op {op!r}")
 
 

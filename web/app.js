@@ -116,17 +116,17 @@ const listed = (a) => (a.length < 2 ? a[0] ?? "it" : `${a.slice(0, -1).join(", "
 
 /** `made` is a finished design: the same machine with its own board and printed part. */
 async function draw(b, made = null) {
-  const cat = Object.fromEntries(b.bom.map((x) => [x.part_id, x.category]));
-  const solids = made?.solids ?? b.solids;
-  for (const m of made?.made ?? []) if (m.process === "circuit board") cat[m.id] = `made ${made.colors.board}`;
-  for (const s of solids) cat[s.part_id] ??= /motor$/i.test(s.label) ? "gearmotor" : "frame";
+  if (!b.key.length) return;
   try {
+    if (!b.model) Object.assign(b, await call({ op: "model", spec: state.spec, key: b.key }));
+    const model = made?.model ?? b.model;
+    if (b === state.builds[state.at]) renderSteps(b, made);
     if (!view) {
       const { View } = await import("./view3d.js");
-      view ??= new View($("view"), { onHover: (x) => { $("hover").hidden = !x; if (x) $("hover").textContent = nameOf(x); light(x?.part, false); }, onPick: (x) => document.querySelector(`tr[data-part="${CSS.escape(x.part)}"]`)?.scrollIntoView({ block: "center" }) });
+      view ??= new View($("view"), { onHover: (x) => { $("hover").hidden = !x; if (x) $("hover").replaceChildren(nameOf(x), x.from ? h("small", {}, x.from) : ""); light(x?.part, false); }, onPick: (x) => document.querySelector(`tr[data-part="${CSS.escape(x.part)}"]`)?.scrollIntoView({ block: "center" }) });
     }
-    if (b === state.builds[state.at]) { view.show(solids, cat, made?.meshes); view.explode($("explode").value / 100); }
-  } catch { $("hover").hidden = false; $("hover").textContent = "3D needs WebGL, which this browser has turned off."; }
+    if (b === state.builds[state.at] && (await view.show(model))) view.explode($("explode").value / 100);
+  } catch (e) { console.error(e); $("hover").hidden = false; $("hover").textContent = view ? `The 3D model didn’t load: ${e.message}` : "3D needs WebGL, which this browser has turned off."; }
 }
 const nameOf = (x) => { const p = state.builds[state.at].bom.find((y) => y.part_id === x.part)?.name; return !p || p.toLowerCase().includes(x.label.toLowerCase()) ? p ?? x.label : `${x.label}: ${p}`; };
 function light(part, model = true) { document.querySelectorAll("tr[data-part]").forEach((r) => r.classList.toggle("lit", !!part && r.dataset.part === part)); if (model) view?.light(part ?? null); }
@@ -158,6 +158,13 @@ function renderChecks(b) {
   }));
 }
 
+function renderSteps(b, made) {
+  const parts = [...b.bom.map((x) => [x.part_id, x.name]), ...(made?.made ?? []).map((m) => [m.id, m.label])], name = (id) => Object.fromEntries(parts)[id] ?? "Drive motors";
+  $("buildBody").replaceChildren(h("ol", { className: "steps" }, (made?.steps ?? b.steps).map((s) => h("li", {}, h("b", {}, s.title),
+    h("button", { type: "button", className: "leave", "aria-label": `Show in 3D: ${s.title}`, onclick: () => { $("view").scrollIntoView({ block: "center" }); $("view").focus({ preventScroll: true }); view?.light(s.parts); } }, "Show in 3D"), h("p", {}, s.text),
+    s.wires.length ? h("details", {}, h("summary", {}, s.wires.length > 1 ? `${s.wires.length} wires` : "1 wire"), h("table", {}, h("tbody", {}, s.wires.map((w) => h("tr", {}, h("td", {}, `${name(w.from_part)}, ${w.from_pin}`), h("td", {}, `${name(w.to_part)}, ${w.to_pin}`), h("td", {}, w.note)))))) : ""))));
+}
+
 function renderOthers() {
   if (state.builds.length < 2) return $("othersBody").replaceChildren(h("p", { className: "quiet" }, state.builds[0].status === "FEASIBLE" ? "Nothing else we know meets this request." : "None. Try one of the changes at the top."));
   $("othersBody").replaceChildren(h("div", { className: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["Machine", "Each", "Runs", "Weight", "Across"].map((t, i) => h("th", { className: i ? (i > 2 ? "n wide" : "n") : "" }, t)), h("th", {}))),
@@ -173,7 +180,7 @@ let drawing = null;
 function renderFiles() {
   const b = state.builds[state.at], f = state.files;
   if (!f) { $("filesBody").replaceChildren(h("p", { className: "quiet" }, "Writing the files")); $("wiringBody").replaceChildren(h("p", { className: "quiet" }, "Drawing the wiring")); return; }
-  $("filesBody").replaceChildren(h("ul", { className: "files" }, Object.keys(f).map((n) => h("li", {}, h("button", { type: "button", onclick: () => save(n, f[n]) }, n), h("p", {}, ABOUT[n] ?? "")))), Object.keys(f).length ? h("button", { type: "button", onclick: () => save("bonkbuild.zip", zip(f), "application/zip") }, "Download all") : "");
+  $("filesBody").replaceChildren(h("ul", { className: "files" }, Object.keys(f).map((n) => h("li", {}, h("button", { type: "button", onclick: () => save(n, f[n]) }, n), h("p", {}, ABOUT[n] ?? ""))), b.key.length ? h("li", {}, h("button", { type: "button", id: "glb", onclick: async () => { if (view?.items.length) save("machine.glb", await view.save(), "model/gltf-binary"); } }, "machine.glb"), h("p", {}, "The 3D model above, for Blender and most viewers")) : ""), Object.keys(f).length ? h("button", { type: "button", onclick: () => save("bonkbuild.zip", zip(f), "application/zip") }, "Download all") : "");
   if (drawing) URL.revokeObjectURL(drawing);
   drawing = f["wiring.svg"] ? URL.createObjectURL(new Blob([f["wiring.svg"]], { type: "image/svg+xml" })) : null;
   const names = Object.fromEntries(b.bom.map((x) => [x.part_id, x.name])), name = (id) => names[id] ?? "Drive motors";
@@ -214,7 +221,7 @@ else {
   $("goal").value = state.goal = examples[0].goal;
   const saved = await fetch("example.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (saved && saved.goal === state.goal) { // worked out ahead of time, so there is something to look at while Python loads
-    Object.assign(state, { spec: saved.result.spec, builds: saved.result.builds, files: saved.files }); render();
+    Object.assign(state, { spec: saved.result.spec, builds: saved.result.builds, files: saved.files }); Object.assign(state.builds[0], { model: saved.model, steps: saved.steps }); render();
     warm(say).then(() => { if (!turn) say("Ready"); }, (e) => say(e.message, true));
   } else solve({ goal: state.goal });
 }

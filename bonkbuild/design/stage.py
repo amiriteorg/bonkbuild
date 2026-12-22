@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import shutil
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -10,8 +9,10 @@ from pathlib import Path
 
 from .. import export as ex
 from .. import frame as fr
+from .. import looks
 from ..db import PartsDB
 from ..draft import Made
+from ..looks import made as made_look
 from ..report import markdown
 from ..schemas import MadePart, Solid, VerifiedBuild
 from ..solver import rebuild
@@ -34,6 +35,7 @@ class Design:
     board: bo.Board
     prints: list[shape.Printed]
     direction: Direction
+    model: dict  # for the 3D view
 
     @property
     def state(self) -> str:
@@ -125,7 +127,7 @@ def run(b: VerifiedBuild, db: PartsDB, d: Direction, folder: Path, *, say: Calla
         (folder / qa.RECORD).unlink()
         (folder / qa.REPORT).unlink(missing_ok=True)
     folder.mkdir(parents=True, exist_ok=True)
-    texts = ex.files(b, db) | {"report.md": markdown(b), "direction.json": d.model_dump_json(indent=2) + "\n"}
+    texts = ex.files(b, db) | {"report.md": markdown(b, db), "direction.json": d.model_dump_json(indent=2) + "\n"}
     texts["verified_build.json"] = b.model_dump_json(indent=2) + "\n"
     for name, text in texts.items():
         (folder / name).write_text(text, encoding="utf-8")
@@ -183,7 +185,10 @@ def run(b: VerifiedBuild, db: PartsDB, d: Direction, folder: Path, *, say: Calla
         _software_drone(b, db, check)
     else:
         _software_rover(b, db, folder / "firmware", check)
-    return Design(b, qa.new(b, checks, folder), board, prints, d)
+    say("Drawing the whole machine")
+    scene = model(b, board, prints, db)
+    _step(b, prints, scene, folder / "model" / "machine.step")
+    return Design(b, qa.new(b, checks, folder), board, prints, d, scene)
 
 
 def _misses(b: VerifiedBuild) -> str:
@@ -240,13 +245,29 @@ def _software_rover(b: VerifiedBuild, db: PartsDB, folder: Path, check: Callable
         check("drive", "Software", "Drives in simulation", "MuJoCo", None, "Needs a C++ compiler and: pip install mujoco")
 
 
-def meshes(d: Design) -> str:
-    """The made parts as triangles for the 3D view, already placed on the machine. Units mm."""
-    out = []
-    for p, body, color in [(x, *y) for x in d.prints for y in ((x.solid, x.color), (x.inlay, x.accent))]:
-        if body is not None:
-            pts, tris = shape.mesh(body, 0.1)
-            placed = [(*shape.turn(x, y, p.yaw_deg), z + p.at[2]) for x, y, z in pts]
-            xyz = [round(v, 2) for q in placed for v in (q[0] + p.at[0], q[1] + p.at[1], q[2])]
-            out.append({"id": p.id, "label": p.label, "color": color, "points": xyz, "faces": [i for t in tris for i in t]})
-    return json.dumps(out)
+def _step(b: VerifiedBuild, prints: list[shape.Printed], scene: dict, path: Path) -> None:
+    """The finished machine as one CAD assembly, with the printed parts as the true solids they were cut from."""
+    from build123d import Location
+
+    from ..looks import cad
+
+    real = {p.id: [(Location(tuple(p.at), (0, 0, p.yaw_deg)) * body, color) for body, color in ((p.solid, p.color), (p.inlay, p.accent)) if body is not None]
+            for p in prints}  # fmt: skip
+    names = {x.part_id: x.name for x in b.bom} | {m.id: m.label for m in b.made}
+    cad.export(scene, names, path, real)
+
+
+def model(b: VerifiedBuild, board: bo.Board, prints: list[shape.Printed], db: PartsDB) -> dict:
+    """The finished machine for the 3D view: the board from its own layout, the printed parts from their solids."""
+    drawn = {}
+    for p in prints:
+        bodies = []
+        for body, color in ((p.solid, p.color), (p.inlay, p.accent)):
+            if body is not None:
+                pts, tris = shape.mesh(body, 0.05)
+                placed = [(*shape.turn(x, y, p.yaw_deg), z + p.at[2]) for x, y, z in pts]
+                bodies.append((made_look.triangles([(x + p.at[0], y + p.at[1], z) for x, y, z in placed], tris, color), color))
+        drawn[p.id] = (p.label, bodies)
+    top = next(s for s in b.solids if s.part_id == board.name)
+    at = (top.pos[0], top.pos[1], top.pos[2] + top.size[2] / 2)
+    return looks.scene(b, db, made_look.Made(board, at, top.yaw_deg, drawn))

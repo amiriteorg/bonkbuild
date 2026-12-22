@@ -3,8 +3,8 @@
 import { call, warm } from "./engine.js";
 
 const RESULT = { pass: ["PASS", "OK"], fail: ["FAIL", "Fails"], "not run": ["UNKNOWN", "Not run"] };
-const FOLDERS = [["", "The machine"], ["board", "Circuit board"], ["print", "Printed parts"], ["firmware", "Firmware"]];
-const ABOUT = { "QA.md": "The quality record, to read", "qa.json": "The quality record, for programs", "schematic.pdf": "The circuit on paper", "placement.csv": "Where a factory puts each board part",
+const FOLDERS = [["", "The machine"], ["board", "Circuit board"], ["print", "Printed parts"], ["model", "3D model"], ["firmware", "Firmware"]];
+const ABOUT = { "QA.md": "The quality record, to read", "qa.json": "The quality record, for programs", "machine.step": "Every part in its place, for Fusion, FreeCAD and other CAD programs", "schematic.pdf": "The circuit on paper", "placement.csv": "Where a factory puts each board part",
   "board_parts.csv": "What goes on the board", "platformio.ini": "Open this folder in PlatformIO", "report.md": "The whole machine as text", "ardupilot.param": "Settings for the flight controller" };
 const about = (f) => ABOUT[f.split("/").pop()] ?? (/gerbers\.zip$/.test(f) ? "Send this to a board factory" : /\.kicad_pro$/.test(f) ? "Open this in KiCad" : /\.step$/.test(f) ? "Solid, for CAD programs" : /\.3mf$/.test(f) ? "For the slicer, with colors" : /\.stl$/.test(f) ? "For any slicer" : null);
 const MAX = 12e6;

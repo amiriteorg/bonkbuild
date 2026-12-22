@@ -1,59 +1,21 @@
-// Draws the same solids the checks used. Millimetres, z up.
+// Draws the machine that bonkbuild/looks describes. Millimetres, z up.
 import * as THREE from "./vendor/three/three.module.js";
 import { OrbitControls } from "./vendor/three/OrbitControls.js";
 import { RoomEnvironment } from "./vendor/three/RoomEnvironment.js";
-
-const LOOK = {
-  frame: [0x2c303b, 0.62, 0], motor: [0xb9bec9, 0.3, 0.85], prop: [0xffbd2e, 0.4, 0], fc: [0x1d7a52, 0.5, 0.05], battery: [0x3a6fd8, 0.45, 0],
-  radio: [0x23262e, 0.5, 0.1], receiver: [0x7b5bd6, 0.5, 0], compass: [0x176a8a, 0.5, 0.05], flow_sensor: [0x15181f, 0.35, 0.2], gnss: [0xd8d2c4, 0.55, 0],
-  platform: [0x3a3f4c, 0.5, 0.1], addon: [0x176a8a, 0.5, 0.05], chassis: [0x3a3f4c, 0.55, 0], gearmotor: [0xd9b34a, 0.4, 0.5], driver: [0x1d7a52, 0.5, 0.05],
-  mcu: [0x23262e, 0.5, 0.1], regulator: [0x176a8a, 0.5, 0.05], lidar: [0x15181f, 0.3, 0.3], range_sensor: [0x176a8a, 0.5, 0.05],
-  arm: [0xf0efe9, 0.6, 0], servo: [0x23262e, 0.45, 0.1], servo_bus: [0x1d7a52, 0.5, 0.05], airframe: [0xe9e7e0, 0.75, 0], payload: [0xff7a59, 0.6, 0],
-};
-
-const MASK = { Black: 0x19191c, White: 0xf0f0f0, Green: 0x146432, Blue: 0x193c96, Red: 0xaa191e, Yellow: 0xe1b414, Purple: 0x501e6e }; // solder mask
-const boards = new Set(["fc", "radio", "compass", "driver", "mcu", "regulator", "range_sensor", "servo_bus", "addon", "receiver"]);
-
-function slab(l, w, h, r) {
-  r = Math.min(r, l / 2.01, w / 2.01, h / 2.01);
-  const s = new THREE.Shape(), a = l / 2 - r, b = w / 2 - r, bevel = Math.min(r * 0.6, h * 0.3);
-  s.absarc(a, b, r - bevel, 0, Math.PI / 2); s.absarc(-a, b, r - bevel, Math.PI / 2, Math.PI);
-  s.absarc(-a, -b, r - bevel, Math.PI, 1.5 * Math.PI); s.absarc(a, -b, r - bevel, 1.5 * Math.PI, 2 * Math.PI);
-  const g = new THREE.ExtrudeGeometry(s, { depth: h - 2 * bevel, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 8 });
-  g.translate(0, 0, -(h - 2 * bevel) / 2);
-  return g;
-}
-const upright = (g) => g.rotateX(Math.PI / 2);
-
-function blades(d) {
-  const g = new THREE.Group(), r = d / 2, s = new THREE.Shape();
-  s.moveTo(0, -r * 0.05); s.bezierCurveTo(r * 0.3, -r * 0.2, r * 0.75, -r * 0.2, r, -r * 0.02);
-  s.bezierCurveTo(r * 0.8, r * 0.1, r * 0.3, r * 0.08, 0, r * 0.05);
-  const blade = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.5, d * 0.012), bevelEnabled: false });
-  for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(blade); m.rotation.set(0.16, 0, 0); const p = new THREE.Group(); p.add(m); p.rotation.z = (i * 2 * Math.PI) / 3; g.add(p); }
-  g.add(new THREE.Mesh(upright(new THREE.CylinderGeometry(d * 0.07, d * 0.07, d * 0.06, 24))));
-  return g;
-}
-
-function duct(d, h) {
-  const o = d / 2, i = o - 2.2, p = [[i + 1.2, -h / 2], [o, -h / 2], [o, h / 2 - 1.5], [o - 0.6, h / 2], [i - 0.6, h / 2], [i, h / 2 - 2], [i + 1.2, -h / 2]];
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(upright(new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), 72))));
-  for (let k = 0; k < 3; k++) { const s = new THREE.Mesh(new THREE.BoxGeometry(i, 1.6, 1.8)); s.position.set(Math.cos(k * 2.0944) * i / 2, Math.sin(k * 2.0944) * i / 2, -h / 2 + 0.9); s.rotation.z = k * 2.0944; g.add(s); }
-  return g;
-}
+import { build, material } from "./shapes.js";
 
 export class View {
   constructor(canvas, { onHover, onPick }) {
-    this.canvas = canvas; this.k = 0; this.spin = !matchMedia("(prefers-reduced-motion: reduce)").matches; this.lit = null;
+    this.canvas = canvas; this.k = 0; this.spin = !matchMedia("(prefers-reduced-motion: reduce)").matches; this.lit = "";
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }));
-    r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+    r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1; // keeps wire and label colours true
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
     this.scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.75;
-    this.sun = new THREE.DirectionalLight(0xfff1d6, 2.4); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.normalBias = 0.5;
-    this.scene.add(this.sun, this.sun.target);
+    this.scene.environmentIntensity = 0.62;
+    this.sun = new THREE.DirectionalLight(0xfff4e2, 2.1); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.normalBias = 0.5;
+    this.rim = new THREE.DirectionalLight(0xcfe0ff, 1.7); // from behind, so black parts stand out from a dark page
+    this.scene.add(this.sun, this.sun.target, this.rim, this.rim.target);
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.42 })); this.floor.receiveShadow = true; this.scene.add(this.floor);
     this.camera = new THREE.PerspectiveCamera(32, 1, 1, 20000); this.camera.up.set(0, 0, 1);
     this.controls = new OrbitControls(this.camera, canvas); this.controls.enableDamping = this.spin; this.controls.enablePan = false; this.controls.maxPolarAngle = 1.75; canvas.style.touchAction = "pan-y";
@@ -77,62 +39,62 @@ export class View {
     this.camera.position.set(o.x, -o.z, o.y).add(this.controls.target); this.wake();
   }
 
-  /** `meshes` are parts with a true shape, already in place: {id, color, points, faces}. */
-  show(solids, category, meshes = []) {
-    this.root.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); this.root.clear(); this.items = []; this.props = [];
-    const shaped = new Set(meshes.map((m) => m.id));
-    for (const s of solids) {
-      if (s.part_id === "wiring" || shaped.has(s.part_id)) continue;
-      const cat = s.part_id === "payload" ? "payload" : category[s.part_id] ?? "frame", [l, w, h] = s.size;
-      const isProp = s.label === "Prop", key = isProp ? "prop" : s.label === "Motor" && cat !== "motor" ? "motor" : /wheel|track$/.test(s.label) ? "radio" : cat;
-      const [color, roughness, metalness] = key.startsWith("made ") ? [MASK[key.slice(5)] ?? MASK.Black, 0.5, 0.05] : LOOK[key] ?? LOOK.frame, mat = new THREE.MeshStandardMaterial({ color, roughness, metalness });
-      let body = new THREE.Group();
-      if (isProp) { body = blades(l); if (this.spin) this.props.push(body); }
-      else if (s.shape === "duct") body = duct(l, h);
-      else if (s.shape === "cylinder") { body.add(new THREE.Mesh(upright(new THREE.CylinderGeometry(l / 2, l / 2, h, 56)))); if (s.label === "Motor") { const c = new THREE.Mesh(upright(new THREE.CylinderGeometry(l * 0.08, l * 0.08, h * 1.5, 12))); c.position.z = h * 0.25; body.add(c); } }
-      else if (/wheel$/.test(s.label)) body.add(new THREE.Mesh(new THREE.CylinderGeometry(l / 2, l / 2, w, 56)));
-      else if (/track$/.test(s.label)) { const g = slab(l, h, w, h / 2); g.rotateX(Math.PI / 2); body.add(new THREE.Mesh(g)); }
-      else if (s.label === "AA cell") body.add(new THREE.Mesh(new THREE.CylinderGeometry(l / 2, l / 2, w, 28)));
-      else if (boards.has(cat) && s.label !== "Payload") {
-        const t = Math.min(1.6, h * 0.5), base = new THREE.Mesh(slab(l, w, t, Math.min(l, w) * 0.09)); base.position.z = -h / 2 + t / 2; body.add(base);
-        const k = Math.min(1.8, Math.max(0.5, h - t)), chip = new THREE.MeshStandardMaterial({ color: 0x0c0d11, roughness: 0.4, metalness: 0.1 });
-        for (const [x, y, a, b] of [[0, 0, 0.34, 0.34], [0.3, 0.28, 0.16, 0.14], [-0.31, -0.27, 0.14, 0.2]]) { const c = new THREE.Mesh(new THREE.BoxGeometry(l * a, w * b, k), chip); c.position.set(l * x, w * y, -h / 2 + t + k / 2); c.userData.own = true; body.add(c); }
-      } else body.add(new THREE.Mesh(slab(l, w, h, Math.min(l, w, h) * (cat === "battery" ? 0.24 : cat === "airframe" ? 0.45 : 0.18))));
-      body.traverse((o) => { if (o.isMesh) { if (!o.userData.own) o.material = mat; o.castShadow = o.receiveShadow = true; } });
-      const g = new THREE.Group(); g.add(body); g.rotation.set(0, (s.pitch_deg * Math.PI) / 180, (s.yaw_deg * Math.PI) / 180, "ZYX");
-      g.userData = { part: s.part_id, label: s.label }; this.root.add(g); this.items.push({ g, mat, pos: new THREE.Vector3(...s.pos), part: s.part_id });
+  /** `model` is what the engine's "model" call returns: items that share drawings, and the materials they use. */
+  async show(model) {
+    const turn = (this.turn = {}), looks = await Promise.all(model.looks.map((l) => build(l, model.materials)));
+    if (turn !== this.turn) { looks.flat().forEach((x) => { x.g.dispose(); x.picture?.dispose(); }); return false; } // another machine was asked for meanwhile
+    this.root.traverse((o) => { o.geometry?.dispose(); if (o.material) { if (o.userData.picture) o.material.map.dispose(); o.material.dispose(); } }); this.root.clear(); this.items = []; this.props = [];
+    for (const i of model.items) {
+      const body = new THREE.Group(), g = new THREE.Group(), mats = [];
+      for (const { m, g: shape, picture } of looks[i.look]) {
+        const mat = picture ? new THREE.MeshStandardMaterial({ map: picture, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }) : material(model.materials[m]);
+        const o = new THREE.Mesh(shape, mat); o.castShadow = !picture && !(mat.opacity < 1); o.receiveShadow = !picture; o.userData.picture = !!picture; mat.userData = { opacity: mat.opacity, transparent: mat.transparent, depthWrite: mat.depthWrite }; mats.push(mat); body.add(o);
+      }
+      if (i.spin && this.spin) this.props.push([body, i.spin]);
+      g.add(body); g.rotation.set(...(i.turn ?? [0, 0, 0]).map((d) => (d * Math.PI) / 180)); g.userData = { part: i.part, label: i.label, from: model.shape_from[i.src] };
+      this.root.add(g); const pos = new THREE.Vector3(...i.pos); this.items.push({ g, mats, pos, mid: pos.clone().add(new THREE.Vector3(0, 0, i.mid ?? 0)), part: i.part });
     }
-    for (const m of meshes) {
-      let g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(m.points, 3)); g.setIndex(m.faces);
-      g = g.toNonIndexed(); g.computeVertexNormals(); // flat faces: these are CAD solids with real edges
-      const box = new THREE.Box3().setFromBufferAttribute(g.getAttribute("position")), pos = solids.find((s) => s.part_id === m.id), at = pos ? new THREE.Vector3(...pos.pos) : box.getCenter(new THREE.Vector3());
-      g.translate(-at.x, -at.y, -at.z);
-      const mat = new THREE.MeshStandardMaterial({ color: m.color, roughness: 0.62, metalness: 0 }), mesh = new THREE.Mesh(g, mat), group = new THREE.Group(); mesh.castShadow = mesh.receiveShadow = true;
-      group.add(mesh); group.userData = { part: m.id, label: m.label ?? m.id }; this.root.add(group); this.items.push({ g: group, mat, pos: at, part: m.id });
-    }
-    this.fit();
+    this.lit = ""; this.fit(); return true;
   }
 
   place() {
     const c = this.mid;
-    for (const { g, pos } of this.items) g.position.set(pos.x + (pos.x - c.x) * 0.55 * this.k, pos.y + (pos.y - c.y) * 0.55 * this.k, pos.z + (pos.z - c.z) * 2.6 * this.k);
+    for (const { g, pos, mid } of this.items) g.position.set(pos.x + (mid.x - c.x) * 0.55 * this.k, pos.y + (mid.y - c.y) * 0.55 * this.k, pos.z + (mid.z - c.z) * 2.6 * this.k);
     this.root.position.z = 0; this.root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(this.root); this.root.position.z = -b.min.z; this.box = b; this.wake();
   }
 
+  /** Stands back just far enough that every corner of every part is in the picture. */
   fit() {
-    this.mid = this.items.reduce((v, i) => v.add(i.pos), new THREE.Vector3()).divideScalar(this.items.length || 1); this.place();
+    this.mid = this.items.reduce((v, i) => v.add(i.mid), new THREE.Vector3()).divideScalar(this.items.length || 1); this.place();
     const size = this.box.getSize(new THREE.Vector3()), r = Math.max(size.x, size.y, size.z) / 2, t = new THREE.Vector3((this.box.min.x + this.box.max.x) / 2, (this.box.min.y + this.box.max.y) / 2, size.z / 2);
-    this.radius = r; this.controls.target.copy(t); const narrow = Math.min(1, (this.camera.aspect || 1.6) / 1.25), d = (r * 3.7) / narrow;
-    this.camera.near = r / 20; this.camera.far = r * 60; this.camera.position.set(t.x + d * 0.62, t.y + d * 0.62, t.z + d * 0.47); this.controls.minDistance = r * 1.5; this.controls.maxDistance = r * 14;
-    this.sun.position.set(t.x + r * 1.2, t.y - r * 1.8, r * 5); this.sun.target.position.copy(t); const s = this.sun.shadow.camera; s.left = s.bottom = -r * 2.4; s.right = s.top = r * 2.4; s.near = r * 0.2; s.far = r * 14; s.updateProjectionMatrix();
+    const back = new THREE.Vector3(0.62, 0.62, 0.47).normalize(), side = new THREE.Vector3(0, 0, 1).cross(back).normalize(), up = back.clone().cross(side), high = Math.tan((this.camera.fov * Math.PI) / 360) * 0.86, wide = high * (this.camera.aspect || 1.6);
+    const seen = []; for (const { g } of this.items) { const b = new THREE.Box3().setFromObject(g); for (let i = 0; i < 8; i++) seen.push(new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z)); }
+    let d = 0, sx = [Infinity, -Infinity], sy = [Infinity, -Infinity];
+    for (const p of seen) { const q = p.clone().sub(t); sx = [Math.min(sx[0], q.dot(side)), Math.max(sx[1], q.dot(side))]; sy = [Math.min(sy[0], q.dot(up)), Math.max(sy[1], q.dot(up))]; }
+    if (seen.length) t.addScaledVector(side, (sx[0] + sx[1]) / 2).addScaledVector(up, (sy[0] + sy[1]) / 2);
+    for (const p of seen) { const q = p.clone().sub(t); d = Math.max(d, q.dot(back) + Math.max(Math.abs(q.dot(side)) / wide, Math.abs(q.dot(up)) / high)); }
+    d ||= r * 4; this.radius = r; this.controls.target.copy(t);
+    this.camera.near = d / 60; this.camera.far = d * 25; this.camera.position.copy(t).addScaledVector(back, d); this.controls.minDistance = d * 0.12; this.controls.maxDistance = d * 4;
+    this.sun.position.set(t.x + r * 1.2, t.y - r * 1.8, r * 5); this.sun.target.position.copy(t); this.rim.position.set(t.x - r * 3, t.y - r * 1.2, t.z + r * 1.6); this.rim.target.position.copy(t);
+    const s = this.sun.shadow.camera; s.left = s.bottom = -r * 2.4; s.right = s.top = r * 2.4; s.near = r * 0.2; s.far = r * 14; s.updateProjectionMatrix();
     this.floor.scale.setScalar(r * 14); this.controls.update(); this.size();
+  }
+
+  /** The machine as a .glb file: metres and y up, as that format wants. */
+  async save() {
+    const { GLTFExporter } = await import("./vendor/three/GLTFExporter.js"), lit = this.lit.split(",").filter(Boolean), out = new THREE.Group();
+    this.light(null); const body = this.root.clone(true); // the copy has materials of its own, because the format has no bump maps
+    body.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.bumpMap = null; o.material.userData = {}; } if (o.userData.label) o.name = o.userData.label; o.userData = {}; });
+    this.light(lit); out.name = "machine"; out.rotation.x = -Math.PI / 2; out.scale.setScalar(0.001); out.add(body);
+    return new GLTFExporter().parseAsync(out, { binary: true });
   }
 
   explode(k) { this.k = k; this.place(); }
 
+  /** One part or several stand out, the rest fades. Nothing: all as they are. */
   light(part) {
-    if (part === this.lit) return; this.lit = part;
-    for (const i of this.items) { const on = part && i.part === part; i.mat.emissive.setHex(on ? 0xffbd2e : 0); i.mat.emissiveIntensity = on ? 0.42 : 0; i.mat.transparent = !!part && !on; i.mat.opacity = part && !on ? 0.28 : 1; }
+    const lit = [part ?? []].flat(), key = lit.join(); if (key === this.lit) return; this.lit = key;
+    for (const i of this.items) { const on = lit.includes(i.part), dim = lit.length && !on; for (const m of i.mats) { const u = m.userData; m.emissive.setHex(on ? 0xffbd2e : 0); m.emissiveIntensity = on ? 0.35 : 0; m.transparent = dim || u.transparent; m.opacity = dim ? u.opacity * 0.22 : u.opacity; m.depthWrite = !dim && u.depthWrite; } }
     this.wake();
   }
 
@@ -141,7 +103,7 @@ export class View {
 
   frame(now) {
     this.controls.update(); const turn = this.k < 0.02 && this.props.length;
-    if (turn) this.props.forEach((p, i) => (p.rotation.z += (i === 1 || i === 2 ? 1 : -1) * 0.02));
+    if (turn) this.props.forEach(([p, way]) => (p.rotation.z += way * 0.02));
     this.renderer.render(this.scene, this.camera);
     const seen = this.canvas.getBoundingClientRect(), visible = seen.bottom > 0 && seen.top < innerHeight;
     if (!document.hidden && (now < this.until || (turn && visible))) requestAnimationFrame(this.frame); else { this.running = false; if (turn && !document.hidden) addEventListener("scroll", () => this.wake(), { once: true, passive: true }); }

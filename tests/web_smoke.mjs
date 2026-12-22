@@ -1,7 +1,7 @@
 // Opens the static build in headless Chrome with the production headers and uses it like a person would.
 // node tests/web_smoke.mjs            needs Node 22+, Chrome, and scripts/build_web.py to have run
 import { createServer } from "node:http";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { close, js, problems, send, until } from "./chrome.mjs";
 
@@ -23,6 +23,8 @@ try {
   await until("the example is there before Python has loaded", h1("This can be built"));
   await until("the engine loads in the tab", `document.getElementById("status").textContent === "Ready"`);
   await until("the design step says it runs on your own computer", `document.getElementById("designBody").textContent.includes("bonkbuild serve")`);
+  await js(`[...document.querySelectorAll(".steps button")].at(-1).click()`);
+  await until("the last build step is the props, and it lights them", `document.querySelector(".steps li:last-child b").textContent === "Put the props on" && document.querySelectorAll(".steps li").length > 8`);
   await js(`document.querySelector("#examples button:nth-of-type(2)").click()`);
   await until("an impossible request says so", h1("Not quite: it costs too much"));
   await js(`document.querySelector("#fixes button").click()`);
@@ -37,6 +39,9 @@ try {
   await js(`{ const g = document.getElementById("goal"); g.value = "Robot arm that lifts 30 g <img src=x onerror=alert(1)>"; document.getElementById("goalForm").requestSubmit(); }`);
   await until("typing a new goal works", `document.getElementById("machine").textContent.startsWith("SO-101")`);
   await until("the 3D view has drawn something", `(async () => { await new Promise(r => setTimeout(r, 300)); const c = document.getElementById("view"); return c.width > 300 && document.getElementById("hover").hidden; })()`);
+  await js(`{ const make = URL.createObjectURL; URL.createObjectURL = (b) => { window.saved = b; return make.call(URL, b); }; document.getElementById("glb").click(); }`);
+  await until("the 3D model can be saved", `(async () => window.saved && new TextDecoder().decode(await window.saved.slice(0, 4).arrayBuffer()) === "glTF" && window.saved.size > 100000)()`);
+  if (process.env.GLB) writeFileSync(process.env.GLB, Buffer.from(await js(`(async () => { const b = new Uint8Array(await window.saved.arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); })()`), "base64"));
   if (await js(`/^(false|null|undefined)+$/m.test(document.body.innerText)`)) throw new Error("a stray false or null is on the page");
   if (problems.length) throw new Error(`the console reported:\n${problems.join("\n")}`);
   console.log("ok   nothing in the console");

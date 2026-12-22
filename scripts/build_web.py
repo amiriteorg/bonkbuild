@@ -29,6 +29,8 @@ THREE_FILES = {
     "package/build/three.core.js": "three.core.js",
     "package/examples/jsm/controls/OrbitControls.js": "OrbitControls.js",
     "package/examples/jsm/environments/RoomEnvironment.js": "RoomEnvironment.js",
+    "package/examples/jsm/utils/BufferGeometryUtils.js": "BufferGeometryUtils.js",
+    "package/examples/jsm/exporters/GLTFExporter.js": "GLTFExporter.js",
     "package/LICENSE": "LICENSE",
 }
 
@@ -82,7 +84,8 @@ def example() -> None:
     goal = json.loads((WEB / "examples.json").read_text(encoding="utf-8"))[0]["goal"]
     r = handle({"op": "solve", "goal": goal})
     f = handle({"op": "files", "spec": r["spec"], "key": r["builds"][0]["key"]})
-    (WEB / "example.json").write_text(json.dumps({"goal": goal, "result": r, "files": f["files"]}), encoding="utf-8")
+    m = handle({"op": "model", "spec": r["spec"], "key": r["builds"][0]["key"]})
+    (WEB / "example.json").write_text(json.dumps({"goal": goal, "result": r, "files": f["files"], "model": m["model"], "steps": m["steps"]}), encoding="utf-8")
 
 
 if __name__ == "__main__":

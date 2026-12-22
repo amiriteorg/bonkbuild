@@ -10,7 +10,6 @@ import base64
 import binascii
 import importlib.util
 import io
-import json
 import os
 import re
 import tempfile
@@ -26,6 +25,7 @@ from .agents import model_name
 from .db import default_db
 from .schemas import RequirementsSpec
 from .solver import rebuild
+from .steps import as_data
 
 OUT = Path("bonkbuild-designs")  # `bonkbuild serve --out` changes it
 PICTURES = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
@@ -38,7 +38,7 @@ class Job:
     lines: list[str] = field(default_factory=list)
     error: str = ""
     design: Any = None
-    meshes: list[dict[str, Any]] = field(default_factory=list)
+    model: dict[str, Any] | None = None
 
 
 jobs: dict[str, Job] = {}
@@ -135,7 +135,7 @@ def _start(req: dict[str, Any]) -> dict[str, Any]:
     def work() -> None:
         try:
             done = stage.run(b, db, look, job.folder, say=job.lines.append)
-            job.meshes = json.loads(stage.meshes(done))
+            job.model = done.model
             job.design = done
         except Exception as e:  # noqa: BLE001  the page has to hear about anything that goes wrong in here
             job.error = str(e) or type(e).__name__
@@ -159,7 +159,7 @@ def _progress(job: Job) -> dict[str, Any]:
         "folder": str(job.folder), "state": s, "means": qa.MEANS[s], "signed_by": r.signed_by if s == "approved" else "", "signed_at": r.signed_at,
         "checks": [c.model_dump() for c in r.checks], "waivers": [w.model_dump() for w in r.waivers],
         "bench": [t.model_dump() | {"result": t.result, "wanted": t.wanted} for t in r.bench], "files": sorted([*r.files, qa.RECORD, qa.REPORT]),
-        "made": [m.model_dump() for m in b.made], "solids": [x.model_dump() for x in b.solids], "physics": b.physics, "meshes": job.meshes,
+        "made": [m.model_dump() for m in b.made], "solids": [x.model_dump() for x in b.solids], "physics": b.physics, "model": job.model, "steps": as_data(b),
         "colors": {"body": d.direction.body, "accent": d.direction.accent, "board": d.board.mask}, "because": d.direction.because,
     }  # fmt: skip
 

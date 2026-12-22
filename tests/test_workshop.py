@@ -70,11 +70,11 @@ def test_a_design_from_upload_to_files(post, solved, tmp_path):
     assert not busy["ok"] and "still running" in busy["error"]
     r = _finish(post, job)
     assert r["done"], r["failed"]
-    assert r["state"] == "designed" and r["colors"]["board"] == "Blue" and {m["id"] for m in r["meshes"]} == {"canopy"}
+    assert r["state"] == "designed" and r["colors"]["board"] == "Blue" and {"canopy", "Canopy"} & {x for i in r["model"]["items"] for x in (i["part"], i["label"])}
     assert (tmp_path / "designs" / job / "qa.json").exists() and not list(tmp_path.glob("look*"))
 
     z = zipfile.ZipFile(io.BytesIO(_get(post, f"{job}.zip")))
-    assert {f"{job}/QA.md", f"{job}/print/canopy.step"} <= set(z.namelist())
+    assert {f"{job}/QA.md", f"{job}/print/canopy.step", f"{job}/model/machine.step"} <= set(z.namelist())
     assert _get(post, f"{job}/print/canopy.step").startswith(b"ISO-10303")
     (tmp_path / "designs" / job / "local.h").write_text("password", encoding="utf-8")
     for bad in (f"{job}/local.h", f"{job}/../{job}/qa.json", f"{job}/%2e%2e/{job}/qa.json", job, "nothing.zip"):
