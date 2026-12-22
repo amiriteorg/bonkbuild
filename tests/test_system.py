@@ -542,3 +542,57 @@ def test_what_a_rule_holds_on_keeps_it_awake():
     assert "can't sleep" in next(c.detail for c in warm.checks if c.id == "time")
     window = solve(spec("temperature", "push", rules=[Rule(when="temperature", is_="above", value=28, then="push")], power="battery", report_every_min=30))[0]
     assert "deep_sleep" in firmware(window)["firmware.yaml"]  # stays where it is without power
+
+
+# ----------------------------------------------------------------- what a battery lasts
+
+
+def told(goal):
+    b = solve(parse_goal(goal))[0]
+    return b, firmware(b)["firmware.yaml"], next(c.detail for c in b.checks if c.id == "time")
+
+
+def ma(text):
+    return float(re.search(r"About ([\d.]+) mA", text)[1])
+
+
+def test_a_door_wakes_it():
+    b, text, how = told("A mailbox sensor that tells me when mail arrives, battery for a year")
+    y = yaml.load(text, Loose)
+    pin = y["deep_sleep"]["wakeup_pin"]
+    door = next(x for x in y["binary_sensor"] if x["platform"] == "gpio")["pin"]
+    assert y["deep_sleep"]["wakeup_pin_mode"] == "INVERT_WAKEUP" and pin["mode"] == door["mode"] == "INPUT_PULLUP"  # it also wakes when the door closes
+    assert pin["number"] == door["number"] and int(pin["number"][4:]) <= 21 and pin["allow_other_uses"] and door["allow_other_uses"]
+    assert y["deep_sleep"]["sleep_duration"] == "720min" and "seen = seen ||" in text
+    assert b.status == "FEASIBLE" and ma(how) < 1 and "20 times a day" in how
+
+
+def test_something_that_moves_wakes_it():
+    b, text, how = told("A lamp that lights up for 60 seconds when someone walks by, on a battery")
+    assert yaml.load(text, Loose)["deep_sleep"]["wakeup_pin_mode"] == "KEEP_AWAKE" and "deep_sleep.prevent" in text
+    assert rules_of(b)["rule_1"]["trigger_on_initial_state"] is True
+    assert 7 < ma(how) < 30  # dark LEDs still draw something
+
+
+@pytest.mark.parametrize("goal", [
+    "A battery alarm with a button and a door sensor", "a battery door sensor with a relay", "A lamp that turns on when someone walks by at night, on a battery",
+    "a battery lamp", "a battery fan",
+])  # fmt: skip
+def test_what_has_to_be_reachable_doesnt_sleep(goal):
+    _, text, how = told(goal)
+    assert "deep_sleep" not in text and "can't sleep" in how
+
+
+def test_a_timer_sleeps_until_its_time():
+    _, text, how = told("Water the plants every 12 hours for 30 seconds, on a battery")
+    assert yaml.load(text, Loose)["deep_sleep"]["sleep_duration"] == "720min" and ma(how) < 7
+
+
+def test_a_dose_counts_in_full():
+    short, long = (ma(told(f"Water my plants for {s} seconds when the soil is dry, on a battery")[2]) for s in (5, 60))
+    assert long > short + 3
+
+
+def test_the_radio_tells_that_the_door_was_opened():
+    _, text, _ = told("A mailbox sensor with a LoRa radio, on a battery")
+    assert "deep_sleep" in text and '_door_seen).state ? " door=1" : " door=0"' in text

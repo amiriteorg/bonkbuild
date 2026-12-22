@@ -19,7 +19,7 @@ import re
 
 from . import functions as fn
 from .schemas import Also, Rule
-from .vehicles.system import PULSE, Plan, Unit, awake_s, lasts, rule_ok, sleeps
+from .vehicles.system import PULSE, Plan, Unit, awake_s, lasts, nap_min, rule_ok, sleeps, wakes
 
 NOT_NOW = {"pump": 10, "valve": 10, "heater": 0}  # minutes to wait before a dose is repeated while the condition holds
 SECRETS = {  # what the firmware asks for by name, and how the example file explains it
@@ -42,6 +42,10 @@ def _radio(pl: Plan, u: Unit, name: str) -> str:
             f'line = text;'
         for _, _, v, k in _numbers(pl)
     ]
+    for v in pl.units:
+        for k in {"door", "motion", "presence"} & set(v.does):
+            tag, state = f"{k}{v.n if v.of > 1 else ''}", signal(v, k) + ("_seen" if v is wakes(pl) else "")
+            rows.append(f'            line += id({state}).state ? " {tag}=1" : " {tag}=0";')
     every = "60min" if sleeps(pl) else f"{pl.spec.report_every_min or 5:g}min"
     wait = max(5, round(awake_s(pl) - 8)) if sleeps(pl) else 60
     return (f"interval:\n  - interval: {every} # what it measured, over the radio\n    startup_delay: {wait}s\n    then:\n      - sx127x.send_packet:\n     "
@@ -168,7 +172,13 @@ def _head(pl: Plan, name: str, body: dict[str, list[str]], asks: list[str], remo
         s += ["spi:", f"  clk_pin: {c.spi['clk']}", f"  mosi_pin: {c.spi['mosi']}", f"  miso_pin: {c.spi['miso']}", ""]
     if sleeps(pl):
         s += ["deep_sleep:", "  id: nap", f"  run_duration: {awake_s(pl):.0f}s # long enough to measure and to report",
-              f"  sleep_duration: {pl.spec.report_every_min:g}min", ""]  # fmt: skip
+              f"  sleep_duration: {nap_min(pl):g}min"]  # fmt: skip
+        if u := wakes(pl):
+            door = "door" in u.does
+            s += [f"  wakeup_pin: # {'opening or closing the door' if door else 'something that moves'} wakes it",
+                  f"    number: {next(iter(u.pins.values()))}", *(["    mode: INPUT_PULLUP"] if door else []), "    allow_other_uses: true",
+                  f"  wakeup_pin_mode: {'INVERT_WAKEUP' if door else 'KEEP_AWAKE'}"]  # fmt: skip
+        s.append("")
     if "display" in body:
         s.append("font:")
         for font, size in (("text_font", 28 if any("color_screen" in u.part.provides for u in pl.units) else 13), ("paper_font", 20)):
@@ -215,6 +225,13 @@ def _block(pl: Plan, u: Unit, rules: list[Rule]) -> str:
         text = text.replace("<pwm>", how)
     if m := re.search(r"<lines:(\d+)x(\d+)>\n", text):
         text = text.replace(m[0], _screen(pl, int(m[1]), int(m[2])))
+    if u is wakes(pl):
+        text = re.sub(r"pin: (GPIO\d+)\n", r"pin:\n      number: \1\n", text, count=1)
+        text = re.sub(r"(number: GPIO\d+\n)", r"\1      allow_other_uses: true # it wakes the controller too\n", text, count=1)
+        k, what = ("door", "Was opened") if "door" in u.does else ("motion", "Something moved")
+        text += (f'  - platform: template # stays on until it sleeps again, or a short visit would be over before the Wi-Fi is there\n    name: "{what}"\n'
+                 f"    id: {signal(u, k)}_seen\n    lambda: |-\n      static bool seen = false;\n      seen = seen || id({signal(u, k)}).state;\n"
+                 "      return seen;\n")  # fmt: skip
     return text.replace("<id>", u.id).replace("<#>", f" {u.n}" if u.of > 1 else "")
 
 
@@ -383,7 +400,7 @@ def _rule(pl: Plan, n: int, r: Rule) -> str:
     if only:  # once it is on it stays on until the first condition ends, or a lamp that makes the room bright would switch itself off
         test = f"({test}) && (id(rule_{n}).state || ({only}))" if _event(pl, r) else f"({test}) && {only}"
     out = f'binary_sensor:\n  - platform: template\n    name: "{_clean(text)}"\n    id: rule_{n}\n    lambda: |-\n{ready}      return {test};\n'
-    if not (secs and _event(pl, r)):  # a dry soil counts when it starts, a visit that is over doesn't
+    if not (secs and _event(pl, r)) or (w := wakes(pl)) and r.when in w.does:  # a dry soil counts when it starts, a power cut is no visitor
         out += "    trigger_on_initial_state: true\n"
     if r.when not in fn.ON_OFF and not r.when.startswith("own:"):
         out += "    filters:\n      - delayed_on_off: 2s # so it doesn't flicker around the limit\n"

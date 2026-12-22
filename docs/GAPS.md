@@ -43,9 +43,10 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 - What a motor lifts is checked as weight times distance, with half again to spare. Speed, springs, wind and jams aren't. We count on 15 MPa between printed layers in its bracket, and that is our figure.
 - For four of the five servos the bracket's holes are typical, not from that servo's own drawing. Only the FS5103R's are. Hold the servo against the bracket's file before you print.
 - The frame, belts and couplings around a motor are yours.
-- The generated firmware passes `esphome config`, and samples were compiled for the real chip. None has run on one. The tests here only check its structure, because ESPHome isn't installed with them.
+- The generated firmware passes `esphome config`, and samples were compiled for the real chip. None has run on one. One generated rule (dry soil, pump) has run on a computer, with a stand-in sensor and pump. The tests here only check its structure, because ESPHome isn't installed with them.
 - The case is sized from the makers' outer dimensions. Parts sit in shallow corners without screws of their own. It isn't waterproof.
-- Battery life counts the sleep current of the controller and the parts, not the aging or the cold.
+- Battery life counts the sleep current of the controller and the parts, not the aging or the cold. How often a day something happens is our guess, and the running time says which: 20 times for a door or a motion sensor, 6 for a pump.
+- On a battery it sleeps until a door or a motion sensor wakes it, if that is the only thing it waits for. Buttons, keypads, screens, two conditions in one rule and anything you switch yourself keep it awake, and then it lasts days. That a door wakes a sleeping board hasn't been tried on one, so test that first.
 - The LoRa radio sends plain packets without encryption, and the receiver isn't part of the machine.
 - A rule has up to four conditions, all of which must be true, and one action. There is no "or" except a second rule, and nothing learns. A time of day needs Wi-Fi once after every power cut.
 

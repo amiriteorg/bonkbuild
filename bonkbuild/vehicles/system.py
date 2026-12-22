@@ -25,6 +25,12 @@ HEADROOM = 0.8
 WIFI_S = 20  # awake for this long to join the Wi-Fi and report
 PULSE = 3  # seconds a beep or an unlocked door lasts when no time is given
 STAYS = {"servo", "push"}  # what stays where it is without power
+WAKES = {"door", "motion"}  # one wire that says yes or no can wake the controller, if it is on one of the first pins
+WAKE_PIN = 21  # the last pin that works while an ESP32-S3 sleeps
+WAKES_A_DAY = 20  # our guess, and the report says so
+DARK_LED = 1.0  # mA that an addressable LED draws though it is dark. Our guess
+DOSES_A_DAY = 6  # and this one
+NAP_MIN = 720.0  # it reports twice a day even if nothing happened, so you know that the battery isn't empty
 BED_MM = 210
 NOMINAL = {"3V3": 3.3, "5V": 5.0, "12V": 12.0}
 SUN_H = 1.0  # hours of full sun a day we plan with: a gray winter. Ours, not measured
@@ -407,6 +413,12 @@ def _pins(pl: Plan, db: PartsDB) -> None:
     if len(rest) > len(free):
         pl.fail("pins", "Pins", f"It needs {len(want)} pins besides the shared ones. {pl.ctrl.name} has {len(c.gpio)}. Split it into two systems.")
         return
+    if pl.battery:
+        for w in [w for w in rest if WAKES & set(w[0].does)]:
+            if g := next((g for g in free if int(g[4:]) <= WAKE_PIN), None):
+                w[0].pins[w[2]] = g
+                free.remove(g)
+                rest.remove(w)
     for (u, _, p), g in zip(rest, free, strict=False):
         u.pins[p] = g
     if sum(u.part.s.leds > 0 for u in pl.units if u.part.category == "module") > RMT:
@@ -658,16 +670,36 @@ def _check_circuit(d: Draft, pl: Plan) -> None:
 
 def sleeps(pl: Plan) -> bool:
     """Off between reports: only on a battery, and only if nothing has to stay awake."""
-    return bool(pl.battery and pl.spec.report_every_min and pl.spec.report_every_min >= 2 and not _awake(pl))
+    return bool(pl.battery and (wakes(pl) or pl.spec.report_every_min and pl.spec.report_every_min >= 2 and not _awake(pl)))
 
 
-def _awake(pl: Plan) -> list[str]:
-    out = [u.part.name for u in pl.units if u.part.category == "module" and u.part.s.awake]
+def wakes(pl: Plan) -> Unit | None:
+    """The one sensor that wakes it. Not a button, a press can be over before the controller has started."""
+    alert = [u for u in pl.units if u.part.category == "module" and u.part.s.awake]
+    if not pl.battery or len(alert) != 1 or not WAKES & set(alert[0].does) or any(int(g[4:]) > WAKE_PIN for g in alert[0].pins.values()):
+        return None
+    if any(r.also or r.when == "every" for r in pl.spec.rules) or pl.spec.own_parts:  # a second condition isn't measured yet when it wakes
+        return None
+    return alert[0] if not _awake(pl, alert[0]) else None
+
+
+def nap_min(pl: Plan) -> float:
+    """How long it sleeps at most."""
+    if pl.spec.report_every_min:
+        return max(2, pl.spec.report_every_min)
+    return 30 if any(fn.DOES[k].group == "sense" and k not in fn.ON_OFF for u in pl.units for k in u.does if k in fn.DOES) else NAP_MIN
+
+
+def _awake(pl: Plan, waker: Unit | None = None) -> list[str]:
+    out = [u.part.name for u in pl.units if u.part.category == "module" and u.part.s.awake and u is not waker]
     if any(r.when == "clock" for r in pl.spec.rules):
         out.append("the clock")
     if any(r.when == "every" and r.value != pl.spec.report_every_min for r in pl.spec.rules):
         out.append("the timer")
-    held = [r.then for r in pl.spec.rules if not lasts(r) and r.then not in STAYS and not rule_ok(pl.spec, r)]
+    if yours := [k for u in pl.units for k in u.does if k in fn.CAN_DO and k not in {r.then for r in pl.spec.rules}]:
+        out.append(f"what you switch yourself ({fn.label(pl.spec, yours[0]).lower()})")
+    held = [r.then for r in pl.spec.rules if not lasts(r) and r.then not in STAYS and not rule_ok(pl.spec, r)
+            and not (waker and r.when == "motion")]  # it doesn't fall asleep while something moves  # fmt: skip
     out += [f"what it switches ({fn.label(pl.spec, k).lower()})" for k in held]
     return out
 
@@ -681,38 +713,68 @@ def awake_s(pl: Plan) -> float:
     return WIFI_S + max((u.part.s.warmup_s for u in pl.units if u.part.category == "module"), default=0)
 
 
+def _switched(u: Unit) -> bool:
+    return u.part.category == "load" or _is_servo(u) or "lights" in u.does
+
+
 def _duty(pl: Plan, u: Unit) -> float:
-    """Share of the time a load is on. A guess, and the report says which."""
-    if u.part.category != "load" and not _is_servo(u):
-        return 1
+    """Share of the day it is on. A guess, and the report says so."""
     rules = [r for r in pl.spec.rules if r.then in u.does]
-    if not rules:
+    if not _switched(u) or not rules:
         return 1
-    if all(r.seconds for r in rules):
-        return min(1, max(r.seconds for r in rules) / 1800)
-    return 0.25
+    if not all(lasts(r) for r in rules):
+        return 0.25
+    return min(1, sum((lasts(r) or 0) * _times(pl, r) for r in rules) / 86400)
+
+
+def _times(pl: Plan, r: Rule) -> float:
+    """How often a day."""
+    if r.when == "clock":
+        return 1
+    if r.when == "every":
+        return 1440 / (r.value or 60)
+    if (w := wakes(pl)) and r.when in w.does:
+        return WAKES_A_DAY
+    return DOSES_A_DAY if r.then in ("pump", "valve") else 48
 
 
 def average(pl: Plan) -> tuple[float, str]:
     """What it draws from the battery over the day, in mA, and how that comes about."""
     k = {"3V3": 1.0, "BAT": 1.0} | {r: v[2] for r, v in pl.made_from.items()}
     loads = [u for u in pl.units if u.rail]
-    on = sum(u.part.supply.typ_ma * k.get(u.rail, 1) * _duty(pl, u) for u in loads) + pl.ctrl.supply.typ_ma
-    how = f"About {on:.0f} mA on average"
+    duty = {u.id: _duty(pl, u) for u in loads if _switched(u)}
+    work = sum(k.get(u.rail, 1) * (u.part.supply.typ_ma * duty[u.id] + (DARK_LED * u.part.s.leds * (1 - duty[u.id]) if "lights" in u.does else 0))
+               for u in loads if u.id in duty)  # fmt: skip
+    rest = [u for u in loads if u.id not in duty]
+    on = sum(u.part.supply.typ_ma * k.get(u.rail, 1) for u in rest) + pl.ctrl.supply.typ_ma
     if sleeps(pl):
-        period, up = pl.spec.report_every_min * 60, awake_s(pl)
+        nap, up, waker = nap_min(pl), awake_s(pl), wakes(pl)
         gated = bool(pl.ctrl.s.gate)
         idle = pl.ctrl.s.sleep_ma + 0.1 * (len(pl.made_from) - 1) + sum(
-            0 if u.part.category == "load" or gated and any(x.bus == "i2c" for x in u.part.links)
-            else u.part.supply.sleep_ma if u.part.supply.sleep_ma is not None else u.part.supply.typ_ma for u in loads)  # fmt: skip
-        share = min(1, up / period)
-        on = on * share + idle * (1 - share)
-        how = f"About {on:.1f} mA on average, awake for {up:.0f} s every {pl.spec.report_every_min:g} minutes"
-    elif pl.spec.report_every_min and (why := _awake(pl)):
-        how += f". It can't sleep, because {why[0]} has to stay on"
-    if any(_duty(pl, u) < 1 for u in loads):
+            0 if gated and any(x.bus == "i2c" for x in u.part.links)
+            else (u.part.supply.sleep_ma if u.part.supply.sleep_ma is not None else u.part.supply.typ_ma) * k.get(u.rail, 1) for u in rest)  # fmt: skip
+        if waker and "door" in waker.does:
+            idle += 3.3 / 45  # through the controller's own 45 kOhm resistor, as long as the switch is closed
+        share = min(1, up * (1 / (nap * 60) + (WAKES_A_DAY / 86400 if waker else 0)) + max(duty.values(), default=0))  # it stays awake for what it switches
+        on = on * share + idle * (1 - share) + work
+        how = f"About {on:.1f} mA on average, awake for {up:.0f} s every {_long(nap)}"
+        if waker:
+            how = (f"About {on:.2g} mA on average. It sleeps until {'the door moves' if 'door' in waker.does else 'something moves'}, then it is awake for "
+                   f"{up:.0f} s. We assume {WAKES_A_DAY} times a day. It also reports every {_long(nap)}")  # fmt: skip
+    else:
+        on += work
+        how = f"About {on:.0f} mA on average"
+        if why := _awake(pl):
+            how += f". It can't sleep, because {why[0]} has to stay on"
+    if any(x < 1 for x in duty.values()):
         how += ". We assume each load runs only as long as its rule needs"
+        often = {r.then: n for r in pl.spec.rules if r.when not in fn.TIMERS and lasts(r) and (n := _times(pl, r)) != WAKES_A_DAY}
+        how += ": " * bool(often) + ", ".join(f"{fn.label(pl.spec, k).lower()} {n:g} times a day" for k, n in often.items())
     return on, how
+
+
+def _long(minutes: float) -> str:
+    return f"{minutes / 60:g} hours" if minutes >= 120 and minutes % 60 == 0 else f"{minutes:g} minutes"
 
 
 def _check_time(d: Draft, pl: Plan) -> None:

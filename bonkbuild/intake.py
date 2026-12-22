@@ -487,9 +487,11 @@ def _system(t: str, beyond: str | None = None) -> RequirementsSpec:
         every = _minutes(m[1] or "1", m[2])
     elif power in ("battery", "solar") and does and not any(k in does for k in ("screen", "color_screen", "button", "motion", "door", "keypad", "knob",
         "joystick",
-        "position", "presence", "card", "finger", "remote", "word", "camera", "music", "loud", "co", "gas")):
-        every = 30.0
-        said.append("On a battery it sleeps and wakes up every 30 minutes, so it lasts.")
+        "position", "presence", "card", "finger", "remote", "word", "camera", "music", "loud", "co", "gas")) and not {
+            k for k in does if k in CAN_DO} - {r.then for r in rules}:  # what you switch yourself has to be reachable
+        timers = {r.value for r in rules if r.when == "every" and r.value}
+        every = min(timers) if len(timers) == 1 and 2 <= min(timers) <= 1440 and all(r.when == "every" for r in rules) else 30.0
+        said.append(f"On a battery it sleeps and wakes up every {f'{every / 60:g} hours' if every >= 120 else f'{every:g} minutes'}, so it lasts.")
 
     outside = re.search(r"outdoor|outside|garden|field\b|farm|balcony|greenhouse|\broof|chicken|mailbox|letterbox", t)
     if power == "solar":
