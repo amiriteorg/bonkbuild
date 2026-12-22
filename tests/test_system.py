@@ -389,6 +389,8 @@ def test_the_firmware_checks_the_second_condition(made):
     assert "< 50.0f" in text and ">= 1320 ||" in text and "< 360" in text
     assert "and only if" in rule_text(made["hall"].spec, made["hall"].spec.rules[0]) and "between 22:00 and 6:00" in rule_text(made["hall"].spec, made["hall"].spec.rules[1])
     assert "sntp" in text, "a time of day needs a clock"
+    says = {k: next(c.detail for c in made[k].checks if c.id == "rules") for k in ("hall", "lid")}
+    assert "over Wi-Fi" in says["hall"] and "without Wi-Fi" in says["lid"]
 
 
 def test_every_time_of_day_sits_under_one_clock():

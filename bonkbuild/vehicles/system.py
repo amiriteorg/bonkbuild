@@ -566,7 +566,11 @@ def _check_rules(d: Draft, spec: RequirementsSpec) -> None:
     if bad:
         d.check("rules", "mission", "Rules", "WARN", f"Left out of the firmware: {'; '.join(bad)}.")
     elif spec.rules:
-        d.check("rules", "mission", "Rules", "PASS", "All of them are in the firmware. They work without Wi-Fi and without a server.")
+        timed = any(k == "clock" for r in spec.rules for k in (r.when, *(a.when for a in r.also)))
+        how = "They work without Wi-Fi and without a server."
+        if timed:
+            how = "They work without a server. The time of day comes over Wi-Fi, once after every power cut."
+        d.check("rules", "mission", "Rules", "PASS", f"All of them are in the firmware. {how}")
     elif any(f.does in fn.CAN_DO for f in spec.functions):
         d.check("rules", "mission", "Rules", "WARN", "Nothing happens by itself yet. You switch it from its own web page, or you add a rule.")
 
