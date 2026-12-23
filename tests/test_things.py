@@ -143,6 +143,15 @@ def test_standing_up_makes_a_print_weaker():
     assert a.mpa == pytest.approx(b.mpa, rel=0.02) and b.stress > a.stress * 1.5 and "layers" in b.where
 
 
+def test_plastic_is_warned_about_a_load_that_stays():
+    """Between two thirds of the limit and the limit printed plastic gets a warning. Wood doesn't."""
+    load = [{"kg": 0.8 * 15 * (20 * 10**2 / 6) / (98 * 9.81), "held": [0, 0, 5], "pulls": [100, 0, 5]}]  # 80 % of what we load PLA with
+    printed, sawn = ({c.id: c for c in work(drawn({"id": "a", "label": "A", "shapes": [box(100, 20, 10, at=[50, 0, 0])], **kw}, loads=load)).checks}["hold_0"]
+                     for kw in ({}, {"make": "cut", "material": "plywood"}))  # fmt: skip
+    assert printed.status == "WARN" and "above 40 °C" in printed.detail
+    assert "°C" not in sawn.detail
+
+
 def test_what_is_wrong_is_found():
     a = {"id": "a", "label": "A", "shapes": [box(20, 20, 20)]}
     assert status(drawn(a, {"id": "b", "label": "B", "shapes": [box(20, 20, 20)], "at": [[10, 0, 0, 0, 0, 0]]}), "clash").status == "FAIL"

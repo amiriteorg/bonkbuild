@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from bonkbuild.things import water
+from bonkbuild.things.judge import STUFF
 
 HERE = Path(__file__).parent / "measured"
 
@@ -31,3 +32,10 @@ def test_the_drag_of_a_boat(low, high):
     assert n > 90
     assert ratios[n // 2] == pytest.approx(1, abs=0.05)  # neither too high nor too low
     assert ratios[n // 20] > 0.7 and ratios[-1 - n // 20] < 1.3  # nine out of ten
+
+
+def test_we_load_nothing_with_more_than_two_fifths_of_what_broke_it():
+    lines = [x for x in (HERE / "strength.csv").read_text(encoding="utf-8").splitlines() if not x.startswith("#")]
+    for r in csv.DictReader(lines):
+        assert r["mpa"] in r["quote"] and r["url"].startswith("https://doi.org/")
+        assert getattr(STUFF[r["material"]], r["way"]) <= 0.4 * float(r["mpa"]), r

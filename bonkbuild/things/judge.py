@@ -41,6 +41,7 @@ STUFF = {
     "pine": Stuff("Pine", 0.5e-3, 8, 8, 8000, 1.0e-6, "pine"),
 }
 WALL, FILL, FLOW = 1.2, 0.25, 8.0  # printed walls in mm, how full the inside is, mm³ per second
+CREEP = 0.67  # of what we allow. Above that a printed part gets a warning, because plastic gives way slowly under a load that stays
 THIN = 0.8  # mm: two lines of a usual nozzle
 BRIDGE = 12.0  # mm that a printer spans in the air
 SHEET = (2440.0, 1220.0)
@@ -58,6 +59,7 @@ class Beam:
     at: float  # mm from where it is held
     bend: float  # mm
     where: str
+    plastic: bool = False  # it is printed, so it creeps
     pull: float | None = None  # N per screw
 
 
@@ -444,7 +446,8 @@ def _beam(d: Draw, q: Load, made: list[Made]) -> Beam | None:
         limit = min(s.across if ways[id(m)] > 0.7 else s.along for m, _, s in cut)
         bend += moment * lever / ei * long / n
         if worst is None or mpa / limit > worst.stress:
-            worst = Beam(q, force, long, mpa / limit, mpa, x, 0, "across the layers" if any(ways[id(m)] > 0.7 for m, _, _ in cut) else "")
+            worst = Beam(q, force, long, mpa / limit, mpa, x, 0, "across the layers" if any(ways[id(m)] > 0.7 for m, _, _ in cut) else "",
+                         any(m.piece.make == "print" for m, _, _ in cut))  # fmt: skip
     if worst is None:
         return None
     worst.bend = bend
@@ -497,7 +500,10 @@ def _holds(out: list[Check], i: int, b: Beam, q: Load, known: dict[str, float]) 
     text += f" {b.where}. " if b.where else ". "
     text += (f"It would do about {_n(can)} kg." if can < 3 * kg else "That leaves room for more than three times as much.") if ok else (
         f"About {_n(can)} kg is the most. Make it thicker there, shorter, or wider.")
-    _check(out, f"hold_{i}", "physics", f"Holds {_n(kg)} kg", "PASS" if b.stress <= 0.9 else "WARN" if ok else "FAIL", text,
+    easy = b.stress <= (CREEP if b.plastic else 0.9)
+    if ok and not easy and b.plastic:
+        text += " A weight that stays there for months slowly stretches printed plastic, and much faster above 40 °C, as in a car. For that, make it thicker."
+    _check(out, f"hold_{i}", "physics", f"Holds {_n(kg)} kg", "PASS" if easy else "WARN" if ok else "FAIL", text,
            value=round(can, 2), limit=round(kg, 2), unit="kg", requirement=f"load:{i}")
     most = b.arm / (20 if q.how == "arm" else 200)
     if ok:

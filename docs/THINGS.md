@@ -68,6 +68,17 @@ The strengths we count on are our own, low on purpose, and not measured on your 
 | Plywood | 0.65 g/cm³ | 10 MPa | 10 MPa | 6000 MPa |
 | Pine | 0.5 g/cm³ | 8 MPa | 8 MPa | 8000 MPa |
 
+Samples in open papers broke at much more:
+
+| | Broke at | We allow | Paper |
+|---|---|---|---|
+| PLA, printed flat | 55 MPa | 15 MPa | [ems.881254](https://doi.org/10.26701/ems.881254) |
+| PLA, printed upright | 36 MPa | 8 MPa | the same |
+| Pine | 41 to 71 MPa | 8 MPa | [f16020265](https://doi.org/10.3390/f16020265) |
+| Plywood | 64 MPa | 10 MPa | [polym12081796](https://doi.org/10.3390/polym12081796) |
+
+The room between is for bad prints, knots, sharp corners and time. Time matters most for plastic: it slowly stretches under a weight that stays. Papers don't agree how fast. In [one](https://doi.org/10.3390/polym12122962) printed PLA broke within about two hours at 15 MPa, though its numbers look odd to us. In [another](https://doi.org/10.5545/sv-jme.2022.191) it held 20 MPa for three hours at 40 °C and failed fast at 60 °C. So printed parts get a warning above two thirds of what we allow, and PLA isn't for a hot car. For PETG we found no good measurement of upright prints.
+
 A beam is a simple picture. It doesn't see where stress gathers in a corner, how screws pull out, vibration, heat, wind that changes, or years of use. Don't trust it with a person's weight without a careful test.
 
 ### Boats

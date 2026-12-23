@@ -1,0 +1,8 @@
+# What samples broke at, bent or pulled, from open papers. Read on 2026-12-23, each quote is in the paper.
+# material, way, MPa, "quote", paper
+material,way,mpa,quote,url
+pla,along,55.49,"(b) flat 0° 29 1231.4 55.49",https://doi.org/10.26701/ems.881254
+pla,across,35.52,"(c) upright 231 2037.2 35.52",https://doi.org/10.26701/ems.881254
+pla,along,42,"at the level of 42, 36, and 25 MPa for PLA samples with 100% infill density and 0°, 45°, and 90° infill orientations",https://doi.org/10.3390/ma18143262
+pine,along,41,"The MOR was in the range of 41–71 MPa for the yellow pine",https://doi.org/10.3390/f16020265
+plywood,along,64.18,"compared to the Ref (64.18 ± 5.67 MPa) specimens",https://doi.org/10.3390/polym12081796
