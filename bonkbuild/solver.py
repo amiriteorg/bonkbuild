@@ -12,7 +12,7 @@ from typing import Any
 from . import frame, functions
 from .db import PartsDB, default_db
 from .draft import Draft, Made
-from .schemas import Part, Relaxation, RequirementsSpec, VerifiedBuild
+from .schemas import Check, Part, Relaxation, RequirementsSpec, VerifiedBuild
 from .things import build as make
 from .vehicles import fixed_wing, manipulator, multirotor, rover, system
 
@@ -119,7 +119,7 @@ def change_for(d: Draft) -> tuple[dict[str, Any], list[str]] | None:
         if req in _NUMERIC:
             if chk.value is None:
                 return None
-            v = _NUMERIC[req][0](chk.value)
+            v = _NUMERIC[req][0](_carries(c.payload_mass_g, chk) if req == "payload_mass_g" else chk.value)
             if v < FLOOR.get(req, 0):
                 return None
             changes[req] = v
@@ -195,6 +195,26 @@ def relaxations(drafts: list[Draft], limit: int = 4) -> list[Relaxation]:
     return out
 
 
+def _carries(asked: float, chk: Check) -> float:
+    """What it could carry. Some checks say that, others say how heavy it is in all."""
+    assert chk.value is not None
+    return asked - (chk.value - chk.limit) if chk.limit is not None and chk.value > chk.limit else chk.value
+
+
+def _lighter(spec: RequirementsSpec, drafts: list[Draft], db: PartsDB) -> list[Relaxation]:
+    """A load so heavy that everything else fails with it: what is left when it carries only what it can."""
+    asked = spec.constraints.payload_mass_g
+    can = [_carries(asked, c) for d in drafts for c in d.checks if c.status == "FAIL" and c.requirement == "payload_mass_g" and c.value is not None]
+    if not can or (v := _NUMERIC["payload_mass_g"][0](max(can))) <= 0:
+        return []
+    less, text = {"payload_mass_g": v}, _NUMERIC["payload_mass_g"][1].format(v)
+    after = search(apply(spec, less), db)
+    if good := [d for d in after if d.feasible]:
+        return [Relaxation(changes=less, text=text, build_name=max(good, key=score).name)]
+    more = [r for r in relaxations(after, 3) if "payload_mass_g" not in r.changes]
+    return [Relaxation(changes=less | r.changes, text=f"{text} and {_lower(r.text)}", build_name=r.build_name) for r in more]
+
+
 def _far(d: Draft) -> tuple[int, float]:
     """How many things are wrong, and by how much."""
     if not d.blocked:
@@ -228,7 +248,7 @@ def solve(spec: RequirementsSpec, db: PartsDB | None = None, *, exclude: list[st
     good = sorted((d for d in drafts if d.feasible), key=lambda d: -score(d))
     if good:
         return [finish(d, searched=len(drafts)) for d in _diverse(good, limit)]
-    options = relaxations(drafts)
+    options = relaxations(drafts) or _lighter(spec, drafts, db)
     near = [d for d in drafts if not d.blocked] or drafts
     if options:  # show the machine the first suggestion leads to
         first = apply(spec, options[0].changes)

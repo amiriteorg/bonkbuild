@@ -18,7 +18,7 @@ def test_the_full_brief_is_just_out_of_reach(solved):
 
 
 EXTRA = ["outdoor quad carrying 500 g for 12 min, ROS2", "indoor drone under 60 mm for 30 min under $80", "rover at 5 m/s with lidar under $100", "arm lifting 300 g with 60 cm reach",
-         "plane for 5 hours under $250", "swarm of 5 drones with esp-now under 100 mm for 9 minutes under $140"]  # fmt: skip
+         "plane for 5 hours under $250", "swarm of 5 drones with esp-now under 100 mm for 9 minutes under $140", "drone that carries 2 kg", "plane that carries 6 kg", "arm lifting 9 kg", "rover that carries 200 kg"]  # fmt: skip
 
 
 @pytest.mark.parametrize("goal", [*GOALS.values(), *EXTRA])
@@ -111,3 +111,18 @@ def test_rover_runs_out_of_pins_on_the_small_board(db):
     spec = parse_goal("rover with lidar")
     small = [d for d in search(spec, db) if d.part("mcu").id == "seeed_xiao_esp32s3" and d.part("driver").id == "pololu_tb6612" and d.part("encoder") and d.part("lidar")]
     assert small and all(any(c.id == "gpio" and c.status == "FAIL" for c in d.checks) for d in small)
+
+
+@pytest.mark.parametrize("goal", ["drone under 0 dollars", "steel table under $0", "plant watering system under 0 euro", "rover 0 mm wide"])
+def test_a_limit_of_nothing_is_left_out_and_said(goal):
+    spec = parse_goal(goal)
+    c = spec.constraints
+    assert (c.max_budget_usd, c.max_mass_g) == (None, None) and c.max_footprint_mm in (None, 150)
+    assert any("0" in x and "left" in x for x in spec.assumptions_made)
+
+
+def test_a_toy_chassis_isnt_said_to_carry_what_nobody_promised():
+    b = solve(parse_goal("rover that carries 25 kg"))[0]
+    assert b.status == "INFEASIBLE" and any(c.id == "payload" and c.status == "FAIL" for c in b.checks)
+    b = solve(parse_goal("rover that carries 1 kg"))[0]
+    assert b.status == "FEASIBLE" and any(c.id == "payload" and c.status == "WARN" for c in b.checks)

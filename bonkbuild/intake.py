@@ -204,6 +204,7 @@ def parse_goal(text: str) -> RequirementsSpec:
     else:
         opt = "balanced"
 
+    _nothing(c, said)
     missing = [name for name, rx in (LACKS | {SIGHT: NOT_YET[SIGHT]}).items() if re.search(rx, t)]
     if "photography" in tags:
         ask.append("Cameras aren't in the parts list yet. How heavy is yours? Add it as payload.")
@@ -282,6 +283,14 @@ def _beyond(t: str) -> tuple[str, str] | None:
     return None
 
 
+def _nothing(c: dict, said: list[str]) -> None:
+    """A limit of 0 is a slip or a joke. Nothing would ever fit it."""
+    for k, what in (("max_budget_usd", "price"), ("max_footprint_mm", "size"), ("max_mass_g", "weight"), ("min_reach_mm", "reach")):
+        if k in c and c[k] <= 0:
+            del c[k]
+            said.append(f"Nothing has a {what} of 0, so we left that limit out.")
+
+
 def _object(t: str) -> RequirementsSpec | None:
     """A thing to print or saw, if that is all it is: a plant pot that waters itself is a machine."""
     t = ready.plain(t)
@@ -300,6 +309,7 @@ def _object(t: str) -> RequirementsSpec | None:
             said.append("Prices here are in dollars. We read your euro amount as dollars.")
     if "kg" not in wish.own and (m := _heaviest(t)):
         c["max_mass_g"] = m
+    _nothing(c, said)
     return RequirementsSpec(
         vehicle_type="object", environment="outdoor" if re.search(ready.WEATHER, t) else "indoor", constraints=Constraints(**c), fleet_size=many,
         assumptions_made=said, object=wish, unread=leftover(ready.ASIDE.sub(lambda m: " ; " * bool(m), t), used, acts=False),
@@ -541,6 +551,7 @@ def _system(t: str, beyond: str | None = None) -> RequirementsSpec:
         "how strong and how fast it must be"), ("push", "how hard and how far it must push")):
         if k in does and k != "soil" and not _needs(k, t):
             ask.append(f"{DOES[k].label}: {why}? We took the smallest.")
+    _nothing(c, said)
     if "max_budget_usd" not in c:
         ask.append("What is the most it may cost? No limit is set.")
     return RequirementsSpec(
