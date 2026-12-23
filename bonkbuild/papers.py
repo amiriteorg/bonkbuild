@@ -81,12 +81,13 @@ def _openalex(about: list[str], web: Web) -> list[Paper]:
 
 
 def _epmc(about: list[str], web: Web) -> list[Paper]:
-    """It wants all words in one paper, so the last ones go until there are enough papers."""
-    for n in range(min(5, len(about)), 1, -1):
-        what = " AND ".join([f'TITLE_ABS:"{w}"' for w in about[:2]] + [f'"{w}"' for w in about[2:n]])
-        ask = {"query": f"{what} AND OPEN_ACCESS:y AND IN_EPMC:y", "format": "json", "pageSize": 6, "resultType": "core"}
+    """All words in one paper at first. If there are hardly any, those with some of them, and `search` drops what is about something else."""
+    all_ = " AND ".join([f'TITLE_ABS:"{w}"' for w in about[:2]] + [f'"{w}"' for w in about[2:5]])
+    some = " OR ".join(f'TITLE_ABS:"{w}"' for w in about[:7])
+    for what in (all_, f"({some})"):
+        ask = {"query": f"{what} AND OPEN_ACCESS:y AND IN_EPMC:y", "format": "json", "pageSize": 6 if what == all_ else 20, "resultType": "core"}
         got = json.loads(web.get(f"{EPMC}search?{urlencode(ask)}"))["resultList"]["result"]
-        if len(got) >= 2 or n == 2:
+        if len(got) >= 2 or what != all_:
             return [
                 Paper(
                     title=_plain(r["title"]),
@@ -103,8 +104,8 @@ def _epmc(about: list[str], web: Web) -> list[Paper]:
 
 
 def _arxiv(about: list[str], web: Web) -> list[Paper]:
-    for n in dict.fromkeys((min(4, len(about)), min(3, len(about)))):
-        ask = {"search_query": " AND ".join(f'all:"{w}"' for w in about[:n]), "max_results": 6, "sortBy": "relevance"}
+    for how, n in (("AND", 4), ("OR", 7)):
+        ask = {"search_query": f" {how} ".join(f'all:"{w}"' for w in about[:n]), "max_results": 6 if how == "AND" else 20, "sortBy": "relevance"}
         out = []
         for x in re.findall(r"<entry>(.*?)</entry>", web.get(f"{ARXIV}?{urlencode(ask)}").decode("utf-8", "replace"), re.S):
             get = {t: _plain(m[1]) for t in ("id", "title", "summary", "published") if (m := re.search(rf"<{t}[^>]*>(.*?)</{t}>", x, re.S))}
@@ -138,11 +139,21 @@ def search(question: str, web: Web | None = None) -> list[Paper]:
                 found.setdefault(re.sub(r"\W", "", p.title.lower())[:60], p)
     want = [_stem(w) for w in about]
 
-    def fits(p: Paper) -> float:
-        head, body = p.title.lower(), p.abstract.lower()
-        return sum(2 * (w in head) + (w in body) for w in want) + 0.3 * log(1 + p.cited)
+    need = min(3, len(want) // 2 + 1)  # one word in common is chance
 
-    return sorted(found.values(), key=fits, reverse=True)
+    near = [(p, has) for p in found.values() if len(has := _has(want, f"{p.title} {p.abstract}")) >= need]
+    often = Counter(w for _, has in near for w in has)
+
+    def fits(x: tuple[Paper, set[str]]) -> float:
+        p, has = x
+        return sum((1 + (w in _has(want, p.title))) * log(1 + len(near) / often[w]) for w in has) + 0.1 * log(1 + p.cited)
+
+    return [p for p, _ in sorted(near, key=fits, reverse=True)]
+
+
+def _has(want: list[str], text: str) -> set[str]:
+    """Which of the words are in it, from where a word starts: ground isn't in background."""
+    return {w for w in want if re.search(rf"\b{re.escape(w)}", text, re.I)}
 
 
 def browser() -> Web:
@@ -199,7 +210,7 @@ def passages(question: str, papers: list[Paper], most: int = 4) -> list[Passage]
                 if 40 < len(now) <= 2 * LONG and re.search(r"\d", re.sub(r"\[[\d,–\- ]+\]", "", now)):
                     blocks.append((p, now))
                 now = s or ""
-    has = [{w for w in want if w in b.lower()} for _, b in blocks]
+    has = [_has(want, b) for _, b in blocks]
     often = Counter(w for h in has for w in h)
     scored = [Passage(p, b, sum(log(1 + len(blocks) / often[w]) for w in h) + min(4, len(re.findall(r"\d(?:\.\d+)?\s*(?:[a-zµ°%Ω]|/)", b))) * 0.4)
               for (p, b), h in zip(blocks, has, strict=True) if len(h) >= min(2, len(want))]  # fmt: skip

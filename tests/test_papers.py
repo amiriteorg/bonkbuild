@@ -15,7 +15,7 @@ ALEX = {"results": [
      "locations": [], "abstract_inverted_index": {"We": [0], "pulled": [1], "printed": [2], "PLA": [3], "layers": [4], "apart": [5], "at": [6], "22": [7], "MPa.": [8]}},
     {"title": "Cheese", "publication_year": 1999, "doi": None, "cited_by_count": 900, "best_oa_location": None, "locations": [], "abstract_inverted_index": None},
 ]}  # fmt: skip
-EPMC = {"resultList": {"result": [{"title": "PLA parts under load", "pubYear": "2020", "pmcid": "PMC1", "abstractText": "<h4>Aim</h4>We load PLA layers.", "citedByCount": 1},
+EPMC = {"resultList": {"result": [{"title": "PLA parts under load", "pubYear": "2020", "pmcid": "PMC1", "abstractText": "<h4>Aim</h4>We load printed PLA layers.", "citedByCount": 1},
                                   {"title": "Other", "pubYear": "2020", "pmcid": "PMC2", "abstractText": "", "citedByCount": 0}]}}  # fmt: skip
 XML = """<article><front><p>PLA layers 99 MPa in the front matter</p></front><body><sec><title>Results</title>
 <p>Across the layers the printed PLA broke at 28.4&#160;MPa, and along them at 51.2 MPa <xref>[12]</xref>, for five samples each.</p>
@@ -25,7 +25,7 @@ XML = """<article><front><p>PLA layers 99 MPa in the front matter</p></front><bo
 
 ATOM = """<feed><title>arXiv Query</title><entry><id>http://arxiv.org/abs/2101.00001v3</id><title>Strength of printed
   PLA between layers</title><published>2021-01-02T00:00:00Z</published><summary>Again.</summary></entry>
-<entry><id>http://arxiv.org/abs/cond-mat/0102003v1</id><title>PLA gears</title><published>2001-02-03T00:00:00Z</published><summary>Printed &amp; run.</summary></entry></feed>"""
+<entry><id>http://arxiv.org/abs/cond-mat/0102003v1</id><title>PLA gears</title><published>2001-02-03T00:00:00Z</published><summary>Printed in layers &amp; run.</summary></entry></feed>"""
 
 
 class Fake:
@@ -61,11 +61,20 @@ def test_finds_papers_in_both_places_and_the_fitting_ones_first():
     got = papers.search("printed PLA strength between layers", web := Fake())
     assert [p.title for p in got[:2]] == ["Strength of printed PLA between layers", "PLA parts under load"]
     assert got[0].url == "https://arxiv.org/abs/2101.00001" and got[0].read == "https://export.arxiv.org/pdf/2101.00001" and "at 22 MPa." in got[0].abstract
-    assert not any(p.title == "Cheese" for p in got) and len(web.asked) == 3  # nothing to open, so it isn't there
+    assert not {p.title for p in got} & {"Cheese", "Other"} and len(web.asked) == 3  # nothing to open, and nothing about it
     gears = next(p for p in got if p.title == "PLA gears")  # arXiv, and what two of them know is there once
-    assert (gears.read, gears.year, gears.abstract) == ("https://export.arxiv.org/pdf/cond-mat/0102003", 2001, "Printed & run.") and len(got) == 4
-    assert [p.year for p in papers.search("printed PLA layers", Fake(broken=["openalex", "arxiv"]))] == [2020, 2020]
+    assert (gears.read, gears.year, gears.abstract) == ("https://export.arxiv.org/pdf/cond-mat/0102003", 2001, "Printed in layers & run.") and len(got) == 3
+    assert [p.year for p in papers.search("printed PLA layers", Fake(broken=["openalex", "arxiv"]))] == [2020]
     assert papers.search("what is the", Fake()) == []
+
+
+def test_a_paper_with_two_common_words_is_about_something_else(monkeypatch):
+    chia = {"title": "Whole and ground chia seeds", "pubYear": "2026", "pmcid": "PMC3", "abstractText": "The effect of grinding on fatty acids, 2 g.", "citedByCount": 5}
+    near = {"title": "Ground effect on multicopters", "pubYear": "2025", "pmcid": "PMC4", "abstractText": "Thrust grows by 20 % near it.", "citedByCount": 0}
+    monkeypatch.setitem(EPMC, "resultList", {"result": [chia, near]})
+    got = papers.search("ground effect hexacopter thrust", Fake(broken=["openalex", "arxiv"]))
+    assert [p.title for p in got] == ["Ground effect on multicopters"]
+    assert papers._has(["ground", "thrust"], "In the background of thrusters") == {"thrust"}
 
 
 def test_picks_the_passages_with_numbers_and_leaves_out_the_references():
