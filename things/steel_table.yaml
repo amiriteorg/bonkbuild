@@ -40,12 +40,14 @@ thing:
       at: [['l / 2 - 30 - tube / 2', 0, 'h - t - tube', 0, 0, 90], ['30 + tube / 2 - l / 2', 0, 'h - t - tube', 0, 0, 90]]
   loads:
     - {kg: kg, label: A weight in the middle, how: span, piece: long, held: ['30 + tube - l / 2', 'w / 2 - 30 - tube / 2', 'h - t - tube / 2'], pulls: ['l / 2 - 30 - tube', 'w / 2 - 30 - tube / 2', 'h - t - tube / 2']}
+  joins:
+    - {label: Long rail to leg, how: weld, kg: 'kg / 2', arm: '(l - 60 - 2 * tube) / 4', piece: leg, wall: wall, seam: wall, wide: tube, high: tube}
   buy:
     - {name: 'Plastic plug for the end of the tube', n: 4}
     - {name: 'Wood screw 4.5 mm, 15 mm longer than the tube', n: 6, why: Through the frame into the top}
     - {name: 'Primer and paint for steel', why: Bare steel rusts}
   care:
-    - The welds carry the whole load, and we don't check them. Weld all the way around each joint, or have a metal shop do it.
+    - The welds carry the whole load. We checked them as if they go around each joint without a gap or a hole. Practice on scraps first, or have a metal shop do it.
     - Take the top off before you weld, and weld outside or with an extractor. Zinc on galvanized tube gives off poisonous smoke, so take plain steel.
   steps:
     - Tack the two long and the two short rails to the legs, upside down on a flat floor.

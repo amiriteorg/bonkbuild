@@ -127,6 +127,34 @@ class Load(Strict):
     lever: Num | None = Field(None, description="arm on a wall: from those screws down to the lower edge")
 
 
+class Join(Strict):
+    """What holds two pieces together where weight goes through: a group of bolts, or a weld."""
+
+    label: Word = "Joint"
+    how: Literal["bolts", "weld"] = "bolts"
+    kg: Num = Field(description="what weighs on this one joint, across the bolts or along the seam")
+    arm: Num = Field(0.0, description="mm from the joint out to where that weight hangs or stands. It tries to tip the joint open")
+    out: Num = Field(0.0, description="kg that pull the two pieces straight apart")
+    piece: Id = Field(description="the thinner or weaker of the two pieces. Its material counts")
+    wall: Num = Field(description="mm of that piece's wall at the joint")
+    n: Num = Field(1.0, description="bolts: how many there are")
+    d: Num = Field(8.0, description="bolts: the thread in mm, 8 for M8")
+    grade: Literal["4.6", "8.8", "10.9", "a2-70"] = Field("8.8", description="bolts: the class on the head. a2-70 is stainless")
+    top: Num = Field(1.0, description="bolts with an arm: how many of them are pulled")
+    lever: Num | None = Field(None, description="bolts with an arm: mm from the pulled ones to the edge that it tips over")
+    seam: Num = Field(2.0, description="weld: how thick, in mm. No thicker than the wall")
+    high: Num | None = Field(None, description="weld: how long it is on each side, in the direction of the weight")
+    wide: Num = Field(0.0, description="weld: how long it is at the top and at the bottom, 0 if it is only on the sides")
+
+    @model_validator(mode="after")
+    def _whole(self) -> Join:
+        if self.how == "weld" and self.high is None:
+            raise ValueError("a weld in `joins` needs `high`")
+        if self.how == "bolts" and self.arm not in (0, "0") and self.lever is None:
+            raise ValueError("bolts in `joins` with an `arm` need `lever`")
+        return self
+
+
 class Joint(Strict):
     """Where some pieces turn or slide. Drawn where they are, they are at 0."""
 
@@ -395,6 +423,7 @@ class Thing(Strict):
     moves: Annotated[list[Move], Field(max_length=6)] = Field([], description="everything that turns or slides when it is used")
     goals: Annotated[list[Goal], Field(max_length=16)] = []
     loads: Annotated[list[Load], Field(max_length=4)] = []
+    joins: Annotated[list[Join], Field(max_length=8)] = Field([], description="every joint of metal or carbon that carries weight, and bolts through anything")
     open: Annotated[list[Open], Field(max_length=12)] = Field([], description="for something new: everything that isn't proven")
     plan: Annotated[list[Stage], Field(max_length=10)] = Field([], description="for something new: the prototypes, the riskiest question first")
     buy: Annotated[list[Buy], Field(max_length=12)] = []
@@ -423,6 +452,8 @@ class Thing(Strict):
             raise ValueError("a size can't be called way, because moves use that")
         if gone := {x.split(".")[0] for m in self.moves for j in m.joints for x in j.pieces} - {p.id for p in self.pieces}:
             raise ValueError(f"`moves` names pieces that don't exist: {', '.join(sorted(gone))}")
+        if gone := {j.piece for j in self.joins} - {p.id for p in self.pieces}:
+            raise ValueError(f"`joins` names pieces that don't exist: {', '.join(sorted(gone))}")
         return self
 
     def numbers(self, own: dict[str, float] | None = None) -> dict[str, float]:

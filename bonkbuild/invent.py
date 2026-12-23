@@ -24,7 +24,29 @@ from .things import kernel, ready
 from .things.build import _limits
 from .things.circuit import BOARDS, look, pins_h
 from .things.judge import STUFF, work
-from .things.model import Aim, Air, Ask, Buy, Circuit, Concept, Goal, Ground, Heat, Load, Move, Open, Piece, Program, Size, Source, Stage, Thing, Water, Wish
+from .things.model import (
+    Aim,
+    Air,
+    Ask,
+    Buy,
+    Circuit,
+    Concept,
+    Goal,
+    Ground,
+    Heat,
+    Join,
+    Load,
+    Move,
+    Open,
+    Piece,
+    Program,
+    Size,
+    Source,
+    Stage,
+    Thing,
+    Water,
+    Wish,
+)
 from .things.sums import names, value
 
 TRIES = 5
@@ -226,6 +248,8 @@ def wrong(thing: Thing, wish: Wish, first: bool = True, spec: RequirementsSpec |
             out.append(f"{c.label}: {c.detail}{more}")
         elif first and c.status == "WARN" and c.id in WORTH:
             out.append(f"{c.label}: {c.detail}")
+        elif first and c.id == "joins":
+            out.append(f"{c.label}: {c.detail} Put the joints into `joins`.")
     if thing.new and not (thing.open and thing.plan):
         out.append("It is `new`, so `open` and `plan` can't be empty.")
     if not thing.goals and not thing.loads and first:
@@ -552,6 +576,7 @@ class Fix(BaseModel):
     heat: Heat | None = None
     aim: Aim | None = None
     loads: list[Load] | None = Field(None, description="all of them")
+    joins: list[Join] | None = Field(None, description="all of them")
     moves: list[Move] | None = Field(None, description="all of them")
     open: list[Open] | None = Field(None, description="all of them")
     plan: list[Stage] | None = Field(None, description="all of them")
@@ -561,7 +586,7 @@ class Fix(BaseModel):
     stands: bool | None = None
 
 
-WHOLE = ("about", "concept", "water", "air", "ground", "heat", "aim", "loads", "moves", "open", "plan", "buy", "steps", "care", "stands")
+WHOLE = ("about", "concept", "water", "air", "ground", "heat", "aim", "loads", "joins", "moves", "open", "plan", "buy", "steps", "care", "stands")
 
 
 def fixed(thing: Thing, f: Fix) -> Thing:

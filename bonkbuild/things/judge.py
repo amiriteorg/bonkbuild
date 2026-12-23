@@ -13,10 +13,10 @@ from math import atan2, cos, degrees, hypot, radians, sin, tan
 from typing import Any
 
 from ..schemas import Check, Status
-from . import air, ground, heat, kernel, moves, posts, ready, water
+from . import air, ground, heat, joins, kernel, moves, posts, ready, water
 from .draw import Draw, Made
 from .kernel import Poly, Tri
-from .model import Load, Thing, Wish
+from .model import Join, Load, Thing, Wish
 from .sums import value
 
 
@@ -190,6 +190,7 @@ def _judge(d: Draw, wish: Wish) -> Work:
     if thing.stands:
         _stands(checks, [p for p in placed if not p[0].piece.apart], thing, d, known)
         _legs(checks, d, body, totals["grams"])
+    _joins(checks, d)
     for i, c in enumerate(thing.care):
         _check(checks, f"care_{i}", "mission", "Safety", "WARN", c)
 
@@ -589,6 +590,61 @@ def _legs(out: list[Check], d: Draw, made: list[Made], g: float) -> None:
     text += (f"{p.made.piece.label} takes {'more than ten times that' if can > 10 * each else most} before it bends out to the side." if can >= each else
              f"{p.made.piece.label} bends out to the side at about {_n(can)} kg. Make it thicker or shorter, or brace it.")  # fmt: skip
     _check(out, "legs", "physics", "Legs stay straight", "PASS" if can >= each else "FAIL", text, value=round(can, 1), limit=round(each, 1), unit="kg")
+
+
+def _joins(out: list[Check], d: Draw) -> None:
+    """Whether the bolts and welds carry what goes through them."""
+    t = d.thing
+    pieces = {p.id: p for p in t.pieces}
+    for i, j in enumerate(t.joins):
+        p, kg, pull, arm = pieces[j.piece], value(j.kg, d.known), value(j.out, d.known), value(j.arm, d.known)
+        stuff = None if p.make in ("buy", "board") else p.material
+        if kg <= 0 and pull <= 0:
+            continue
+        label, head = f"Holds together: {j.label}", f"{_n(kg)} kg" + (f", {_n(arm)} mm out," if arm else "") if kg > 0 else f"{_n(pull)} kg straight out"
+        head += f" and {_n(pull)} kg straight out" if pull > 0 and kg > 0 else ""
+        if j.how == "weld" and stuff not in joins.WELD:
+            _check(out, f"join_{i}", "physics", label, "FAIL", f"{STUFF[stuff].name if stuff else p.label} can't be welded. Bolt or glue it.")
+            continue
+        if not (said := (_welded if j.how == "weld" else _bolted)(j, d.known, stuff or "", kg * joins.G, pull * joins.G, kg * joins.G * arm)):
+            continue
+        use, what, more, end = said
+        ok, load = use.share <= 1, kg if kg > 0 else pull
+        can = load / use.share
+        room = "That leaves room for more than three times as much." if use.share < 1 / 3 else f"It would do about {_n(can)} kg."
+        text = f"{room} {end}" if ok else f"About {_n(can)} kg is the most, then {use.what} takes more than we allow. {more}"
+        _check(out, f"join_{i}", "physics", label, "PASS" if ok else "FAIL", f"{head} on {what}. {text}", value=round(can, 1), limit=round(load, 1), unit="kg")
+    metal = any(p.make in ("cut", "saw") and p.material in METAL for p in t.pieces)
+    if not t.joins and t.loads and metal and len(t.pieces) > 1:
+        _check(out, "joins", "physics", "Holds together", "UNKNOWN",
+               "This design doesn't say how its metal is joined where the weight goes through, so nothing has checked that.")  # fmt: skip
+
+
+Said = tuple[joins.Use, str, str, str]
+
+
+def _welded(j: Join, known: dict[str, float], stuff: str, aside: float, pull: float, tip: float) -> Said | None:
+    high, wide, seam = value(j.high or 0, known), max(0.0, value(j.wide, known)), min(value(j.seam, known), value(j.wall, known))
+    if min(high, seam) <= 0:
+        return None
+    what = f"a weld {_n(seam)} mm thick, {_n(high)} mm long on each side" + (f" and {_n(wide)} mm at the top and bottom" if wide else "")
+    end = "That counts on a weld without holes or gaps." + (" The heat makes aluminium soft, and that is in the sum." if stuff == "aluminium" else "")
+    return joins.weld(seam, wide, high, aside, pull, tip, stuff), what, "Make it thicker or longer, or bolt a plate over it.", end
+
+
+def _bolted(j: Join, known: dict[str, float], stuff: str, aside: float, pull: float, tip: float) -> Said | None:
+    n, size, top, lever = max(1.0, value(j.n, known)), value(j.d, known), max(1.0, value(j.top, known)), value(j.lever or 0, known)
+    if size <= 0 or tip and lever <= 0:
+        return None
+    worst = pull / n + (tip / lever / top if tip else 0.0)
+    use = joins.bolts(size, j.grade, n, aside, worst, stuff, value(j.wall, known))
+    who = "The one that gets the most" if n > 1 else "It"
+    what = f"{n:.0f} bolt{'s' if n > 1 else ''} M{size:g} of class {j.grade.upper()}"
+    what += f". {who} is pulled with {_n(worst)} N and pushed aside with {_n(aside / n)} N"
+    more = "Take a thicker wall or more bolts, or put a plate on it."
+    if use.what == "the bolt":
+        more = "Take thicker bolts, more of them, or put them further apart."
+    return use, what, more, "Keep each hole at least two bolts away from the edge."
 
 
 def hull2(points: list[Line2]) -> list[Line2]:
