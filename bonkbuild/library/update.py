@@ -6,6 +6,7 @@ import datetime
 import json
 import os
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from inspect import signature
 from pathlib import Path
 
@@ -13,8 +14,9 @@ from .find import folder, forget, mine, read, sources
 from .item import Item
 
 READY = "https://raw.githubusercontent.com/amiriteorg/bonkbuild/library/library/"
-SOURCES = ("standards", "jlc", "pololu", "gobilda", "tmotor", "dynamixel", "apc")
-EVERY = {"pololu": 27, "gobilda": 27, "tmotor": 27}  # days between two visits. These take a page for every part, so once a month is enough. Others: 6
+SOURCES = ("standards", "jlc", "pololu", "gobilda", "tmotor", "dynamixel", "apc", "boards", "gensace", "iflight", "cubemars", "samesky", "servocity")
+# Days between two visits. These take a page for every part, so once a month is enough. Others: 6
+EVERY = dict.fromkeys(("pololu", "gobilda", "tmotor", "gensace", "iflight", "cubemars", "samesky", "servocity"), 27)
 LOSS = 0.7  # a source that suddenly has far fewer parts has changed its pages, so the old list stays
 
 
@@ -32,26 +34,30 @@ def write(id: str, name: str, items: list[Item], out: Path) -> Path:
 
 
 def collect(ids: list[str], out: Path | None = None, keep: Path | None = None, say: Callable[[str], None] = print) -> int:
-    """0 when every source could be read. A source that fails keeps its old list."""
+    """0 when every source could be read. A source that fails keeps its old list. They are read side by side, each at its own slow pace."""
     from .sources import ALL
     from .web import Web
 
     if unknown := set(ids) - set(ALL):
         raise ValueError(f"unknown source: {', '.join(sorted(unknown))}. There are {', '.join(ALL)}")
-    out, bad, web = out or folder(), 0, Web(keep=keep)
-    for id in ids or list(ALL):
-        extra = {"say": say, "folder": keep or mine()}
+    out = out or folder()
+
+    def one(id: str) -> int:
+        extra = {"say": lambda text: say(f"{id}: {text}"), "folder": keep or mine()}
         try:
-            name, items = ALL[id](web, **{k: v for k, v in extra.items() if k in signature(ALL[id]).parameters})
+            name, items = ALL[id](Web(keep=keep), **{k: v for k, v in extra.items() if k in signature(ALL[id]).parameters})
             old = read(out / f"{id}.jsonl")[0]["parts"] if (out / f"{id}.jsonl").exists() else 0
             if len(items) < old * LOSS:
                 raise ValueError(f"only {len(items)} parts, and there were {old}. The pages may have changed")
         except Exception as e:  # one source must not stop the others
             say(f"{id}: kept the old list. {type(e).__name__}: {e}")
-            bad += 1
-            continue
+            return 1
         write(id, name, items, out)
         say(f"{id}: {len(items)} parts")
+        return 0
+
+    with ThreadPoolExecutor(8) as pool:
+        bad = sum(pool.map(one, ids or list(ALL)))
     forget()
     return bad
 

@@ -13,6 +13,7 @@ from math import pi
 from pathlib import Path
 
 from .item import KINDS, Item, amounts
+from .more import CUBE, GENS, IFLIGHT, SAMESKY, SERVOCITY, boards, cubemars, gensace, iflight, samesky, servocity
 from .shops import GO, GOBILDA, TMOTOR, dynamixel, gobilda, plain, tmotor
 from .web import Web
 from .xlsx import rows
@@ -512,6 +513,12 @@ ALL: dict[str, Callable[..., tuple[str, list[Item]]]] = {
     "tmotor": tmotor,
     "dynamixel": dynamixel,
     "apc": apc,
+    "boards": boards,
+    "gensace": gensace,
+    "iflight": iflight,
+    "cubemars": cubemars,
+    "samesky": samesky,
+    "servocity": servocity,
 }
 LINKS = {
     "standards": "https://github.com/gumyr/bd_warehouse",
@@ -521,5 +528,11 @@ LINKS = {
     "tmotor": TMOTOR,
     "dynamixel": "https://emanual.robotis.com/docs/en/dxl/",
     "apc": "https://www.apcprop.com/technical-information/file-downloads/",
+    "boards": "https://github.com/platformio",
+    "gensace": GENS,
+    "iflight": IFLIGHT,
+    "cubemars": CUBE,
+    "samesky": SAMESKY,
+    "servocity": SERVOCITY,
 }
 assert {k for _, k, _ in SUBS} | {k for _, k in CATS} | {k for _, k in GO if k} <= set(KINDS)
