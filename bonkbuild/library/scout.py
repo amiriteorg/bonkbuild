@@ -10,6 +10,7 @@ import html
 import io
 import ipaddress
 import json
+import logging
 import re
 import socket
 import urllib.error
@@ -63,7 +64,11 @@ def text_of(url: str, web: Web) -> str:
             from pypdf import PdfReader
         except ImportError as e:
             raise Refused("reading data sheets needs: pip install 'bonkbuild[agents]'") from e
-        return "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages[:60])
+        logging.getLogger("pypdf").setLevel(logging.CRITICAL)  # it reports every oddity of a file it can read all the same
+        try:
+            return "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages[:60])
+        except Exception as e:  # damaged files break it in many ways, and none of them is ours
+            raise Refused("the PDF can't be read") from e
     raw = re.sub(r"<(script|style)\b.*?</\1>", " ", data.decode("utf-8", "replace"), flags=re.S | re.I)
     # Shops often keep the price in data for search engines, so that counts as part of the page too.
     said = " ".join(re.findall(r"<script[^>]*ld\+json[^>]*>(.*?)</script>", data.decode("utf-8", "replace"), re.S | re.I))

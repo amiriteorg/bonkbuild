@@ -105,3 +105,11 @@ def test_from_the_command_line(monkeypatch, capsys):
     monkeypatch.setattr(papers, "browser", Fake)
     assert cli.main(["papers", "printed PLA strength between layers"]) == 0
     assert "https://europepmc.org/article/PMC/PMC1" in capsys.readouterr().out
+
+
+def test_a_broken_pdf_is_a_page_that_cant_be_read():
+    pytest.importorskip("pypdf")
+    from bonkbuild.library.scout import text_of
+
+    with pytest.raises(Refused, match="can't be read"):
+        text_of("https://example.org/a.pdf", type("W", (), {"get": lambda self, url: b"%PDF-1.4\n1 0 obj <</Type /Catalog /Pages 9 0 R>> endobj\ntrailer <</Root 1 0 R>>"})())
