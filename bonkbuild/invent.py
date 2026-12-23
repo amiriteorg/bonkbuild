@@ -23,10 +23,11 @@ from .things import ready
 from .things.build import _limits
 from .things.circuit import BOARDS, look, pins_h
 from .things.judge import work
-from .things.model import Ask, Circuit, Program, Size, Source, Thing, Wish
+from .things.model import Aim, Ask, Buy, Circuit, Concept, Goal, Load, Open, Piece, Program, Size, Source, Stage, Thing, Water, Wish
+from .things.sums import names
 
 TRIES = 5
-ENOUGH = 720  # seconds. After that a drawing that isn't perfect is better than another try
+ENOUGH = 1200  # seconds. After that a drawing that isn't perfect is better than another try
 
 
 class Need(BaseModel):
@@ -373,6 +374,43 @@ def _used(thing: Thing, c: Circuit | None, facts: list[Source]) -> list[Source]:
     return sorted(facts, key=lambda f: f.id not in use)
 
 
+class Fix(BaseModel):
+    """Only what changes. The rest of the drawing stays."""
+
+    sizes: list[Size] = Field([], description="changed or new ones, whole. The id says which one it replaces")
+    pieces: list[Piece] = Field([], description="changed or new ones, whole, with all their shapes. The id says which one it replaces")
+    goals: list[Goal] = Field([], description="changed or new ones, whole. The label says which one it replaces")
+    asks: list[Ask] = Field([], description="changed answers, by id")
+    gone: list[str] = Field([], max_length=20, description="ids of sizes and pieces and labels of goals that are taken out")
+    about: str | None = Field(None, max_length=400)
+    concept: Concept | None = None
+    water: Water | None = None
+    aim: Aim | None = None
+    loads: list[Load] | None = Field(None, description="all of them")
+    open: list[Open] | None = Field(None, description="all of them")
+    plan: list[Stage] | None = Field(None, description="all of them")
+    buy: list[Buy] | None = Field(None, description="all of them")
+    steps: list[str] | None = Field(None, description="all of them")
+    care: list[str] | None = Field(None, description="all of them")
+    stands: bool | None = None
+
+
+WHOLE = ("about", "concept", "water", "aim", "loads", "open", "plan", "buy", "steps", "care", "stands")
+
+
+def fixed(thing: Thing, f: Fix) -> Thing:
+    """The drawing with the correction in it. A new size goes in front of the first one that uses it."""
+    gone, out = set(f.gone), thing.model_dump()
+    for key, name in (("sizes", "id"), ("pieces", "id"), ("goals", "label"), ("asks", "id")):
+        new = {x[name]: x for x in (y.model_dump() for y in getattr(f, key))}
+        rows = [new.pop(x[name], x) for x in out[key] if x[name] not in gone or x[name] in new]
+        for id, x in new.items():
+            at = next((i for i, r in enumerate(rows) if id in names(r["value"])), len(rows)) if key == "sizes" else len(rows)
+            rows.insert(at, x)
+        out[key] = rows
+    return Thing.model_validate(out | {k: v for k in WHOLE if (v := f.model_dump()[k]) is not None})
+
+
 def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source], circuit: Circuit | None, brief: Shopping, model: Any,
           spec: RequirementsSpec | None) -> Thing:  # fmt: skip
     from pydantic_ai import ModelRetry, RunContext
@@ -382,10 +420,8 @@ def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source
 
     best: list[tuple[int, Thing]] = []
     start = time.monotonic()
-    agent = _agent("draw", Thing, model, examples(), retries=TRIES)
 
-    @agent.output_validator
-    def check(ctx: RunContext[None], thing: Thing) -> Thing:
+    def judged(thing: Thing) -> tuple[Thing, list[str]]:
         first = not best
         thing, bad = fill(thing.model_copy(update={"circuit": None, "program": None, "tuned": None}))
         thing, more = answered(thing, asks, circuit, first)
@@ -403,12 +439,7 @@ def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source
         bad += sums
         if not any(b.startswith("It can't be drawn") for b in bad):
             best.append((len(bad), thing))
-        if bad and ctx.retry < ctx.max_retries and not (best and time.monotonic() - start > ENOUGH):
-            doing.say(f"Drawing it again, because the checks found {len(bad)} mistake{'s' * (len(bad) > 1)}. Try {ctx.retry + 2} of {ctx.max_retries + 1}")
-            raise ModelRetry("The checks found this. Correct it and send the whole drawing again:\n" + "\n".join(f"- {b}" for b in bad[:12]))
-        if not best:
-            raise Unusable("It couldn't draw this so that the shapes work out. Say more about its size and what it must do, and try again.")
-        return min(best, key=lambda x: x[0])[1]
+        return thing, bad
 
     bed = " × ".join(f"{v:g}" for v in wish.printer_mm)
     ask = [told, f"The user's printer: {bed} mm.", f"Parts from the list:\n\n{parts}"]
@@ -419,11 +450,41 @@ def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source
     if circuit:
         ask.append(f"The circuit:\n{circuit.model_dump_json(exclude_defaults=True)}")
     try:
-        return agent.run_sync("\n\n".join(ask)).output
+        now, bad = judged(_agent("draw", Thing, model, examples(), retries=3).run_sync("\n\n".join(ask)).output)
     except UnexpectedModelBehavior as e:
-        if not best:
-            raise Unusable("It didn't send a drawing we can use. Try again, or say it in other words.") from e
-        return min(best, key=lambda x: x[0])[1]
+        raise Unusable("It didn't send a drawing we can use. Try again, or say it in other words.") from e
+
+    for n in range(2, TRIES + 2):
+        if not bad or best and time.monotonic() - start > ENOUGH:
+            break
+        doing.say(f"Correcting the drawing, because the checks found {len(bad)} mistake{'s' * (len(bad) > 1)}. Try {n} of {TRIES + 1}")
+        agent = _agent("draw", Fix, model, CORRECT, retries=2)
+
+        @agent.output_validator
+        def fits_in(ctx: RunContext[None], f: Fix, was: Thing = now) -> Fix:
+            try:
+                fixed(was, f)
+            except ValidationError as e:
+                raise ModelRetry(f"With that the drawing isn't valid any more: {e}") from e
+            return f
+
+        says = "\n".join(f"- {b}" for b in bad[:14])
+        drawing = now.model_dump_json(exclude_defaults=True, exclude={"sources"})
+        try:
+            f = agent.run_sync("\n\n".join([*ask, f"Your drawing:\n{drawing}", f"The checks found this. Correct it:\n{says}"])).output
+        except UnexpectedModelBehavior:
+            break
+        now, bad = judged(fixed(now, f))
+    if not best:
+        raise Unusable("It couldn't draw this so that the shapes work out. Say more about its size and what it must do, and try again.")
+    return min(best, key=lambda x: x[0])[1]
+
+
+CORRECT = """
+This time you get your own drawing back, with what the checks found. Answer with a `Fix`: only what changes, everything else stays as it is.
+Work out each correction with the numbers in the message before you write it. Look at what else hangs on a size before you change it, so that
+nothing new breaks. When two pieces want the same room, move or shorten one by the overlap and 0.3 mm more.
+"""
 
 
 def repaired(thing: Thing, wish: Wish, spec: RequirementsSpec | None = None) -> Thing:

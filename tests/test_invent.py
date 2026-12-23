@@ -115,3 +115,26 @@ def test_a_total_used_too_early_says_where_it_works():
     early = BOX | {"sizes": [BOX["sizes"][0], {"id": "sinks", "label": "Sinks", "value": "all_grams / w"}]}
     thing = Thing.model_validate(early)
     assert "in the `value` of a goal" in invent.wrong(thing, Wish(drawn=thing))[0]
+
+
+def test_a_correction_changes_only_what_it_names():
+    thing = Thing.model_validate(BOX)
+    body = BOX["pieces"][0] | {"shapes": [{"kind": "box", "size": ["w + rim", 40, 20]}]}
+    f = invent.Fix.model_validate({"pieces": [body], "sizes": [{"id": "rim", "label": "Rim", "value": 4}, {"id": "w", "label": "Wide", "value": "50 + rim"}], "gone": ["roller"], "about": "New."})
+    new = invent.fixed(thing, f)
+    assert [s.id for s in new.sizes] == ["rim", "w"] and new.numbers()["w"] == 54  # a size stands above the ones that use it
+    assert [p.id for p in new.pieces] == ["body"] and new.about == "New." and new.goals == thing.goals
+
+
+def test_a_correction_that_breaks_the_drawing_is_sent_back():
+    wide = BOX | {"sizes": [BOX["sizes"][0] | {"value": 100, "min": 100}]}
+    seen, left = [], [wide, {"gone": ["body", "roller"]}, {"sizes": BOX["sizes"]}]
+
+    def reply(messages, info):
+        fields = info.output_tools[0].parameters_json_schema["properties"]
+        seen.append(str(messages[-1]))
+        args = {"parts": []} if "cant" in fields else left.pop(0)
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, args)])
+
+    thing = invent.draw("a box", Wish(), FunctionModel(reply)).drawn
+    assert thing.sizes[0].value == 60 and len(thing.pieces) == 2 and "isn't valid any more" in seen[3]
