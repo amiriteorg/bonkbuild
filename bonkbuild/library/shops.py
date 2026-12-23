@@ -6,6 +6,7 @@ import html
 import re
 import urllib.error
 from collections.abc import Callable
+from typing import Any
 
 from .item import Item, amounts
 from .web import Refused, Web
@@ -163,14 +164,76 @@ def _tmotor(url: str, page: str) -> list[Item]:
     usd = float(price[1]) / (int(many[0][0]) if many else 1) if price and float(price[1]) else None
     slug = url.rsplit("/", 1)[1].removesuffix(".html").lower().replace("_", ".")
     if not kinds:
-        return [_part(slug, name, kind, common, usd, url)] if len(common) > 2 else []
+        own = re.search(r"\d+", common.get("KV", "")) or re.search(r"KV ?(\d+)$", name)
+        tests = _tested(page, own[own.lastindex or 0] if own else None) if kind == "bldc" else {}
+        return [_part(slug, name, kind, common | tests, usd, url)] if len(common) > 2 else []
     here = re.search(r"kv ?(\d+)", name, re.I)
     short = re.sub(r",? ?-?kv ?\d+(?:/\d+)*", "", name, flags=re.I).strip()
     out = []
     for t in kinds:
         same = here is None or here[1] == t["KV"]
         id, kv = re.sub(r"-?kv\d+", "", slug) + f"-kv{t['KV']}", f"{t['KV']} KV"
-        out.append(_part(id, f"{short} {kv}", kind, common | t | {"KV": kv}, usd if same else None, url))
+        out.append(_part(id, f"{short} {kv}", kind, common | t | {"KV": kv} | (_tested(page, t["KV"]) if kind == "bldc" else {}), usd if same else None, url))
+    return out
+
+
+def grid(table: str) -> list[list[str]]:
+    """The cells of a table. What reaches over several rows or columns is there once for each."""
+    out: list[list[str]] = []
+    over: dict[int, tuple[int, str]] = {}
+    for row in re.findall(r"<tr[^>]*>(.*?)</tr>", table, re.S):
+        cells, line = re.findall(r"<t[dh]([^>]*)>(.*?)</t[dh]>", row, re.S), []  # type: ignore[var-annotated]
+        while cells or over.get(len(line), (0, ""))[0] > 0:
+            left, text = over.get(len(line), (0, ""))
+            if left > 0:
+                over[len(line)] = (left - 1, text)
+                line.append(text)
+                continue
+            how, text = cells.pop(0)
+            down, wide = (min(60, int(m[1])) if (m := re.search(rf'{x}=["\'\s]*(\d+)', how)) else 1 for x in ("rowspan", "colspan"))
+            for _ in range(max(1, wide)):
+                over[len(line)] = (down - 1, plain(text))
+                line.append(plain(text))
+        out.append(line)
+    return out
+
+
+BENCH = {"motor": r"type|item", "prop": r"prop", "throttle": r"throttle", "volts": r"voltage", "grams": r"(?:recommended ?)?thrust",
+         "watts": r"(?:input ?)?power", "rpm": r"rpm", "amps": r"current"}  # fmt: skip
+
+
+def bench(page: str) -> list[dict[str, Any]]:
+    """What the maker measured with real propellers: motor and prop in its words, and throttle in %, volts, grams, watts, rpm and amps."""
+    out = []
+    for t in re.findall(r"<table.*?</table>", page.partition("testParameterBox")[2], re.S):
+        rows = grid(t)
+        if rows and len(set(rows[0])) == 1 or len(rows) > 1 and rows[0] == rows[1]:
+            rows = rows[1:]
+        at = {n: i for n, rx in BENCH.items() for i, h in enumerate(rows[0] if rows else []) if re.match(rx, h, re.I)}
+        if set(BENCH) - set(at):
+            continue
+        for r in rows[1:]:
+            try:
+                b: dict[str, Any] = {n: r[i] if n in ("motor", "prop") else float(re.sub(r"[%,\s]|V$", "", r[i])) for n, i in at.items()}
+            except (ValueError, IndexError):
+                continue
+            if 0.85 < b["watts"] / max(0.01, b["volts"] * b["amps"]) < 1.15 and 0.5 < b["grams"] / b["watts"] < 50:  # otherwise the columns are mixed up
+                out.append(b)
+    return out
+
+
+def _tested(page: str, kv: str | None, most: int = 5) -> dict[str, str]:
+    """The bench tests of one winding, short enough to choose by."""
+    runs: dict[tuple[float, str], list[dict[str, Any]]] = {}
+    for b in bench(page):
+        its, m = re.search(r"KV ?(\d+)", b["motor"], re.I), re.search(r"(\d+(?:\.\d+)?)\D{0,3}?[*x×] ?(\d+(?:\.\d+)?)", b["prop"])
+        if m and (not kv or not its or its[1] == kv):
+            runs.setdefault((round(b["volts"] / 3.7) * 3.7, f"{m[1]}x{m[2]} in"), []).append(b)
+    out = {}
+    for (_, prop), rows in list(runs.items())[:most]:
+        rows = sorted(rows, key=lambda b: b["throttle"])
+        some = [rows[0], rows[len(rows) // 2], rows[-1]] if len(rows) > 2 else rows
+        out[f"Measured at {rows[0]['volts']:.3g} V with {prop}"] = ", ".join(f"{b['grams']:.0f} g for {b['watts']:.0f} W" for b in some)
     return out
 
 

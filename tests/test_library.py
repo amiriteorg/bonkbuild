@@ -260,3 +260,20 @@ def test_a_servo_is_a_servo_and_not_what_belongs_to_one():
     assert kind("3-Pos TJC8 Servo Lead (MH-FC, 100mm Length) - 2 Pack") == "cable"
     assert kind("1801 Series Servo Plate (For Large Size Servos)") == "bracket" == kind("Battery Mount for 12V NiMH Nested Battery")
     assert kind("Servo-Driven Gear Rack Kit (27kg Thrust, 60 mm/sec, Dual Gear Rack)") == "actuator"
+
+
+def test_bench_tests_of_a_motor():
+    from bonkbuild.library import shops
+
+    head = "".join(f"<th>{h}</th>" for h in ("Type", "Propeller", "Throttle", "Voltage (V)", "Thrust (g)", "Torque (N*m)", "Current (A)", "RPM", "Power (W)"))
+    rows = [
+        "<td rowspan='2'>M KV170</td><td rowspan='2'>T-MOTOR P17*5.8&rdquo; CF</td><td>40%</td><td>48.1</td><td>900</td><td>0.2</td><td>2.0</td><td>3000</td><td>96</td>",
+        "<td>100%</td><td>47.9</td><td>4,100</td><td>0.9</td><td>18.0</td><td>6100</td><td>862</td>",
+        '<td>M KV340</td><td>P15*5</td><td>50%</td><td>24</td><td>800</td><td>0.2</td><td>3.5</td><td>4000</td><td>84</td>',
+        "<td>M KV340</td><td>P15*5</td><td>60%</td><td>9000</td><td>5</td><td>0.2</td><td>3.5</td><td>4000</td><td>84</td>",
+    ]
+    page = f'testParameterBox"><table><tr>{head}</tr>{"".join(f"<tr>{r}</tr>" for r in rows)}</table>'
+    tests = shops.bench(page)
+    assert [(t["throttle"], t["grams"], t["prop"]) for t in tests] == [(40, 900, "T-MOTOR P17*5.8” CF"), (100, 4100, "T-MOTOR P17*5.8” CF"), (50, 800, "P15*5")]
+    assert shops._tested(page, "170") == {"Measured at 48.1 V with 17x5.8 in": "900 g for 96 W, 4100 g for 862 W"}
+    assert shops._tested(page, "340") == {"Measured at 24 V with 15x5 in": "800 g for 84 W"}
