@@ -17,7 +17,8 @@ from .kernel import Poly
 INK, PALE = "#24313f", "#8a94a0"
 KIND = {"unproven": "Not shown yet", "maker": "Needs a maker with special machines", "law": "Needs approval", "danger": "Can hurt someone"}
 
-STATE = {"met": "worked out", "part": "there is a part for it", "code": "the program does it", "open": "only a test can show it", "unmet": "not met"}
+STATE = {"met": "worked out", "part": "there is a part for it", "code": "the program does it", "open": "only a test can show it", "unmet": "not met",
+         "aim": "what its sizes were improved for"}
 
 
 def files(b: VerifiedBuild) -> dict[str, str]:

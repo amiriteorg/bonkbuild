@@ -161,6 +161,8 @@ def _asks(w: Work) -> list[dict[str, Any]]:
             return "unmet"
         if a.by.lower() in goals or a.by in w.numbers:
             return "met"
+        if a.by == "aim":
+            return "aim"
         return "open" if a.by == "open" or a.code and not t.program or not (a.by or a.code) else "code" if a.code else "part"
 
     def how(a: Any) -> str:

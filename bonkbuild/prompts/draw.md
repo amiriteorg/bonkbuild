@@ -40,7 +40,7 @@ What floats on water:
 - A hull longer than the printer is split across its length, with a wall at each joint that keeps water out. Draw each section standing on that wall, its stations one above the other along z, because it prints best like that, and turn it in `at`: [x, y, z, 0, 90, 0] lays its z along x.
 
 What it must do:
-- Every number the user gave becomes a `goal` with a sum that works it out from the sizes: hours from capacity and power, speed from rpm and wheel, thickness from the layers. `why` says how it was worked out and what was left out. Never write the wanted number itself as the result. If the goal can't be reached, let it fail and say what the best is. Honest numbers matter more than a passed check.
+- Every number the user gave becomes a `goal` with a sum that works it out from the sizes: hours from capacity and power, speed from rpm and wheel, thickness from the layers. `why` says how it was worked out and what was left out. Never write the wanted number itself as the result. If the goal can't be reached, let it fail and say what the best is. Honest numbers matter more than a passed check. A limit you only set yourself to see how good it is gets `target: true`.
 - Whatever carries weight gets a `load`: a person counts as 1.5 times their weight. `held` and `pulls` are points inside the material of the finished thing.
 - `stands: false` for everything that is screwed on, worn, hung up or held in the hand.
 - `care` says what can hurt someone or break. `steps` say how to put it together, one sentence first, then details.

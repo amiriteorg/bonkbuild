@@ -141,6 +141,7 @@ class Goal(Strict):
     unit: Annotated[str, Field(max_length=12)] = ""
     why: Line = Field("", description="the reasoning in plain words, and what was left out of the sum")
     source: Id | None = Field(None, description="the id of the fact the sum rests on")
+    target: bool = Field(False, description="the limit is only what you aim for. Not from the user, and no limit of a part, a fact or physics")
 
     @model_validator(mode="after")
     def _one(self) -> Goal:

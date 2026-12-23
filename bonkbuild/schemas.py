@@ -722,7 +722,7 @@ class Shown(Strict):
     open: list[dict[str, str]] = Field(description="what nobody has shown yet: what, test, kind")
     plan: list[dict[str, str]] = Field(description="prototypes on the way there: title, text, shows")
     concept: dict[str, Any] | None = Field(None, description="the ways that were weighed up, the chosen one and why")
-    asks: list[dict[str, Any]] = Field([], description="every request of the user: words, how, state (met, part, code, open, unmet), and what an expert adds")
+    asks: list[dict[str, Any]] = Field([], description="each request: words, how, state (met, part, code, open, unmet, aim), and what an expert adds")
     sources: list[dict[str, Any]] = Field([], description="what was looked up: says, quote, url, uses, and the day its quote was found on the page")
     circuit: dict[str, Any] | None = Field(None, description="devices and wires")
     program: dict[str, Any] | None = Field(None, description="board, libs, how to use it, and whether it was compiled")

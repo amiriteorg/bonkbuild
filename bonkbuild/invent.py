@@ -157,6 +157,9 @@ def _squash(s: str) -> str:
     return re.sub(r"[^a-z0-9.,]+", " ", s.lower()).strip(" .,")
 
 
+BEST = re.compile(r"\bas \w+ as (?:possible|it gets|you can)\b|\b(?:smallest|lightest|cheapest|longest|quietest|fastest)\b", re.I)
+
+
 def asked(goal: str, asks: list[Ask]) -> list[Ask]:
     """The user's requests. What the model made up is dropped, and every number it left out is put back with the words around it."""
     said = _squash(goal)
@@ -196,6 +199,11 @@ def answered(thing: Thing, asks: list[Ask], circuit: Circuit | None, first: bool
     goals = {g.label.lower() for g in thing.goals}
     for a in asks:
         x = got.get(a.id)
+        if BEST.search(a.words) and not re.search(r"\d", a.words):  # nothing meets or misses that. It is what the sizes are improved for
+            out.append(a.model_copy(update={"by": "aim", "how": x.how if x else ""}))
+            if not thing.aim:
+                bad.append(f"Request `{a.id}`, \"{a.words}\", is what `aim` is for. Fill it in.")
+            continue
         if not x or not (x.by or x.unmet or x.code):
             out.append(a)
             bad.append(f"Request `{a.id}`, \"{a.words}\", has no answer in `asks`.")

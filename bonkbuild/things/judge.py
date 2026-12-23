@@ -169,6 +169,9 @@ def _goal(out: list[Check], i: int, g: Any, known: dict[str, float]) -> None:
     v = value(g.value, known)
     least, most = (None if x is None else value(x, known) for x in (g.at_least, g.at_most))
     ok = (least is None or v >= least * 0.999) and (most is None or v <= most * 1.001)
+    if not ok and g.target:
+        text = f"{_n(v)}{f' {g.unit}' if g.unit else ''}. Our own target was {_n(most if least is None else least)}. {g.why}".strip()
+        return _check(out, f"goal_{i}", "mission", g.label, "WARN", text, value=round(v, 3), unit=g.unit)
     near = ok and (least is not None and v < least * 1.1 or most is not None and v > most * 0.95)
     limit = least if least is not None and v < least else most if most is not None else least
     want = " and ".join(x for x in (least is not None and f"at least {_n(least)}", most is not None and f"at most {_n(most)}") if x)
@@ -315,14 +318,19 @@ def _together(out: list[Check], k: Any, placed: list) -> None:
         both = k.both(placed[i][2], placed[j][2])
         v = 0.0 if k.empty(both) else kernel.volume(k.tris(both))[0]
         if v > 2:
-            clash.append((v, placed[i][0].piece, placed[j][0].piece))
+            clash.append((v, placed[i][0].piece, placed[j][0].piece, k.bounds(both)))
         if v > 0 or k.gap(placed[i][2], placed[j][2], 1.0) < 0.6:
             for x in near[i] | near[j]:
                 near[x] = near[i] = near[i] | near[j]
     if clash:
-        v, a, b = max(clash, key=lambda c: c[0])
-        _check(out, "clash", "mechanical", "Pieces fit together", "FAIL",
-               f"{a.label} and {b.label.lower()} want the same {_n(v / 1000)} cm³.", value=round(v), limit=0, unit="mm³")
+        clash.sort(key=lambda c: -c[0])
+        says = []
+        for _, a, b, q in clash[:3]:
+            wide = [q[r + 3] - q[r] for r in range(3)]
+            r = min(range(3), key=lambda r: wide[r])  # the shortest way out
+            says.append(f"{a.label} and {b.label.lower()} overlap by {max(0.01, wide[r]):.2g} mm in {'xyz'[r]}, around x {(q[0] + q[3]) / 2:.0f}, "
+                        f"y {(q[1] + q[4]) / 2:.0f}, z {(q[2] + q[5]) / 2:.0f} of the finished thing.")  # fmt: skip
+        _check(out, "clash", "mechanical", "Pieces fit together", "FAIL", " ".join(says), value=round(clash[0][0]), limit=0, unit="mm³")
     else:
         _check(out, "clash", "mechanical", "Pieces fit together", "PASS", "No two pieces are in the same place.")
     own = [i for i in range(len(placed)) if not placed[i][0].piece.apart]
@@ -334,10 +342,10 @@ def _together(out: list[Check], k: Any, placed: list) -> None:
     for m, _, s, _ in placed:
         if (home := m.piece.inside) and home in by:
             a, b = k.bounds(s), k.bounds(by[home])
-            far = max(max(b[q] - a[q], a[q + 3] - b[q + 3]) for q in range(3))
+            far, side = max((v, s + "xyz"[q]) for q in range(3) for v, s in ((b[q] - a[q], "-"), (a[q + 3] - b[q + 3], "+")))
             if far > 0.05:
                 _check(out, f"inside_{m.piece.id}", "mechanical", f"{m.piece.label} fits inside", "FAIL",
-                       f"It sticks out by {far:.1f} mm.", value=round(far, 1), limit=0, unit="mm")
+                       f"It sticks out by {far:.1f} mm towards {side}.", value=round(far, 1), limit=0, unit="mm")
 
 
 # ------------------------------------------------------------------------------------------- strength

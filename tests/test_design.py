@@ -330,3 +330,21 @@ def test_only_what_no_wire_joins_has_its_own_ground():
     assert "One ground" not in says([*CAR["wires"], *apart])
     joined = [w | {"pins": [*w["pins"], "radio.TX"]} if w["id"] == "SCL" else w for w in CAR["wires"]]
     assert "`GND` and `R_GND` aren't connected with each other" in says([*joined, *apart])
+
+
+def test_as_small_as_possible_is_neither_met_nor_missed():
+    from bonkbuild.invent import answered
+
+    asks = [Ask(id="a1", words="as small as possible")]
+    t = Thing.model_validate({**BOX, "asks": [{"id": "a1", "words": "x", "unmet": True, "how": "It is 80 mm."}]})
+    assert "`aim` is for" in answered(t, asks, None)[1][0]
+    t, bad = answered(t.model_copy(update={"aim": Aim(value="all_long", label="Length", unit="mm")}), asks, None)
+    b = solve(RequirementsSpec(vehicle_type="object", object=Wish(drawn=t)))[0]
+    assert bad == [] and not [c for c in b.checks if c.id == "ask_a1"] and b.thing.asks[0]["state"] == "aim"
+
+
+def test_a_target_nobody_asked_for_doesnt_stop_it():
+    goal = {"label": "Length", "value": "all_long", "at_most": 45, "unit": "mm", "why": "Small is better."}
+    one = lambda **kw: next(c for c in solve(RequirementsSpec(vehicle_type="object", object=Wish(drawn=Thing.model_validate({**BOX, "goals": [goal | kw]}))))[0].checks if c.id == "goal_0")  # noqa: E731
+    assert one().status == "FAIL"
+    assert one(target=True).status == "WARN" and "Our own target was 45" in one(target=True).detail

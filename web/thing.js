@@ -60,7 +60,7 @@ export const open = (h, b) => (b.thing?.open.length ? [h("h2", {}, "Not proven y
 /** The prototypes on the way to something new. */
 export const plan = (h, b) => (b.thing?.plan.length ? [h("h2", {}, "From idea to thing"), h("ol", { className: "plan-steps" }, b.thing.plan.map((s) => h("li", {}, h("b", {}, s.title), h("p", {}, s.text), s.shows && h("p", { className: "quiet" }, "Then you know: ", s.shows[0].toLowerCase() + s.shows.slice(1))))), h("h2", {}, "Building the first one")] : []);
 
-const STATE = { met: ["PASS", "Worked out"], part: ["PASS", "Has a part"], code: ["PASS", "In the code"], open: ["OPEN", "Needs a test"], unmet: ["FAIL", "Not met"] };
+const STATE = { met: ["PASS", "Worked out"], part: ["PASS", "Has a part"], code: ["PASS", "In the code"], open: ["OPEN", "Needs a test"], unmet: ["FAIL", "Not met"], aim: ["PASS", "Improved"] };
 
 /** Whether there is anything to say about why it is like this. */
 export const reasoned = (t) => !!t && !!(t.asks.length || t.concept || t.sources.length || t.tuned);
