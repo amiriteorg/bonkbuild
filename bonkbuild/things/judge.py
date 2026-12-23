@@ -13,7 +13,7 @@ from math import atan2, cos, degrees, hypot, radians, sin, tan
 from typing import Any
 
 from ..schemas import Check, Status
-from . import air, ground, heat, kernel, moves, ready, water
+from . import air, ground, heat, kernel, moves, posts, ready, water
 from .draw import Draw, Made
 from .kernel import Poly, Tri
 from .model import Load, Thing, Wish
@@ -186,6 +186,7 @@ def _judge(d: Draw, wish: Wish) -> Work:
             _holds(checks, i, beam, q, known)
     if thing.stands:
         _stands(checks, [p for p in placed if not p[0].piece.apart], thing, d, known)
+        _legs(checks, d, body, totals["grams"])
     for i, c in enumerate(thing.care):
         _check(checks, f"care_{i}", "mission", "Safety", "WARN", c)
 
@@ -564,6 +565,21 @@ def _holds(out: list[Check], i: int, b: Beam, q: Load, known: dict[str, float]) 
 
 
 # ------------------------------------------------------------------------------------------- standing
+
+
+def _legs(out: list[Check], d: Draw, made: list[Made], g: float) -> None:
+    """Whether thin legs fold under what they carry. An uneven floor puts all of it on two of them."""
+    under = posts.posts(d.k, made)
+    if not under or not d.thing.loads:
+        return
+    kg = g / 1000 + sum(value(q.kg, d.known) for q in d.thing.loads)
+    each = kg / min(2, sum(p.n for p in under))
+    can, p = min(((p.carries(s.along, s.stiff) / 9.81, p) for p in under if (s := STUFF.get(p.made.piece.material, STUFF["pla"]))), key=lambda c: c[0])
+    on, most = "two of its legs, as on an uneven floor" if sum(p.n for p in under) > 1 else "its only leg", f"about {_n(can)} kg"
+    text = f"With the weight and itself on {on}, each carries {_n(each)} kg. "
+    text += (f"{p.made.piece.label} takes {'more than ten times that' if can > 10 * each else most} before it bends out to the side." if can >= each else
+             f"{p.made.piece.label} bends out to the side at about {_n(can)} kg. Make it thicker or shorter, or brace it.")  # fmt: skip
+    _check(out, "legs", "physics", "Legs stay straight", "PASS" if can >= each else "FAIL", text, value=round(can, 1), limit=round(each, 1), unit="kg")
 
 
 def hull2(points: list[Line2]) -> list[Line2]:

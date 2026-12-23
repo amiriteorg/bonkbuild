@@ -54,6 +54,7 @@ If you can't buy it like this, or nobody knows whether it works, the headline is
 | Making | Fits the printer, walls of at least 0.8 mm, no steep overhangs, bridges up to 12 mm. Boards fit on sheets of 2440 × 1220 mm with 4 mm for the saw |
 | Strength | What carries weight is treated as a beam, held at one end or resting on both |
 | Standing | How far you can tilt it before it falls |
+| Legs | Whether thin upright legs bend out to the side and fold (buckle). They are counted as crooked from the start and free to sway, by the curve c of EN 1993-1-1, with everything on two of them |
 | Your numbers | Each becomes a sum: hours from capacity and power, thickness from the layers |
 | Circuit | Every input gets a voltage it can take, sources can feed what hangs on them, no two outputs on one wire, one common ground, no address twice, only pins that exist and are free on that board |
 | Program | Uses every signal of the circuit, only libraries from known makers, and compiles for that board |
@@ -73,7 +74,7 @@ The strengths we count on are our own, low on purpose, and not measured on your 
 | Steel | 7.85 g/cm³ | 120 MPa | | 210 000 MPa |
 | Aluminium | 2.7 g/cm³ | 60 MPa | | 70 000 MPa |
 
-Plain steel (S235) starts to stay bent at 235 MPa and soft aluminium (6060 T5) at 120 MPa, so half of that is left as reserve. The heat of a weld makes aluminium weaker than that. No check covers how pieces are joined: welds, bolts and rivets carry the load too, and thin walls can buckle.
+Plain steel (S235) starts to stay bent at 235 MPa and soft aluminium (6060 T5) at 120 MPa, so half of that is left as reserve. The heat of a weld makes aluminium weaker than that. No check covers how pieces are joined: welds, bolts and rivets carry the load too, and the walls of a very thin tube can dent before the tube bends. Legs that lean aren't checked for folding.
 
 Samples in open papers broke at much more:
 
