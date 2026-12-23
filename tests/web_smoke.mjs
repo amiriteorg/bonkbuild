@@ -3,6 +3,7 @@
 import { createServer } from "node:http";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
+import { deflateRawSync } from "node:zlib";
 import { close, js, problems, send, until } from "./chrome.mjs";
 
 const root = new URL("../web/", import.meta.url).pathname;
@@ -14,6 +15,24 @@ const web = createServer((q, r) => {
   r.writeHead(200, { ...headers, "Content-Type": types[extname(path)] ?? "application/octet-stream" }).end(readFileSync(path));
 }).listen(0, "127.0.0.1");
 await new Promise((ok) => web.once("listening", ok));
+
+/** A lamp with everything a new design brings along, and a program long enough to break a plain link. */
+function drawnNew() {
+  const pin = (name, does, more = {}) => ({ name, does, ...more }), gnd = pin("GND", "ground");
+  const main = `#include <Arduino.h>
+#include "pins.h"
+void setup() { pinMode(pin::LAMP, OUTPUT); }
+void loop() { digitalWrite(pin::LAMP, millis() / 500 % 2); }
+${"// It blinks.\n".repeat(2800)}`;
+  const drawn = {
+    name: "Lamp", pieces: [{ id: "body", label: "Body", shapes: [{ kind: "box", size: [60, 40, 20] }] }], about: "It blinks.",
+    concept: { options: [{ name: "LED", good: "Small", bad: "Bright" }, { name: "Bulb", good: "Warm", bad: "Hot" }], chosen: "LED", why: "It stays cold." },
+    asks: [{ id: "a1", words: "a lamp", by: "led", how: "An LED." }], sources: [{ id: "f1", says: "An LED needs a resistor.", quote: "needs a resistor", url: "https://example.org/led" }],
+    circuit: { controller: "mcu", board: "rpipicow", devices: [{ id: "mcu", label: "Pico W", pins: [pin("GP5", "out", { high: 3.3, gpio: 5 }), gnd] }, { id: "led", label: "LED", value: "red", pins: [pin("A", "passive"), pin("K", "passive")] }, { id: "r", label: "Resistor", value: "330 Ω", pins: [pin("1", "passive"), pin("2", "passive")] }],
+      wires: [{ id: "LAMP", pins: ["mcu.GP5", "r.1"] }, { id: "LED_A", pins: ["r.2", "led.A"] }, { id: "GND", pins: ["mcu.GND", "led.K"] }] }, program: { main },
+  };
+  return deflateRawSync(JSON.stringify({ g: "A lamp", s: { vehicle_type: "object", object: { drawn } }, o: [] })).toString("base64url");
+}
 
 const at = process.argv[2] ?? `http://127.0.0.1:${web.address().port}/`, text = (id) => `document.getElementById("${id}").textContent`;
 const key = async (k) => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: k, code: k, windowsVirtualKeyCode: { ArrowRight: 39, End: 35, Escape: 27 }[k] }); };
@@ -62,6 +81,10 @@ try {
   await until("a damaged link falls back to the example", `${h1("This can be built")} && document.getElementById("status").textContent.startsWith("That link doesn’t work")`);
   await send("Page.navigate", { url: "about:blank" }); await send("Page.navigate", { url: `${at}#m=${Buffer.from('{"g":"x","s":{"vehicle_type":"boat"}}').toString("base64url")}` });
   await until("and so does one with nonsense in it", `${h1("This can be built")} && document.getElementById("status").textContent.startsWith("That link doesn’t work")`);
+  await send("Page.navigate", { url: "about:blank" }); await send("Page.navigate", { url: `${at}#z=${drawnNew()}` });
+  await until("a long link opens something drawn new", `document.getElementById("machine").textContent.startsWith("Lamp") && !document.getElementById("tab-reasons").hidden && document.querySelectorAll("#reasonsBody .ways tbody tr").length === 2 && document.querySelector("#reasonsBody .fact a")?.textContent === "example.org"`);
+  await until("with its circuit and its program", `document.querySelectorAll("#wiringBody img").length === 2 && document.querySelector("#wiringBody pre")?.textContent.includes("void loop") && document.getElementById("filesBody").textContent.includes("circuit.kicad_sch")`);
+  await until("and its own address is as short", `(async () => { return location.hash.startsWith("#z=") && location.hash.length < 6000; })()`);
   await js(`{ const g = document.getElementById("goal"); g.value = "Robot arm that lifts 30 g <img src=x onerror=alert(1)>"; document.getElementById("goalForm").requestSubmit(); }`);
   await until("typing a new goal works", `document.getElementById("machine").textContent.startsWith("SO-101")`);
   await js(`document.querySelector(".skip").click(); new Promise((ok) => setTimeout(ok, 1500))`);

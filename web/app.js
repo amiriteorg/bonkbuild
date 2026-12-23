@@ -35,7 +35,8 @@ async function solve(req, keep = false) {
     const r = await call({ op: "solve", exclude: state.out, ...req }, say);
     if (mine !== turn) return true;
     Object.assign(state, { spec: r.spec, builds: r.builds, at: 0, files: null });
-    if (!keep && address() !== location.hash) history.pushState(null, "", address());
+    const to = keep ? location.hash : await address(); if (mine !== turn) return true;
+    if (to !== location.hash) history.pushState(null, "", to);
     render(); bonk(); say(r.builds[0].searched ? `Compared ${r.builds[0].searched.toLocaleString("en-US")} machine${r.builds[0].searched > 1 ? "s" : ""}` : "");
     busy(false); // the files can follow, the next goal needn't wait for them
     await loadFiles(mine); return true;
@@ -52,16 +53,26 @@ async function loadFiles(mine = turn) {
 function change(edit) { const s = structuredClone(state.spec); edit(s); s.assumptions_made = state.spec.assumptions_made; state.edited = true; return solve({ spec: s }); }
 
 // The address holds the whole request, so a link opens the same machine and Back undoes a change. It never leaves the browser: servers don't see what follows a #.
-const pack = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-const unpack = (t) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0))));
-const address = () => (state.edited ? `#m=${pack({ g: state.goal, s: state.spec, o: state.out })}` : `#goal=${encodeURIComponent(state.goal)}`);
-const OURS = /^#(goal|m)=(.+)/;
+/** Through a (de)compressor, up to `most` bytes, so that a small link can't grow without end. */
+async function squeeze(bytes, by, most = 3e6) {
+  const from = new Blob([bytes]).stream().pipeThrough(by).getReader(), all = []; let n = 0;
+  for (let r; !(r = await from.read()).done; all.push(r.value)) if ((n += r.value.length) > most) { from.cancel(); throw new Error("too big"); }
+  return new Uint8Array(await new Blob(all).arrayBuffer());
+}
+const bin = (u) => { let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return s; };
+const letters = (u) => btoa(bin(u)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, ""), bytes = (t) => Uint8Array.from(atob(t.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
+async function address() {
+  if (!state.edited) return `#goal=${encodeURIComponent(state.goal)}`;
+  const all = new TextEncoder().encode(JSON.stringify({ g: state.goal, s: state.spec, o: state.out }));
+  return all.length < 3000 ? `#m=${letters(all)}` : `#z=${letters(await squeeze(all, new CompressionStream("deflate-raw")))}`; // something drawn new comes with every shape and its program
+}
+const OURS = /^#(goal|m|z)=(.+)/;
 /** Shows what a link asks for. False when it can't. */
 async function open(hash) {
   try {
     const [, kind, x] = hash.match(OURS);
     if (kind === "goal") { ask(decodeURIComponent(x).slice(0, 2000), true); return true; }
-    const { g, s, o } = unpack(x.slice(0, 90000));
+    const raw = bytes(x.slice(0, 400000)), { g, s, o } = JSON.parse(new TextDecoder().decode(kind === "z" ? await squeeze(raw, new DecompressionStream("deflate-raw")) : raw));
     if (!s) return false;
     Object.assign(state, { goal: String(g).slice(0, 2000), out: [o ?? []].flat().map(String).slice(0, 50), edited: true }); $("goal").value = state.goal;
     return await solve({ spec: s }, true);
@@ -142,7 +153,7 @@ function render() {
   document.title = some ? `${b.name}. Bonkbuild` : "Bonkbuild"; step = -1; stop();
   $("fixes").replaceChildren(...(b.relaxations.length ? [h("p", {}, "Change one of these and it works:"), ...b.relaxations.map((r) => h("button", { type: "button", title: r.build_name, onclick: () => change((s) => { for (const [k, v] of Object.entries(r.changes)) (k in s.constraints ? s.constraints : s)[k] = v; }) }, r.text))] : t || !(beyond || !some && !state.spec.functions.length) ? [] : lost(beyond)));
   numbers(p, new Set(bad.map((x) => x.requirement)));
-  renderParts(b); renderChecks(b); renderOthers(); renderFiles();
+  renderParts(b); renderChecks(b); renderOthers(); renderFiles(); address().then((a) => { state.link = a; }); // ready before anybody asks for it
   state.drawn = draw(b);
   design($("designBody"), h, { spec: state.spec, build: b, onDone: (d) => { if (b !== state.builds[state.at]) return; numbers(d?.physics ?? p, new Set()); state.drawn = draw(b, d); } }).catch((e) => $("designBody").replaceChildren(h("p", { className: "quiet" }, e.message)));
 }
@@ -165,7 +176,7 @@ function numbers(p, miss) {
     ["payload_full_reach_g", "At full stretch", (v) => `${v} g`, "payload_mass_g"], ["payload_half_reach_g", "At half reach", (v) => `${v} g`]];
   $("numbers").replaceChildren(...n.filter(([k]) => p[k]).slice(0, 6).map(([k, t, f, r]) => h("div", { className: miss.has(r) ? "miss" : "" }, h("dt", {}, t + (r && c[r] && r.startsWith("max_b") ? `, limit ${money(c[r])}` : "")), h("dd", {}, f(p[k])))));
 }
-async function copy(button) { try { await navigator.clipboard.writeText(location.origin + location.pathname + address()); button.textContent = "Link copied"; } catch { button.textContent = "Copy it from the address bar"; } setTimeout(() => { button.textContent = "Copy link"; }, 2500); }
+async function copy(button) { try { await navigator.clipboard.writeText(location.origin + location.pathname + state.link); button.textContent = "Link copied"; } catch { button.textContent = "Copy it from the address bar"; } setTimeout(() => { button.textContent = "Copy link"; }, 2500); }
 const listed = (a) => (a.length < 2 ? a[0] ?? "it" : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
 
 /** The 3D view, made the first time it is needed. It keeps clear of the words that lie over it. */
