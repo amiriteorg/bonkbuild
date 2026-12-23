@@ -14,6 +14,9 @@ export function why(c) {
     ?? (c.id.startsWith("whole_") ? "a piece falls apart" : c.id.startsWith("inside_") ? low.replace("fits inside", "doesn’t fit inside") : low);
 }
 
+/** One sentence for each of the first things that fail. The rest is in the checks. */
+export const wrong = (b) => { const bad = b.checks.filter((c) => c.status === "FAIL"); return bad.length ? bad.slice(0, 3).map((c) => `${c.label}: ${c.detail.split(/(?<=\.)\s+(?=[A-Z])/)[0]}`).join(" ") + (bad.length > 3 ? ` And ${bad.length - 3} more.` : "") : ""; };
+
 export const headline = (b, listed) => {
   const bad = [...new Set(b.checks.filter((c) => c.status === "FAIL").map(why))];
   return bad.length ? `Not quite: ${listed(bad.slice(0, 3))}` : b.thing.new ? "New. The sums work out, but nobody has built it" : b.thing.drawn ? "The sums work out. Nobody has built this one yet" : "This can be made";
