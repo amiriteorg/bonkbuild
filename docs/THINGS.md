@@ -60,6 +60,7 @@ If you can't buy it like this, or nobody knows whether it works, the headline is
 | Boats | See below |
 | What flies | See below |
 | What drives | See below |
+| Warmth | How warm the air and the walls of a closed housing get, in the sun too |
 
 The strengths we count on are our own, low on purpose, and not measured on your material:
 
@@ -129,6 +130,17 @@ A drawing names what it stands on, which of those wheels have a motor, how fast 
 | On carpet 4.5 %, on firm earth 5 %, for a wheel of 125 mm | the same wheelchair wheels of about 60 cm: up to 2 and 2.3 %. A small wheel sinks in deeper, so we count one over the root of its size | |
 
 Grass (10 %), gravel (10 %) and sand (25 %), how well rubber grips, and that a motor can do a quarter of what stops it for hours and half of it on a slope are our own figures. Wet leaves and mud aren't in it. Neither are kerbs, holes, braking, how it behaves in a fast curve, and whether it finds its way.
+
+### Warmth in a housing
+
+A drawing says which pieces close the housing, how many watts turn into heat inside, how warm the day is and whether it stands in the sun. Code takes the outside of what is drawn and works out how warm the air inside gets, and whether the walls go soft: 50 °C is our limit for PLA, 65 °C for PETG.
+
+| | Measured by | What we work out |
+|---|---|---|
+| How warm the outside of a small box gets | [a black copper box of 42 × 42 × 15 mm](https://biblio.ugent.be/publication/1999372) with 1 to 8 W in still air. Our formula is theirs, fitted to it | within 5 % |
+| How much heat a plastic cabinet loses | [makers of cabinets](https://cdn.automationdirect.com/static/specs/enclheatingselection.pdf) count with 3.5 W for each m² and degree | 3.3 to 3.6 |
+
+From the air inside to the wall we use the same formula, and nobody measured that for a small printed case here. The sun counts with 800 W/m² on the top, and what a color takes of it is our own figure. Not in it: hot spots, so a chip is warmer than the air around it, wind, fans, and what openings bring.
 
 ## What moves
 

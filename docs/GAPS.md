@@ -36,7 +36,7 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 - None of them has been made. The sums are simple ones, with strengths we chose ([THINGS.md](THINGS.md)).
 - For what a model draws new, only what can be calculated is checked: shapes, weight, printing, simple strength, standing, and the sums the model wrote for your numbers. Whether those are the right sums isn't. Read the "why" under each.
 - "Touch nothing" is a warning, not a mistake, so look at what holds each piece.
-- The circuit of something new is checked wire by wire, but only against what the model wrote about each pin. Where code didn't find the pin names on the maker's page, the page says so. Noise, heat, inrush current and antennas aren't checked.
+- The circuit of something new is checked wire by wire, but only against what the model wrote about each pin. Where code didn't find the pin names on the maker's page, the page says so. Noise, inrush current and antennas aren't checked.
 - Its firmware was compiled at most, never run. The board that joins its parts takes ready modules by cable. It isn't one small board with bare chips on it, as a product from a shop has.
 - Papers are found by words, so a good one with other words is missed. No language model has used them for a drawing yet.
 - A fact counts when its quote is on its page. That doesn't make the page right, or the fact the one that matters.
@@ -44,7 +44,8 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 - The drag of a boat is fitted to yacht hulls. Blunt hulls, wind, waves and planing aren't in it. For what dives, walls and seals aren't checked against the pressure, only the pressure itself is given.
 - Things that fly: thrust, power, balance, slowest speed and climb are worked out and compared with what others measured ([THINGS.md](THINGS.md#things-that-fly)). Steering, spins, flutter, gusts and landing aren't, and no language model has drawn one yet.
 - Things that drive: speed, slope, power and turning are worked out from the drawn wheels ([THINGS.md](THINGS.md#things-that-drive)). No whole robot was measured against it, only motors and wheels one by one, and no language model has drawn one with it yet.
-- Nothing is checked for heat, vibration, wear or loose screws. Moving parts are only checked for the moves the drawing names, one at a time, and no language model has drawn one yet.
+- Warmth in a closed housing is worked out as one average for its air and its walls ([THINGS.md](THINGS.md#warmth-in-a-housing)). Hot spots, fans and openings aren't, and it rests on the watts the drawing names.
+- Nothing is checked for vibration, wear or loose screws. Moving parts are only checked for the moves the drawing names, one at a time, and no language model has drawn one yet.
 - Drawn live with Claude Sonnet: a ramp, a game console, a walking robot, a watch, a wind turbine, a receipt printer and a metronome for the wrist. A lake boat was drawn too and passes since our check was put right. A diving robot was started, and its last drawing still turns over. No other model has drawn one here.
 - Changing a drawing in your own words has only been tried with stand-in models, not with a real one yet.
 - It turns down some goals. Which ones is the model's decision, by a rule in its prompt.

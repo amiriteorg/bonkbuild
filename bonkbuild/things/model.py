@@ -30,7 +30,7 @@ GIVEN = {"g": 9.81, "gap": 0.3, "pla": 15.0, "wood": 10.0}  # g; room around a p
 WET = ("all_draft", "all_deck", "all_gm", "all_drag", "all_lift")  # and what the water does to it: mm, mm, mm, N at its speed, g
 FLIES = ("all_hover", "all_cruise", "all_spare", "all_stall")  # W to hover, W to fly level, full thrust in times its weight, m/s it needs at least
 DRIVES = ("all_drive", "all_fast", "all_climb")  # W to drive on the flat, m/s at full power, degrees it can climb
-WHOLE = ("all_grams", "all_usd", "all_long", "all_wide", "all_high", *WET, *FLIES, *DRIVES)  # what the drawing comes to, for goals
+WHOLE = ("all_grams", "all_usd", "all_long", "all_wide", "all_high", *WET, *FLIES, *DRIVES, "all_warm")  # what the drawing comes to, for goals
 
 
 class Size(Strict):
@@ -163,7 +163,8 @@ class Goal(Strict):
         description="the sum that says what this thing reaches, from the sizes and all_grams, all_usd, all_long, all_wide and all_high of the whole thing. "
         "With `water` also all_draft, all_deck, all_gm in mm and all_drag in N at its speed. With `depth` all_lift: grams it floats up with, below 0 it sinks. "
         "With `air` all_hover and all_cruise: W from the battery to hover and to fly level, all_spare: its full thrust in times its weight, all_stall in m/s. "
-        "With `ground` all_drive: W from the battery to drive on the flat, all_fast: its highest speed in m/s, all_climb: the steepest slope in degrees"
+        "With `ground` all_drive: W from the battery to drive on the flat, all_fast: its highest speed in m/s, all_climb: the steepest slope in degrees. "
+        "With `heat` all_warm: °C of the air in its housing"
     )
     at_least: Num | None = None
     at_most: Num | None = None
@@ -345,6 +346,17 @@ class Ground(Strict):
     steers: bool = Field(False, description="wheels turn to steer it, or it has wheels with rollers. False: the wheels of one side run faster")
 
 
+class Heat(Strict):
+    """For what gets warm in a closed housing: electronics, motors, batteries. Code works out how warm the air in it and its walls get."""
+
+    housing: Annotated[list[Id], Field(min_length=1, max_length=6)] = Field(description="the pieces that close it: body, lid, window")
+    watts: Num = Field(description="what turns into heat in it over half an hour of its hardest use: nearly all its electronics take, and what motors lose")
+    air: Num = Field(30.0, description="°C around it on the warmest day it is used")
+    most: Num = Field(60.0, description="°C the air inside may reach. 45 where a lithium battery is charged, 60 where one is used, 70 for most electronics")
+    sun: bool = Field(False, description="it stands in the sun, also behind a window")
+    sealed: bool = Field(True, description="False: it has openings below and above, so that air goes through")
+
+
 class Option(Strict):
     """One way to build it that was weighed up."""
 
@@ -390,6 +402,7 @@ class Thing(Strict):
     water: Water | None = Field(None, description="only for what floats")
     air: Air | None = Field(None, description="only for what flies")
     ground: Ground | None = Field(None, description="only for what drives with motors")
+    heat: Heat | None = Field(None, description="only for what has electronics, motors or batteries in a housing")
     aim: Aim | None = None
     asks: Annotated[list[Ask], Field(max_length=32)] = Field([], description="every request you were given, with what answers it")
     sources: Annotated[list[Source], Field(max_length=40)] = Field([], description="leave this out, the program fills it in")

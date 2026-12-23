@@ -13,7 +13,7 @@ from math import atan2, cos, degrees, hypot, radians, sin, tan
 from typing import Any
 
 from ..schemas import Check, Status
-from . import air, ground, kernel, moves, ready, water
+from . import air, ground, heat, kernel, moves, ready, water
 from .draw import Draw, Made
 from .kernel import Poly, Tri
 from .model import Load, Thing, Wish
@@ -161,6 +161,8 @@ def _judge(d: Draw, wish: Wish) -> Work:
         totals |= _flies(checks, d, body)
     if thing.ground:
         totals |= _drives(checks, d, body)
+    if thing.heat:
+        totals |= _warms(checks, d, body)
     for i, g in enumerate(thing.goals):
         _goal(checks, i, g, known | {f"all_{q}": v for q, v in totals.items()})
     placed = [(m, i, s, k.tris(s)) for m in made for i, (s, _) in enumerate(m.placed)]
@@ -893,6 +895,45 @@ def _drives(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:
            f"About {watts:.2g} W from the battery at {pace:.2g} m/s on {floor}, without the electronics. Turns, bumps and starts cost more.",
            value=round(watts, 2), unit="W")  # fmt: skip
     return {"drive": watts, "fast": fast, "climb": steep}
+
+
+def _warms(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:
+    """How warm it gets in its housing, and whether that softens the walls."""
+    h, known, k = d.thing.heat, d.known, d.k
+    assert h
+    if gone := set(h.housing) - {p.id for p in d.thing.pieces}:
+        raise ValueError(f"`heat` names no piece that exists: {', '.join(sorted(gone))}")
+    parts = [(m, s) for m in made if m.piece.id in h.housing for s, _ in m.placed]
+    if not parts:
+        raise ValueError("nothing is left of the housing that `heat` names")
+    watts, around, most = value(h.watts, known), value(h.air, known), value(h.most, known)
+    if watts < 0:
+        raise ValueError("`heat` needs `watts` of 0 or more")
+    whole = k.join([s for _, s in parts])
+    b = k.bounds(whole)
+    size = [b[i + 3] - b[i] for i in range(3)]
+    top, *sides = (_area(k.shadow(k.put(whole, way, (0, 0, 0)))) / 1e6 for way in ((0, 0, 0), (90, 0, 0), (0, -90, 0)))
+    area = top * (1 if d.thing.stands else 2) + 2 * sum(sides)
+    printed = [m.piece for m, _ in parts if m.piece.make in ("print", "cut")]
+    stuff = min((p.material for p in printed), key=lambda s: heat.SOFT[s], default=None)
+    solid = sum(kernel.volume(k.tris(s))[0] for m, s in parts if m.piece in printed) / 1e9
+    look = next((p.look for p in printed if p.look), None)
+    box = heat.Box(area, (min(size[0], size[1]) + size[2]) / 1000, min(0.02, solid / (2 * top + 2 * sum(sides))), heat.LEADS[stuff] if stuff else None,
+                   top * heat.TAKES.get(look or "", 0.7))  # fmt: skip
+    warm, wall = box.inside(watts, around, h.sun)
+    where = f"With {watts:.2g} W in it, on a day of {around:.0f} °C{' in the sun' if h.sun else ''}"
+    vents = "" if h.sealed else " Its openings make it cooler than that, and how much isn't worked out."
+    more = " Make it larger, use less power, open it below and above, or lead the heat out through metal."
+    _check(out, "warm", "physics", "Warmth inside", "PASS" if warm <= most - 5 else "WARN" if warm <= most or not h.sealed else "FAIL",
+           f"{where}, the air inside gets about {warm:.0f} °C, and {most:.0f} °C is the limit.{vents}" + ("" if warm <= most - 5 else more)
+           + " Chips are warmer than the air around them.", value=round(warm, 1), limit=round(most, 1), unit="°C")  # fmt: skip
+    if stuff and wall > heat.SOFT[stuff] - 5:
+        soft = heat.SOFT[stuff]
+        _check(out, "soft", "physics", "Walls stay hard", "WARN" if wall <= soft or not h.sealed else "FAIL",
+               f"{where}, its walls get about {wall:.0f} °C.{vents} {STUFF[stuff].name} shouldn't get above {soft:.0f} °C."
+               + (" Print it in PETG, or in white." if stuff == "pla" else " Give it a lighter color or shade."),
+               value=round(wall, 1), limit=soft, unit="°C")  # fmt: skip
+    return {"warm": warm}
 
 
 def _stands(out: list[Check], placed: list, thing: Thing, d: Draw, known: dict[str, float]) -> None:

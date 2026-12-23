@@ -24,7 +24,7 @@ from .things import ready
 from .things.build import _limits
 from .things.circuit import BOARDS, look, pins_h
 from .things.judge import work
-from .things.model import Aim, Air, Ask, Buy, Circuit, Concept, Goal, Ground, Load, Move, Open, Piece, Program, Size, Source, Stage, Thing, Water, Wish
+from .things.model import Aim, Air, Ask, Buy, Circuit, Concept, Goal, Ground, Heat, Load, Move, Open, Piece, Program, Size, Source, Stage, Thing, Water, Wish
 from .things.sums import names, value
 
 TRIES = 5
@@ -205,7 +205,7 @@ def wrong(thing: Thing, wish: Wish, first: bool = True, spec: RequirementsSpec |
 
 
 WORTH = {"loose", "thin", "stands", "floats", "upright", "level", "speed", "wet", "lifts", "balance", "climbs", "clearance", "drives", "pulls", "slope",
-         "turns", "steers"}  # warnings that are worth one more round  # fmt: skip
+         "turns", "steers", "warm", "soft"}  # warnings that are worth one more round  # fmt: skip
 
 
 def _fits(drawn: list[float], real: list[float]) -> bool:
@@ -520,6 +520,7 @@ class Fix(BaseModel):
     water: Water | None = None
     air: Air | None = None
     ground: Ground | None = None
+    heat: Heat | None = None
     aim: Aim | None = None
     loads: list[Load] | None = Field(None, description="all of them")
     moves: list[Move] | None = Field(None, description="all of them")
@@ -531,7 +532,7 @@ class Fix(BaseModel):
     stands: bool | None = None
 
 
-WHOLE = ("about", "concept", "water", "air", "ground", "aim", "loads", "moves", "open", "plan", "buy", "steps", "care", "stands")
+WHOLE = ("about", "concept", "water", "air", "ground", "heat", "aim", "loads", "moves", "open", "plan", "buy", "steps", "care", "stands")
 
 
 def fixed(thing: Thing, f: Fix) -> Thing:
@@ -578,6 +579,8 @@ def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source
             bad.append("It flies, so `air` can't be empty. Fill in its `rotors`, its `wings` if it has any, and the `speed` it flies at with them.")
         if brief.drives and not thing.ground:
             bad.append("It drives, so `ground` can't be empty. Name its wheels and their motors, the `speed` and `slope` it has to manage, and the `floor`.")
+        if first and circuit and not thing.heat and any(p.inside for p in thing.pieces):
+            bad.append("There are electronics in a housing, so fill in `heat`: the pieces of the housing and the watts that turn into heat in it.")
         if first and thing.sizes and not any(s.tune for s in thing.sizes):
             bad.append("No size has `tune: true`. Mark the ones that only engineering decides, so that code can look for better values.")
         sums = wrong(thing, wish.model_copy(update={"drawn": thing, "ready": None}), first, spec)

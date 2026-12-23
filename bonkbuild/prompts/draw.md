@@ -60,6 +60,10 @@ What drives:
 - A free speed of about 1.5 times what is needed leaves room to steer. The driven wheels carry 60 to 80 % of the weight. Two driven wheels and a caster turn on the spot with little force. Four driven wheels far apart along x slide when they turn, and that takes strong motors.
 - `steers` is true when wheels turn to steer, or have rollers. Whether it finds its way or stops in front of things is up to its program and sensors.
 
+What gets warm:
+- Electronics, motors and batteries in a housing get a `heat`: the pieces that close it, and `watts`, what turns into heat inside over half an hour of its hardest use. That is nearly all the electronics take, minus light, sound and motion that leave it, plus what a charger or a motor loses, often 20 to 40 % of what goes in. Code works out how warm the air and the walls get.
+- `sun` is true for everything outdoors and behind a window. PLA goes soft there, so take PETG and white. A sealed box loses little: a small one of 100 × 60 × 30 mm gets about 13 °C warmer than the room with 1 W and about 24 °C with 2 W. If it gets too warm, make it larger, open it below and above (`sealed: false`), or save power.
+
 What it must do:
 - Every number the user gave becomes a `goal` with a sum that works it out from the sizes: hours from capacity and power, speed from rpm and wheel, thickness from the layers. `why` says how it was worked out and what was left out. Never write the wanted number itself as the result. If the goal can't be reached, let it fail and say what the best is. Honest numbers matter more than a passed check. A limit you only set yourself to see how good it is gets `target: true`.
 - Whatever carries weight gets a `load`: a person counts as 1.5 times their weight. `held` and `pulls` are points inside the material of the finished thing.
