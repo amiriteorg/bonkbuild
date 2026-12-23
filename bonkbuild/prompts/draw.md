@@ -50,6 +50,13 @@ What it must do:
 - `stands: false` for everything that is screwed on, worn, hung up or held in the hand.
 - `care` says what can hurt someone or break. `steps` say how to put it together, one sentence first, then details.
 
+What moves:
+- Everything that turns or slides when it is used gets a `move`: a lid, a drawer, a rudder, a wheel, a leg, gears. Draw the pieces where they are at rest. `joints` say what turns or slides around which shaft, and `by` how far: 0 is where it is drawn.
+- `pieces` of a joint lists all it carries, with what is screwed or glued to them. The motor's body stays with what holds it. A piece in two joints, such as a shin on a thigh, is listed in both: its own joint first.
+- Things that move together are joints of one move. Two gears with 24 and 12 teeth: `by: 360` and `by: -720`. For cranks, links and steps write `by` as a sum with `way`, which goes from 0 to 1, with sin, cos, asin, acos and atan2: `30 * sin(360 * way)`. `loop: true` for what goes round.
+- Code follows each move and tells you where something is in the way. Leave room for the whole way, cables and horns included.
+- `gives` is what the motor or spring has at that joint, after the gears, from its data sheet: N·m to turn (1 kg·cm is 0.098 N·m), N to slide. `load` is what it works against besides the weight of its pieces: what the arm lifts, or the share of the robot a leg carries. Code adds the weight of the pieces and says whether it is enough. Plan for half as much again as it needs.
+
 Something new:
 - `new: true` when it can't be bought like this, or when it isn't known whether it works. Draw it as far as it can be drawn today, with parts that exist.
 - Then `open` lists every question that no sum answers, each with the cheapest `test` that settles it and the result that is good enough. `kind` is `maker` if only a factory can make it, `law` if it needs approval, `danger` if someone can get hurt.

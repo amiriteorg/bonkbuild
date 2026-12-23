@@ -197,7 +197,7 @@ def answered(thing: Thing, asks: list[Ask], circuit: Circuit | None, first: bool
     """The requests in the user's words, each with what the drawing says answers it. Also says which have no answer."""
     got, out, bad = {a.id: a for a in thing.asks}, [], []
     things = {x.id for x in [*thing.sizes, *thing.pieces, *(circuit.devices if circuit else [])]}
-    goals = {g.label.lower() for g in thing.goals}
+    goals = {g.label.lower() for g in [*thing.goals, *thing.moves]}
     for a in asks:
         x = got.get(a.id)
         if BEST.search(a.words) and not re.search(r"\d", a.words):  # nothing meets or misses that. It is what the sizes are improved for
@@ -213,7 +213,7 @@ def answered(thing: Thing, asks: list[Ask], circuit: Circuit | None, first: bool
         if x.unmet or x.code and not x.by:
             continue
         if x.by.lower() not in goals and x.by not in things and x.by != "open":
-            bad.append(f"Request `{a.id}`: `{x.by}` isn't the label of a goal or the id of a size, a piece or a device.")
+            bad.append(f"Request `{a.id}`: `{x.by}` isn't the label of a goal or a move, or the id of a size, a piece or a device.")
         elif first and re.search(r"\d", a.words) and x.by in {p.id for p in thing.pieces if p.make in ("print", "cut")}:
             bad.append(f"Request `{a.id}`, \"{a.words}\", has a number. Answer it with a goal that works it out, not with a piece.")
     return thing.model_copy(update={"asks": out}), bad
