@@ -7,6 +7,10 @@ on:
   schedule:
     - cron: "17 3 * * 1"
   workflow_dispatch:
+    inputs:
+      sources:
+        description: Read these now, such as `standards apc`. Empty reads what is due
+        default: ""
 
 permissions:
   contents: read
@@ -32,7 +36,9 @@ jobs:
           fi
       - name: read what is due
         id: read
-        run: bonkbuild library update --read --due || echo "failed=yes" >> "$GITHUB_OUTPUT"
+        env:
+          SOURCES: ${{ inputs.sources }}
+        run: bonkbuild library update --read $SOURCES --due || echo "failed=yes" >> "$GITHUB_OUTPUT"
       - name: the lists still make sense
         run: pytest -q tests/test_library.py
       - name: publish
