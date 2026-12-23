@@ -167,8 +167,10 @@ def _index() -> tuple[dict[str, list[tuple[str, float]]], dict[str, float]]:
     """word -> [(part, weight)], and how rare each word is."""
     where: dict[str, dict[str, float]] = {}
     for i in shelf().values():
+        what, _, use = i.name.partition(" for ")
         texts = (
-            (i.name, 3.0),
+            (what, 3.0),
+            (use, 1.0),  # a case for a camera isn't a camera
             (KINDS[i.kind][0], 1.5),
             (i.maker, 1.5),
             (" ".join(i.specs.values()), 0.6),
@@ -185,6 +187,9 @@ def _index() -> tuple[dict[str, list[tuple[str, float]]], dict[str, float]]:
 
 def asked(q: str) -> tuple[list[tuple[str, str, float, float]], str]:
     """[(what, how, from, to)] and the words that are left. `how` is most, least, near or in."""
+    # People leave the cm out of a servo's torque, or put a space in it.
+    q = re.sub(r"(?<=\d) ?kgf?[ ./*-]cm\b", " kg·cm", q, flags=re.I)
+    q = re.sub(r"(?<=\d) ?kg(?= servo\b)|(?<=\d) ?kg(?=[\s,]*$)" if re.search(r"\bservo", q, re.I) else r"(?!)", " kg·cm", q, flags=re.I)
     out, rest = [], q
     for m in _ASKED.finditer(q.lower()):
         unit = "$" if m[1] else m[4]

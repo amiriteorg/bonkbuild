@@ -78,7 +78,7 @@ def test_a_price_limit_is_kept():
     assert all(i.usd is None or i.usd <= 30 for i in f.find("servo under $30", limit=20))
 
 
-@pytest.mark.parametrize("q", ["camera module", "vibration motor", "thermal printer module", "E-ink display 2.9 inch", "time machine core"])
+@pytest.mark.parametrize("q", ["peltier cooler", "vibration motor", "thermal printer module", "E-ink display 2.9 inch", "time machine core"])
 def test_what_the_list_doesnt_have_isnt_called_a_match(q):
     assert not any(f.fits(fit, says) for _, fit, says in f.rated(q))
 
@@ -238,3 +238,25 @@ def test_a_page_that_cant_be_checked_gets_a_second_try(home, monkeypatch):
     got = scout.scout(["motor 900 KV", "thermal printer"], "claude-code", Pages(x2216=PAGE, tp58="nothing here", good="TP58 printer. Voltage: 5 V"))
     assert [i.name for i in got] == ["Volt X2216 motor", "Tiny printer TP58"] and len(asked) == 2
     assert "the quotes aren't on it" in asked[1] and "motor 900 KV" not in asked[1]
+
+
+def test_what_is_for_a_part_comes_after_the_part():
+    top = [i.name for i in f.find("camera", limit=4)]
+    assert all("Camera" in n for n in top) and not any(" for " in n for n in top)
+
+
+def test_torque_the_way_people_write_it():
+    for q in ("servo 25 kg cm", "25 kg/cm servo", "servo 25 kg·cm", "25kg servo", "waterproof servo 25 kg"):
+        assert [(w, round(a, 2)) for w, _, a, _ in f.asked(q)[0]] == [("Nm", 2.45)], q
+    assert f.asked("servo for an arm of 2 kg and 30 cm")[0][0][0] == "g" and f.asked("load cell 5 kg")[0][0][0] == "g"
+
+
+def test_a_servo_is_a_servo_and_not_what_belongs_to_one():
+    from bonkbuild.library import shops
+
+    page = lambda name: GOBILDA.replace(re.search(r'<h1 class="productView-title">.*?</h1>', GOBILDA, re.S)[0], f'<h1 class="productView-title">{name}</h1>')  # noqa: E731
+    kind = lambda name: shops._gobilda("https://www.gobilda.com/x/", page(name)).kind  # noqa: E731
+    assert kind("2000 Series Dual Mode Servo (25-2, Torque)") == "servo"
+    assert kind("3-Pos TJC8 Servo Lead (MH-FC, 100mm Length) - 2 Pack") == "cable"
+    assert kind("1801 Series Servo Plate (For Large Size Servos)") == "bracket" == kind("Battery Mount for 12V NiMH Nested Battery")
+    assert kind("Servo-Driven Gear Rack Kit (27kg Thrust, 60 mm/sec, Dual Gear Rack)") == "actuator"

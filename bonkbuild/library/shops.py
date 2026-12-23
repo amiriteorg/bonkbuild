@@ -42,6 +42,13 @@ GO = [  # words in its category or name: our kind, the first that fits. What isn
     (r"screw|bolt", "screw"),
     (r"slide|linear (?:rail|guide|motion)|shock|spring", "other"),
 ]
+FOR = [  # named after what it is for, not after what it is
+    (r"chassis kit", "other"),
+    (r"\b(?:mount|case|tray) for\b|battery tray|smart dock|servo (?:pattern )?plate|servo stand|servoblock|connector clip", "bracket"),
+    (r"servo lead|travel reverser", "cable"),
+    (r"gear rack kit", "actuator"),
+    (r"servo to shaft|servo-mount winch", "hub"),
+]
 
 
 def plain(s: str) -> str:
@@ -83,6 +90,9 @@ def _gobilda(url: str, page: str) -> Item | None:
         if k and v and len(v) <= 100 and not re.search(r"formula|^ip$", k, re.I):
             specs.setdefault(k[:48], v)
     kind = next((k for text in (name.lower(), path) for rx, k in GO if re.search(rx, text)), "")
+    kind = next((k for rx, k in FOR if re.search(rx, name.lower())), kind)
+    if kind == "servo" and not any("torque" in k.lower() for k in specs) and "servo size" not in map(str.lower, specs):
+        kind = "other"  # something that tests or steers servos
     if not name or len(specs) < 2 or not kind:
         return None
     price = re.search(r'product:price:amount" content="([\d.]+)"', page)
