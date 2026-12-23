@@ -69,7 +69,7 @@ Code puts the drawn hull into water, slice by slice, until it pushes away as muc
 - how deep it sits and how much stays above the water,
 - whether it stays upright: how far its weight is below the point it swings around, and how far it can be tipped before it stops coming back,
 - whether it floats level,
-- the drag at its speed: friction by the ITTC 1957 line, waves by a rough curve of our own, so it can be off by half.
+- the drag at its speed: friction by the ITTC 1957 line, waves by a curve fitted to 1018 towing tank measurements of 70 yacht hulls ([Caprace](https://doi.org/10.17632/gw23dgzn6h.4), CC BY 4.0). On hulls left out of the fit, nine of ten results were between 24 % too low and 20 % too high, and the worst was half of what was measured. Those hulls are smooth and pointed. A box needs more. Above a Froude number of 0.8 the curve rests on two hulls.
 
 Water gets into a hollow through any opening wider than 12 mm that is under water. Smaller ones count as sealed around a shaft or a cable.
 

@@ -595,7 +595,8 @@ def _floats(out: list[Check], d: Draw, made: list[Made]) -> water.Float | None:
         limit = (f"A hull this long runs easily up to {own:.1f} m/s. Beyond that it climbs its own bow wave and needs far more power." if fast
                  else f"A hull with a waterline of {f.long:.0f} mm runs easily up to {own:.1f} m/s.")  # fmt: skip
         _check(out, "speed", "physics", f"Goes {v:.2g} m/s", "WARN" if fast else "PASS",
-               f"The water holds it back with about {push:.2g} N, so {push * v:.2g} W have to reach the water. {limit} The drag is a rough sum.",
+               f"The water holds it back with about {push:.2g} N, so {push * v:.2g} W have to reach the water. {limit} "
+               "On hulls that others measured, this sum was mostly within 25 %. A blunt one needs more.",
                value=round(v, 2), limit=round(own, 2), unit="m/s")
     return f
 

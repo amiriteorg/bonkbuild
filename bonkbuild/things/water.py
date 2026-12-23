@@ -4,7 +4,8 @@ The hull is cut into level slices from its keel up. What a slice keeps out of th
 into. Adding slices until they weigh as much as the whole thing gives the waterline, and from there come the usual figures of a ship: where the
 buoyancy pushes, how it changes when it heels, and how long and wide the waterline is.
 
-Friction follows the ITTC 1957 line. What waves take is a coarse curve over the Froude number, so the drag can be off by half.
+Friction follows the ITTC 1957 line. What waves take is a curve fitted to 1018 towing tank measurements of yacht hulls, by how slender the hull is
+(tests/measured/hulls.csv). On hulls left out of the fit, nine of ten results were between 24 % too low and 20 % too high.
 """
 
 from __future__ import annotations
@@ -17,8 +18,11 @@ from .kernel import Poly
 
 FRESH, SALT = 0.998e-3, 1.025e-3  # g per mm³
 NU = 1.14e-6  # m²/s, fresh water at 15 °C
-WAVES = [(0.0, 0.0), (0.2, 0.0008), (0.25, 0.0012), (0.3, 0.002), (0.35, 0.0035), (0.4, 0.006), (0.45, 0.0095), (0.5, 0.012), (0.6, 0.011), (0.8, 0.008),
-         (1.2, 0.005)]  # fmt: skip
+WAVES = [  # Froude number, drag per 1000 of its weight when its waterline is 5.5 times the cube root of its volume, and how much slender helps
+    (0.0, 0.0, 0.0), (0.1, 0.088, 0.0), (0.15, 0.154, 0.0), (0.2, 0.497, 0.0), (0.25, 1.24, 0.0), (0.3, 3.01, 0.1), (0.35, 6.23, 0.2), (0.4, 17.2, 0.67),
+    (0.45, 39.1, 1.14), (0.5, 64.9, 1.52), (0.55, 83.8, 1.91), (0.6, 98.0, 1.78), (0.65, 104.0, 1.65), (0.7, 109.0, 1.53), (0.8, 114.0, 1.29),
+    (1.15, 205.0, 1.17),
+]  # fmt: skip
 SLICES = 48
 SHAFT = 12.0  # mm. A smaller hole in the hull is there for a shaft or a cable, and gets sealed
 TILTS = (10, 20, 30, 45, 60, 75, 90, 120, 150)
@@ -46,11 +50,12 @@ class Float:
         long = self.long / 1000
         if speed <= 0 or long <= 0:
             return 0.0
-        rub = 0.075 / (log10(max(2e4, speed * long / NU)) - 2) ** 2 * 1.25
+        rub = 0.075 / (log10(max(2e4, speed * long / NU)) - 2) ** 2
         fn = min(self.froude(speed), WAVES[-1][0])
-        slim = min(2.5, max(0.3, (6 / (self.long / max(1.0, self.sunk) ** (1 / 3))) ** 2))
-        wave = next(b + (c - b) * (fn - a) / (d - a) for (a, b), (d, c) in zip(WAVES, WAVES[1:], strict=False) if fn <= d) * slim
-        return 0.5 * 998 * speed**2 * self.wet * 1e-6 * (rub + wave)
+        a, b = next((a, b) for a, b in zip(WAVES, WAVES[1:], strict=False) if fn <= b[0])
+        pull, helps = (a[i] + (b[i] - a[i]) * (fn - a[0]) / (b[0] - a[0]) for i in (1, 2))
+        slender = self.long / max(1.0, self.sunk) ** (1 / 3)
+        return 0.5 * 998 * speed**2 * self.wet * 1e-6 * rub + 998 * 9.81 * self.sunk * 1e-9 * pull / 1000 * (5.5 / slender) ** helps
 
 
 def _area(p: Poly) -> float:
