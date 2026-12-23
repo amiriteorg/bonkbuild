@@ -91,7 +91,7 @@ def test_a_site_that_asks_for_time_gets_it():
 def test_one_call_at_a_time_for_a_site_and_a_break_after_too_many():
     from concurrent.futures import ThreadPoolExecutor
 
-    web, now, most, calls = Web(wait=0, again=(), rest=60, offered={"https://a.org/": 0.0}), [0], [0], []
+    web, now, most, calls = Web(wait=0, again=(), rest=60, offered={"https://a.org/": 0.01}), [0], [0], []
 
     def read(url, to):
         now[0] += 1
