@@ -21,9 +21,9 @@ thing:
       make: cut
       material: plywood
       shapes:
-        - {kind: box, size: ['w - 2 * t', 'min(60, h - 2 * t - 2)', t]}
+        - {kind: box, size: ['w - 2 * t', 'min(60, space - 1)', t]}
         - {do: cut, kind: cylinder, d: 4.5, h: 't + 2', at: ['-w * 0.33', 0, -1], mirror: x}
-      at: [[0, 'd / 2', 'h - t - min(60, h - 2 * t - 2) / 2', 90, 0, 0]]
+      at: [[0, 'd / 2', 'h - t - min(60, space - 1) / 2', 90, 0, 0]]
   loads:
     - {kg: 'kg / n', label: One full shelf, how: span, piece: shelf, spread: true, held: ['t - w / 2', 0, 't / 2'], pulls: ['w / 2 - t', 0, 't / 2']}
   buy:

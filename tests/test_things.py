@@ -187,6 +187,22 @@ def test_every_suggestion_works(kw):
         assert solve(apply(s, r.changes))[0].status == "FEASIBLE", r.text
 
 
+@pytest.mark.parametrize("ready_, own", [("gear", {"hole": 100}), ("table", {"l": 300, "leg": 120}), ("vase", {"h": 40, "foot": 20, "t": 8}), ("spacer", {"out": 4})])
+def test_what_cant_be_drawn_says_which_size_to_change(ready_, own):
+    s = spec(ready=ready_, own=own)
+    b = solve(s)[0]
+    assert "can't be drawn" in b.summary and b.relaxations
+    for r in b.relaxations:
+        assert solve(apply(s, r.changes))[0].status == "FEASIBLE", r.text
+        assert "instead of" in r.text
+
+
+def test_the_strip_of_a_wall_shelf_ends_above_the_next_shelf():
+    for own in ({"n": 8}, {"n": 6, "h": 260}, {"n": 1, "h": 60}):
+        w = work(Wish(ready="wall_shelf", own=own))
+        assert not [c.detail for c in w.checks if c.id == "clash" and c.status == "FAIL"], own
+
+
 def test_boards_dont_overlap_on_the_sheet():
     for _, _, cuts in sheets([("a", "plywood", (600, 300, 18), 9), ("b", "plywood", (300, 700, 18), 5), ("c", "plywood", (90, 90, 18), 20)]):
         for i, (_, x, y, w, h, _) in enumerate(cuts):

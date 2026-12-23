@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from math import ceil, floor, log, log10
 from typing import Any
 
@@ -36,7 +37,8 @@ def solve(spec: RequirementsSpec) -> VerifiedBuild:
     try:
         b = judge(spec)
     except ValueError as e:  # a size the user set can make a shape impossible
-        return VerifiedBuild(status=NEVER, name=thing_of(spec.object).name, vehicle_type="object", spec=spec, summary=f"This can't be drawn: {e}.")
+        return VerifiedBuild(status=NEVER, name=thing_of(spec.object).name, vehicle_type="object", spec=spec, summary=f"This can't be drawn: {e}.",
+                             relaxations=_back(spec))
     if b.status == NEVER:
         b.relaxations = _changes(spec, b)
     return b
@@ -294,6 +296,43 @@ def _changes(spec: RequirementsSpec, b: VerifiedBuild, limit: int = 4) -> list[R
     return out + _allow(b)
 
 
+def _back(spec: RequirementsSpec, limit: int = 4) -> list[Relaxation]:
+    """For what can't be drawn: each size the user set, as near to what they set as it still works. If one isn't enough, all of them."""
+    assert spec.object
+    own, sizes = spec.object.own, {s.id: s for s in thing_of(spec.object).sizes}
+
+    def works(sizes_: dict[str, float]) -> VerifiedBuild | None:
+        try:
+            b = judge(spec.model_copy(update={"object": spec.object.model_copy(update={"own": sizes_})}))
+        except ValueError:
+            return None
+        return b if b.status == "FEASIBLE" else None
+
+    def change(b: VerifiedBuild, ids: Iterable[str]) -> Relaxation:
+        assert b.spec.object
+        text = " and ".join(_say(b, sizes[i], own[i], back=True) for i in ids)
+        return Relaxation(changes={"object": b.spec.object.model_dump(mode="json")}, text=text, build_name=b.name)
+
+    out = []
+    for i, wanted in own.items():
+        if i not in sizes or not (b := works({k: v for k, v in own.items() if k != i})) or not b.thing:
+            continue
+        fine = next(x.value for x in b.thing.sizes if x.id == i)
+        far = wanted
+        for _ in range(5):
+            v = _nice((fine + far) / 2, sizes[i].whole)
+            if sizes[i].only or v in (fine, far):
+                break
+            if then := works(own | {i: v}):
+                b, fine = then, v
+            else:
+                far = v
+        out.append((abs(log(max(fine, 0.01) / max(wanted, 0.01))), change(b, [i])))
+    if not out and len(own) > 1 and (b := works({})):
+        return [change(b, [i for i in own if i in sizes])]
+    return [r for _, r in sorted(out, key=lambda x: x[0])[:limit]]
+
+
 def _allow(b: VerifiedBuild) -> list[Relaxation]:
     """The limit itself, when nothing else is wrong."""
     bad = [c for c in b.checks if c.status == "FAIL"]
@@ -310,9 +349,12 @@ def _allow(b: VerifiedBuild) -> list[Relaxation]:
     return [Relaxation(changes={bad[0].requirement: v}, text=say[bad[0].requirement].format(v), build_name=b.name)]
 
 
-def _say(b: VerifiedBuild, s: Size, v: float) -> str:
+def _say(b: VerifiedBuild, s: Size, v: float, back: bool = False) -> str:
+    """A change in words: to `v` from what `b` has, or `back` from `v` to what `b` has."""
     assert b.thing
     now = next(x.value for x in b.thing.sizes if x.id == s.id)
+    if back:
+        now, v = v, now
     if s.whole and (s.min, s.max) == (0, 1):
         return f"{s.label}: {'on' if v else 'off'}"
     unit = f" {s.unit}" if s.unit else ""
