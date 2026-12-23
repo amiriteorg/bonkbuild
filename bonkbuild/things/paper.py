@@ -11,7 +11,7 @@ from .. import program
 from ..case import stl
 from ..schemas import VerifiedBuild
 from . import circuit
-from .judge import KERF, SHEET, STUFF, Work, _bar, bars, sheets, work
+from .judge import KERF, SHEET, STUFF, Work, _bar, bars, plank, sheets, work
 from .kernel import Poly
 from .model import Circuit
 
@@ -35,8 +35,10 @@ def files(b: VerifiedBuild) -> dict[str, str]:
         elif m.piece.make == "board":
             out[f"{m.piece.id}.kicad_pcb"] = outline(w.flats[m.piece.id], m.size[2], m.piece.label)
     if good and any(m.piece.make == "cut" for m in w.made):
-        out["cutting.svg"], out["cutting.csv"] = cutting(w), cut_list(b)
-    if good and any(m.piece.make == "saw" for m in w.made):
+        out["cutting.csv"] = cut_list(b)
+        if _layout(b):
+            out["cutting.svg"] = cutting(w)
+    if good and _on_bars(w):
         out["sawing.csv"] = saw_list(w)
     if c := w.thing.circuit:
         out["circuit.svg"] = circuit.drawing(c, b.name)
@@ -161,7 +163,7 @@ def shopping(b: VerifiedBuild) -> str:
         w.writerow([f"{name} filament", f"{g:.0f} g", "", "", ""])
     for name, t, _ in _layout(b):
         w.writerow([f"{name} {t:g} mm, {SHEET[0]:.0f} × {SHEET[1]:.0f} mm", 1, "", "", "See cutting.svg"])
-    if b.spec.object and any(p.make == "saw" for p in b.thing.pieces):
+    if b.spec.object:
         for kind, on in _on_bars(work(b.spec.object)):
             w.writerow([kind, f"{sum(v + KERF for _, v in on) / 1000:.2f} m", "", "", f"{len(on)} pieces, see sawing.csv"])
     for x in b.thing.buy:
@@ -192,12 +194,12 @@ def saw_list(w: Work) -> str:
 
 
 def _on_bars(w: Work) -> list:
-    return bars([(m.piece.id, _bar(m), max(m.size), len(m.placed)) for m in w.made if m.piece.make == "saw"])
+    return bars([(m.piece.id, _bar(m), max(m.size), len(m.placed)) for m in w.made if m.piece.make == "saw" or plank(m.piece, m.size)])
 
 
 def _layout(b: VerifiedBuild) -> list:
     assert b.thing
-    return sheets([(p.id, p.material, p.size, p.n) for p in b.thing.pieces if p.make == "cut"])
+    return sheets([(p.id, p.material, p.size, p.n) for p in b.thing.pieces if p.make == "cut" and not plank(p, p.size)])
 
 
 # -------------------------------------------------------------------------------------- drawings
@@ -255,7 +257,7 @@ def drawing(w: Work, name: str) -> str:
 def cutting(w: Work) -> str:
     """Every sheet with its boards on it, and the size of each board."""
     names = {m.piece.id: m.piece.label for m in w.made}
-    pages = sheets([(m.piece.id, m.piece.material, m.size, len(m.placed)) for m in w.made if m.piece.make == "cut"])
+    pages = sheets([(m.piece.id, m.piece.material, m.size, len(m.placed)) for m in w.made if m.piece.make == "cut" and not plank(m.piece, m.size)])
     k, tall = 0.4, SHEET[1] * 0.4 + 60
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SHEET[0] * k + 40:.0f} {tall * len(pages) + 20:.0f}" font-family="system-ui,sans-serif">',
          '<rect width="100%" height="100%" fill="#fff"/>']  # fmt: skip

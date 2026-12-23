@@ -111,3 +111,15 @@ def test_a_listed_tube_brings_its_price(monkeypatch):
     assert any("Draw it hollow" in t for t in invent.wrong(solid, Wish(drawn=solid), first=False))
     steel = invent.fill(tube(material="steel", part="t"))[0]
     assert any("made of carbon" in t for t in invent.wrong(steel, Wish(drawn=steel), first=False))
+
+
+def test_pine_comes_as_boards_by_length_and_not_as_sheets():
+    b = judge(RequirementsSpec(vehicle_type="object", object=Wish(ready="table")))
+    f = paper.files(b)
+    assert "pine 60 × 60 mm" in f["sawing.csv"] and "Leg" in f["sawing.csv"]
+    assert "Leg" not in f["cutting.svg"] and "Top" in f["cutting.svg"]
+    assert "pine 60 × 60 mm" in f["shopping.csv"] and "pine 60 mm, 2440" not in f["shopping.csv"]
+    bed = judge(RequirementsSpec(vehicle_type="object", object=Wish(ready="garden_bed", own={"l": 3600})))
+    assert bed.status == "FEASIBLE" and "cutting.svg" not in paper.files(bed)  # nothing in it is a sheet
+    wide = Thing.model_validate({"name": "Board", "pieces": [{"id": "a", "label": "A", "make": "cut", "material": "pine", "shapes": [{"kind": "box", "size": [900, 400, 18]}]}]})
+    assert check(work(Wish(drawn=wide)), "sheet").status == "PASS" and "bar" not in {c.id for c in work(Wish(drawn=wide)).checks}  # glued up, sold as a panel

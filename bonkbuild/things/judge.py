@@ -6,6 +6,7 @@ distance) and a shape that resists it. The worst slice decides. That is beam the
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
 from itertools import combinations
@@ -50,7 +51,8 @@ THIN = 0.8  # mm: two lines of a usual nozzle
 BRIDGE = 12.0  # mm that a printer spans in the air
 SHEET = (2440.0, 1220.0)
 KERF = 4.0
-BAR, SHORT = 6000.0, 2000.0  # mm, the lengths that metal and carbon are sold in
+BAR, SHORT, PLANK = 6000.0, 2000.0, 4000.0  # mm, the lengths that metal, carbon and pine are sold in
+WIDE = 250.0  # mm. Wider pine is glued from strips and sold as a panel
 Line2 = tuple[float, float]
 
 
@@ -305,7 +307,7 @@ def _over(k: Any, m: Made) -> float:
 
 
 def _boards(out: list[Check], made: list[Made]) -> None:
-    cuts = [m for m in made if m.piece.make == "cut"]
+    cuts = [m for m in made if m.piece.make == "cut" and not plank(m.piece, m.size)]
     if big := [m for m in cuts if max(m.size[:2]) > SHEET[0] or min(m.size[:2]) > SHEET[1]]:
         _check(out, "sheet", "mechanical", "Fits a sheet", "FAIL",
                f"{big[0].piece.label} is {_mm(big[0].size)}. A usual sheet is {SHEET[0]:.0f} × {SHEET[1]:.0f} mm.")
@@ -318,27 +320,36 @@ def _boards(out: list[Check], made: list[Made]) -> None:
 
 
 def _bars(out: list[Check], made: list[Made]) -> None:
-    sawn = [m for m in made if m.piece.make == "saw"]
+    sawn = [m for m in made if m.piece.make == "saw" or plank(m.piece, m.size)]
+    label = "Comes out of a bar" if any(m.piece.make == "saw" for m in sawn) else "Boards long enough"
     if not sawn:
         return
     if m := next((m for m in sawn if max(m.size) > whole(m.piece.material)), None):
         stuff, most = STUFF[m.piece.material].name, whole(m.piece.material) / 1000
-        return _check(out, "bar", "mechanical", "Comes out of a bar", "FAIL",
+        return _check(out, "bar", "mechanical", label, "FAIL",
                       f"{m.piece.label} is {max(m.size):.0f} mm long. {stuff} is sold in {most:.0f} m, so join it from two.")
     plan = bars([(m.piece.id, _bar(m), max(m.size), len(m.placed)) for m in sawn])
     each = {k: sum(k == q for q, _ in plan) for k, _ in plan}
-    _check(out, "bar", "mechanical", "Comes out of a bar", "PASS",
-           f"It takes {' and '.join(f'{n} × {whole(k) / 1000:.0f} m of {k}' for k, n in each.items())}, with {KERF:.0f} mm for every saw cut.")
+    takes = [f"{n} × {whole(k) / 1000:.0f} m of {k}" for k, n in each.items()]
+    _check(out, "bar", "mechanical", label, "PASS",
+           f"It takes {', '.join(takes[:-1]) + ' and ' * (len(takes) > 1) + takes[-1]}, with {KERF:.0f} mm for every saw cut.")
 
 
 def whole(kind: str) -> float:
     """How long a bar is in the shop."""
-    return SHORT if kind.startswith("carbon") else BAR
+    return SHORT if kind.startswith("carbon") else PLANK if kind.startswith("pine") else BAR
+
+
+def plank(p: Any, size: Sequence[float]) -> bool:
+    """Whether a piece is sawn off a board of pine that is already as wide and as thick as it."""
+    return p.make == "cut" and p.material.lower() == "pine" and sorted(size)[1] <= WIDE
 
 
 def _bar(m: Made) -> str:
     """What to ask for in the shop. The weight of a meter tells how thick its wall is."""
     (a, b, long), stuff = sorted(m.size), STUFF[m.piece.material]
+    if m.piece.material == "pine":
+        return f"pine {_n(b)} × {_n(a)} mm"
     kg = kernel.volume(m.mesh)[0] / long * stuff.density
     return f"{stuff.name.lower()} {b:g} × {a:g} mm with {kg:.1f} kg per meter" + (f" ({m.piece.part})" if m.piece.part else "")
 

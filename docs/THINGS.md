@@ -51,7 +51,7 @@ If you can't buy it like this, or nobody knows whether it works, the headline is
 | | |
 |---|---|
 | Shapes | Every piece is one closed body. No two are in the same place. What touches nothing is pointed out |
-| Making | Fits the printer, walls of at least 0.8 mm, no steep overhangs, bridges up to 12 mm. Boards fit on sheets of 2440 × 1220 mm with 4 mm for the saw |
+| Making | Fits the printer, walls of at least 0.8 mm, no steep overhangs, bridges up to 12 mm. Boards fit on sheets of 2440 × 1220 mm with 4 mm for the saw. Pine up to 250 mm wide comes off boards of 4 m that already have its width and thickness |
 | Strength | What carries weight is treated as a beam, held at one end or resting on both |
 | Standing | How far you can tilt it before it falls |
 | Legs | Whether thin upright legs bend out to the side and fold (buckle). They are counted as crooked from the start and free to sway, by the curve c of EN 1993-1-1, with everything on two of them |
