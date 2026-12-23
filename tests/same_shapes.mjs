@@ -12,11 +12,16 @@ from bonkbuild.schemas import RequirementsSpec
 from bonkbuild.things import build, ready
 from bonkbuild.things.judge import work
 from bonkbuild.things.model import Wish
+BOAT = {"name": "Boat", "stands": False, "water": {"hull": ["hull", "deck"], "speed": 0.4}, "pieces": [
+    {"id": "hull", "label": "Hull", "shapes": [{"kind": "box", "size": [300, 110, 50]}, {"do": "cut", "kind": "box", "size": [294, 104, 50], "at": [0, 0, 3]},
+        {"kind": "box", "size": [3, 110, 50]}, {"do": "cut", "kind": "cylinder", "d": 8, "h": 20, "at": [140, 0, 14], "turn": [0, 90, 0]}]},
+    {"id": "deck", "label": "Deck", "shapes": [{"kind": "box", "size": [300, 110, 2]}], "at": [[0, 0, 50, 0, 0, 0]]},
+    {"id": "bat", "label": "Battery", "make": "buy", "grams": 300, "usd": 20, "shapes": [{"kind": "box", "size": [60, 30, 20]}], "at": [[40, 0, 3, 0, 0, 0]]}]}
 def told():
     out = {}
-    for id in ready.all_ready():
+    for id, wish in [*((id, Wish(ready=id)) for id in ready.all_ready()), ("boat", Wish.model_validate({"drawn": BOAT}))]:
         t0 = time.time()
-        b = build.solve(RequirementsSpec(vehicle_type="object", object=Wish(ready=id)))
+        b = build.solve(RequirementsSpec(vehicle_type="object", object=wish))
         w = work(b.spec.object)
         out[id] = {"status": b.status, "checks": [[c.id, c.status] for c in b.checks], "totals": {k: v for k, v in w.totals.items()},
                    "beams": [[q.mpa, q.bend] for q in w.beams], "seconds": time.time() - t0}
