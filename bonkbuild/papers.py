@@ -14,7 +14,7 @@ import time
 import urllib.error
 from collections import Counter
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from math import log
 from urllib.parse import quote, urlencode
@@ -148,7 +148,7 @@ def search(question: str, web: Web | None = None) -> list[Paper]:
 def browser() -> Web:
     from .library.find import mine
 
-    return Web(wait=1.0, keep=mine().parent / "papers", ok=public, again=(4,), days=60, offered={ARXIV: 3.0, ARXIV_PDF: 3.0, EPMC: 1.0}, timeout=25, rest=600)
+    return Web(wait=1.0, keep=mine().parent / "papers", ok=public, again=(4,), days=60, offered={ARXIV: 3.0, ARXIV_PDF: 3.0, EPMC: 1.0}, timeout=15, rest=600)
 
 
 def load(p: Paper, web: Web) -> str:
@@ -212,10 +212,16 @@ def look_up(questions: list[str], web: Web | None = None, seconds: float = SECON
     """For each question the best passages. Abstracts for all of them first, then whole papers as long as there is time. Different sites are read at once."""
     web, end = web or browser(), time.monotonic() + seconds
     pool = ThreadPoolExecutor(8)
-    asked = [pool.submit(search, q, web) for q in questions] if seconds > 0 else []
-    wait(asked, max(0.0, end - time.monotonic()))
-    found = [a.result() if a.done() else [] for a in asked] or [[] for _ in questions]
-    wait([pool.submit(load, papers[n], web) for n in range(read) for papers in found if n < len(papers)], max(0.0, end - time.monotonic()))
+    found: list[list[Paper]] = [[] for _ in questions]
+    todo: set[Future] = set()
+    at = {pool.submit(search, q, web): n for n, q in enumerate(questions)} if seconds > 0 else {}
+    while (at or todo) and time.monotonic() < end:
+        done, _ = wait([*at, *todo], end - time.monotonic(), FIRST_COMPLETED)
+        for a in done:
+            if a in at:
+                found[n := at.pop(a)] = a.result()
+                todo |= {pool.submit(load, p, web) for p in found[n][:read]}
+        todo -= done
     pool.shutdown(wait=False, cancel_futures=True)
     for papers in found:
         for p in papers:

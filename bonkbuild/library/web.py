@@ -110,10 +110,12 @@ class Web:
                 break
             except urllib.error.HTTPError as e:
                 if e.code == 429 or e.code >= 500:
-                    if again is None:
-                        self.shut[urlsplit(url).netloc] = time.monotonic() + self.rest  # so the next question doesn't bother it again
+                    asked = str(e.headers.get("Retry-After") or "0")
+                    pause = int(asked) if asked.isdigit() else 0
+                    if again is None or self.rest and pause > 3 * again:  # somebody waits for the answer, so we go on without this site
+                        self.shut[urlsplit(url).netloc] = time.monotonic() + (pause or self.rest)
                         raise Refused(f"{urlsplit(url).netloc} asks us to come back later") from e
-                    time.sleep(min(600, max(again, int(e.headers.get("Retry-After") or 0) if str(e.headers.get("Retry-After") or "0").isdigit() else again)))
+                    time.sleep(min(600, max(again, pause)))
                     continue
                 raise
         if kept:
