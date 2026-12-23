@@ -305,7 +305,7 @@ def test_a_name_cant_bring_markup_into_the_report():
 
 def test_nothing_asked_nothing_built():
     b = solve(RequirementsSpec(vehicle_type="system"))[0]
-    assert b.status == "INFEASIBLE" and not b.bom and "measure" in b.summary
+    assert b.status == "INFEASIBLE" and not b.bom and "Nobody has drawn that yet" in b.summary and "language model can draw it" in verdict(b)
 
 
 def test_a_battery_that_sleeps_lasts_longer(made):

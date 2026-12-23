@@ -711,7 +711,9 @@ class ShownPiece(Strict):
 class Shown(Strict):
     """What there is to say about a thing that isn't put together from the parts list."""
 
+    drawn: bool = False
     new: bool = Field(description="an invention: not all of it is known to work")
+    drawn: bool = Field(False, description="a language model drew it for this goal")
     about: str
     sizes: list[ShownSize]
     pieces: list[ShownPiece]

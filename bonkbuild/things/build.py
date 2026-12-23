@@ -16,6 +16,11 @@ LOOK = {"white": "pla_white", "black": "satin", "gray": "grey", "metal": "alu", 
 PROCESS = {"print": "3D print", "cut": "saw", "board": "circuit board"}
 TRIES = 40  # how many changed things are judged to find what to change
 NEVER = "INFEASIBLE"
+UNTRIED = {
+    "what": "A language model drew this for you. Code checked the sizes, the weight and what it carries, but nobody has made one.",
+    "test": "Look at every piece in 3D and in the drawing first. Then make the cheapest piece and try how it fits before you make the rest.",
+    "kind": "unproven",
+}
 
 
 def key(wish: Wish) -> list[str]:
@@ -90,14 +95,15 @@ def material(p: Piece) -> str:
 def _shown(w: Work, wish: Wish) -> Shown:
     t, known = w.thing, w.numbers
     return Shown(
-        new=t.new, about=t.about,
+        new=t.new, drawn=wish.drawn is not None, about=t.about,
         sizes=[ShownSize(id=s.id, label=s.label, value=round(known[s.id], 2), min=s.min, max=s.max, unit=s.unit, whole=s.whole, why=s.why,
                          result=s.result, set=s.id in wish.own, follows=isinstance(s.value, str) and s.id not in wish.own) for s in t.sizes if not s.hide],
         pieces=[ShownPiece(id=m.piece.id, label=m.piece.label, make=m.piece.make, material=material(m.piece), n=len(m.placed),
                            size=tuple(round(v, 1) for v in m.size), grams=round(grams(m, known), 1), usd=round(usd(m, known), 2),
                            hours=round(used(m) / FLOW / 3600, 2) if m.piece.make == "print" else 0, note=m.piece.note, url=m.piece.url) for m in w.made],
         buy=[{"name": b.name, "n": max(0, ceil(_num(b.n, known) - 1e-9)), "why": b.why} for b in t.buy if _num(b.n, known) > 0],
-        open=[o.model_dump(exclude={"when"}) for o in t.open if o.when is None or _num(o.when, known)], plan=[s.model_dump() for s in t.plan],
+        open=[UNTRIED] * (wish.drawn is not None)
+        + [o.model_dump(exclude={"when"}) for o in t.open if o.when is None or _num(o.when, known)], plan=[s.model_dump() for s in t.plan],
     )  # fmt: skip
 
 

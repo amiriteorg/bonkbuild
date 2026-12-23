@@ -26,6 +26,9 @@ def _listed(names: list[str]) -> str:
     return " and ".join([", ".join(low[:-1]), low[-1]] if len(low) > 1 else low)
 
 
+DRAW = "A language model can draw it: add --llm, see bonkbuild models."
+
+
 def verdict(b: VerifiedBuild) -> str:
     if b.thing:
         return paper.verdict(b)
@@ -34,11 +37,11 @@ def verdict(b: VerifiedBuild) -> str:
         n = sum(c.status == "WARN" for c in b.checks)
         tail = f" {n} things to check while building." if n > 1 else " One thing to check while building." if n else ""
         less = f", but without {_listed(b.spec.missing)}: no part we know does that" if b.spec.missing else ""
-        return (f"We can't build {b.spec.beyond} yet, only this part of it{less}." if b.spec.beyond else f"This can be built{less}.") + tail
+        return (f"Nobody has drawn {b.spec.beyond} yet, so this is only one part of it{less}. {DRAW}" if b.spec.beyond else f"This can be built{less}.") + tail
     if not b.bom:
-        return f"We can't build {b.spec.beyond} yet." if b.spec.beyond else b.summary
+        return f"Nobody has drawn {b.spec.beyond} yet. {DRAW}" if b.spec.beyond else b.summary if b.spec.vehicle_type != "system" else f"{b.summary}. {DRAW}"
     why = "; ".join(f"{c.label.lower()}: {c.detail.rstrip('.')}" for c in fails[:3]) or "the parts don't work together"
-    first = f"We can't build {b.spec.beyond} yet. " if b.spec.beyond else ""
+    first = f"Nobody has drawn {b.spec.beyond} yet. {DRAW} " if b.spec.beyond else ""
     return f"{first}No set of parts we know meets all of this. The closest one misses on {why}."
 
 

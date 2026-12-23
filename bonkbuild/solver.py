@@ -221,7 +221,7 @@ def solve(spec: RequirementsSpec, db: PartsDB | None = None, *, exclude: list[st
     drafts = [d for d in drafts if not set(d.key) & set(exclude)]  # printed frames aren't in the database
     if spec.vehicle_type == "system" and not spec.functions:
         return [VerifiedBuild(status="INFEASIBLE", name="Nothing to build yet", vehicle_type="system", spec=spec,
-                              summary="We don't know how to build that yet")]  # fmt: skip
+                              summary="Nobody has drawn that yet")]  # fmt: skip
     if not drafts:
         return [VerifiedBuild(status="INFEASIBLE", name="No machine", vehicle_type=spec.vehicle_type, spec=spec,
                               summary="The parts list has nothing that pairs up for this kind of machine.")]  # fmt: skip

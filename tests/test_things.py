@@ -239,6 +239,11 @@ def test_a_size_out_of_range_is_said():
 # ------------------------------------------------------------------------------------ files
 
 
+def test_what_fails_its_checks_gives_no_files_to_make_it_from():
+    f = paper.files(solve(parse_goal("A wall hook that holds 60 kg"))[0])
+    assert {"report.md", "drawing.svg", "thing.json"} <= set(f) and not any(n.endswith((".stl", ".dxf", ".kicad_pcb")) for n in f)
+
+
 def test_the_board_file_and_the_dxf_are_closed():
     w = drawn({"id": "a", "label": "Main board", "make": "board", "shapes": [box(60, 40, 1.6, round=3), {"do": "cut", "kind": "cylinder", "d": 3, "h": 4, "at": [25, 15, -1]}]})
     b = solve(RequirementsSpec(vehicle_type="object", object=w))[0]

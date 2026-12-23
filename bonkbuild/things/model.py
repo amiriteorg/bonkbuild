@@ -19,7 +19,7 @@ def _plain(v: object) -> object:
     return re.sub(r"[\s\x00-\x1f\x7f-\x9f<>|`]+", " ", v).strip() if isinstance(v, str) else v
 
 
-Id = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,23}$")]
+Id = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,23}$")]
 Word = Annotated[str, BeforeValidator(_plain), Field(min_length=1, max_length=60)]
 Line = Annotated[str, BeforeValidator(_plain), Field(max_length=400)]
 Num = Annotated[float | str, Field(description="a number, or a sum such as `w / 2 - 3`")]
@@ -98,7 +98,8 @@ class Piece(Strict):
     n: Num | None = None
     inside: Id | None = Field(None, description="the piece it has to stay within, such as the housing")
     note: Line = Field("", description="what to watch out for when making it, or what exactly to buy")
-    url: Annotated[str, Field(pattern=r"^https://[^\s<>\"']{4,300}$")] | None = Field(None, description="buy: where its numbers come from. Never guess one")
+    part: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,79}$")] | None = Field(None, description="buy: its id in the parts list")
+    url: Annotated[str, Field(pattern=r"^https://[^\s<>\"']{4,300}$")] | None = Field(None, description="leave this out, the program fills it in")
 
 
 class Load(Strict):

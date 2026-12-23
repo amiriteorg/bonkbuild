@@ -20,14 +20,15 @@ def files(b: VerifiedBuild) -> dict[str, str]:
     assert b.spec.object and b.thing
     w = work(b.spec.object)
     out = {"report.md": report(b), "drawing.svg": drawing(w, b.name), "shopping.csv": shopping(b)}
-    for m in w.made:
+    good = b.status == "FEASIBLE"  # what fails its checks is explained and drawn, but nobody should make it by accident
+    for m in w.made if good else []:
         if m.piece.make == "print":
             out[f"{m.piece.id}.stl"] = stl(m.mesh, m.piece.id)
         elif m.piece.make == "cut":
             out[f"{m.piece.id}.dxf"] = dxf(w.flats[m.piece.id])
         elif m.piece.make == "board":
             out[f"{m.piece.id}.kicad_pcb"] = outline(w.flats[m.piece.id], m.size[2], m.piece.label)
-    if any(m.piece.make == "cut" for m in w.made):
+    if good and any(m.piece.make == "cut" for m in w.made):
         out["cutting.svg"], out["cutting.csv"] = cutting(w), cut_list(b)
     out["thing.json"] = json.dumps(w.thing.model_dump(mode="json", exclude_defaults=True) | {"set": b.spec.object.own}, indent=1, ensure_ascii=False)
     return out | {"verified_build.json": b.model_dump_json(indent=2)}
@@ -49,6 +50,8 @@ def verdict(b: VerifiedBuild) -> str:
         n = len(t.open)
         open_ = f"{n} {'questions are' if n != 1 else 'question is'} open that only a prototype can answer"
         return f"This design is new and nobody has built it. The sums work out, and {open_}.{tail}"
+    if t.drawn:
+        return "The sums work out, but a language model drew this and nobody has built it yet." + tail
     return "This can be made." + tail
 
 

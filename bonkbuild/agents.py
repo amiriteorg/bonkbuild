@@ -39,7 +39,7 @@ def prompt(name: str) -> str:
     return (PROMPTS / f"{name}.md").read_text(encoding="utf-8")
 
 
-def _agent(name: str, output: Any, model: Any, extra: str = ""):
+def _agent(name: str, output: Any, model: Any, extra: str = "", retries: int = 2):
     os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
     os.environ.setdefault("PYDANTIC_AI_NO_VERSION_CHECK", "1")
     try:
@@ -51,12 +51,12 @@ def _agent(name: str, output: Any, model: Any, extra: str = ""):
         output = NativeOutput(output)  # small models slip on a big form. This way Ollama only lets them write what fits it
     elif output is not str and models.is_program(model):
         output = PromptedOutput(output)  # they print text, so the form goes into the instructions
-    return Agent(models.connect(model), output_type=output, instructions=prompt(name) + extra, retries=2, name=name)
+    return Agent(models.connect(model), output_type=output, instructions=prompt(name) + extra, retries=retries, name=name)
 
 
 # --------------------------------------------------------------------------- the page
 
-OPS = {"models", "key", "read", "explain"}
+OPS = {"models", "key", "read", "explain", "look"}
 
 
 def handle(req: dict[str, Any]) -> dict[str, Any]:
@@ -76,6 +76,12 @@ def handle(req: dict[str, Any]) -> dict[str, Any]:
             if not goal:
                 raise ValueError("Say what the machine should do.")
             return {"spec": intake(goal[:MAX_GOAL], name).model_dump(mode="json")}
+        if op == "look":
+            from .library.find import shown
+            from .library.scout import scout
+
+            words = str(req.get("q", "")).strip()[:200]
+            return {"items": [shown(i) for i in scout([words], name)] if words else []}
         from .solver import rebuild
 
         db = default_db()
@@ -111,6 +117,9 @@ def mend(spec: RequirementsSpec, goal: str) -> RequirementsSpec:
     s = spec.model_copy(deep=True)
     s.beyond, s.unread = s.beyond or plain.beyond, []
     s.constraints = Constraints(**{k: v for k, v in s.constraints.model_dump(exclude_defaults=True).items() if heard(v)})
+    if s.vehicle_type == "object":
+        return _object(s, plain)
+    s.object = None
     if s.vehicle_type != "system":
         return s
     # what else a constraint can say is about flying and driving
@@ -129,6 +138,23 @@ def mend(spec: RequirementsSpec, goal: str) -> RequirementsSpec:
         s.power = "any"
     if s.report_every_min and not heard(s.report_every_min):
         s.report_every_min = plain.report_every_min
+    return s
+
+
+def _object(s: RequirementsSpec, plain: RequirementsSpec) -> RequirementsSpec:
+    """A ready thing with sizes it really has, or none, and then it gets drawn."""
+    from .things.ready import all_ready
+
+    s.beyond, s.functions, s.rules, s.missing, s.own_parts, s.mission_tags = None, [], [], [], [], []
+    s.constraints = Constraints(**{k: getattr(s.constraints, k) for k in ("max_budget_usd", "max_footprint_mm", "max_mass_g")})
+    r = all_ready().get(s.object.ready or "") if s.object else None
+    if not r:
+        s.object = None
+        return s
+    can = {z.id for z in r.thing.sizes if not z.result}
+    s.object = s.object.model_copy(update={"drawn": None, "own": {k: v for k, v in s.object.own.items() if k in can}})
+    if plain.object and plain.object.ready == s.object.ready:  # what the plain reader found with its unit is right
+        s.object.own = s.object.own | plain.object.own
     return s
 
 
@@ -201,7 +227,14 @@ def intake(goal: str, model: Any = None) -> RequirementsSpec:
     c, amount = catalogue(), lambda d: "".join(f", needs.{n['id']} in {n['unit'] or 'pieces'} ({n['label'][0].lower() + n['label'][1:]})" for n in d["needs"])
     ids = "\n".join(f"- `{d['id']}`: {d['label']}" + (f", rules compare {d['unit'] or 'a number'}" if d["usual"] is not None else "") + amount(d)
         for d in c["does"] + c["timers"])
-    agent = _agent("intake", RequirementsSpec, model, f"\n\nWhat a system can do. Use these ids only:\n{ids}\n")
+    from .things.ready import all_ready
+
+    things = "\n".join(
+        f"- `{r.id}`: {r.thing.name}. {r.thing.about} Sizes: "
+        + ", ".join(f"{z.id} ({z.label}{f', {z.unit}' if z.unit else ''})" for z in r.thing.sizes if not z.result)
+        for r in all_ready().values()
+    )
+    agent = _agent("intake", RequirementsSpec, model, f"\n\nWhat a system can do. Use these ids only:\n{ids}\n\nReady things for `object.ready`:\n{things}\n")
 
     from pydantic_ai import ModelRetry, RunContext
 
@@ -218,9 +251,17 @@ def intake(goal: str, model: Any = None) -> RequirementsSpec:
     from pydantic_ai.exceptions import UnexpectedModelBehavior
 
     try:
-        return agent.run_sync(f"The goal:\n{goal}\n\nWhat a simple keyword reader made of it:\n{draft}").output
+        spec = agent.run_sync(f"The goal:\n{goal}\n\nWhat a simple keyword reader made of it:\n{draft}").output
     except UnexpectedModelBehavior as e:
         raise Unusable(str(e)) from e
+    if spec.vehicle_type == "system" and not spec.functions:  # nothing we have ready does it, so it is drawn new, with parts that are looked for
+        spec = _object(spec.model_copy(update={"vehicle_type": "object"}), plain)
+    if spec.vehicle_type == "object" and not spec.object:
+        from .invent import draw
+        from .things.model import Wish
+
+        spec.object = draw(goal, plain.object.model_copy(update={"ready": None, "own": {}}) if plain.object else Wish(), model)
+    return spec
 
 
 # ------------------------------------------------------------------------ 2. auditor

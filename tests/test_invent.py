@@ -1,0 +1,100 @@
+"""Drawing what nobody has drawn yet, with stand-in models: code has to catch what a model gets wrong."""
+
+import pytest
+
+pytest.importorskip("pydantic_ai")
+from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.models.function import FunctionModel
+
+from bonkbuild import agents, invent, pipeline
+from bonkbuild.things.model import Thing, Wish
+
+BOX = {
+    "name": "Sensor box",
+    "about": "A box with a bearing in it.",
+    "sizes": [{"id": "w", "label": "Wide", "value": 60, "min": 40, "max": 120}],
+    "pieces": [
+        {"id": "body", "label": "Body", "make": "print", "shapes": [{"kind": "box", "size": ["w", 40, 20]}, {"do": "cut", "kind": "box", "size": ["w - 6", 34, 20], "at": [0, 0, 3]}]},
+        {"id": "roller", "label": "Bearing", "make": "buy", "part": "bearing-608", "url": "https://made.up/608", "grams": 500, "usd": 99,
+         "shapes": [{"kind": "cylinder", "d": 22, "h": 7}], "at": [[0, 0, 3, 0, 0, 0]]},
+    ],
+    "goals": [{"label": "Outside width", "value": "w", "at_most": 80, "unit": "mm", "why": "You said at most 80 mm."}],
+}  # fmt: skip
+
+
+def model(*drawings, shopping=None, spec=None):
+    """Answers the shopping list, then one drawing after the other. Remembers what it was told."""
+    seen, left = [], list(drawings)
+
+    def reply(messages, info):
+        if not info.output_tools:
+            return ModelResponse(parts=[TextPart("It works.")])  # the auditor's text
+        fields = info.output_tools[0].parameters_json_schema["properties"]
+        seen.append(str(messages[-1]))
+        if "cant" in fields:
+            args = shopping or {"parts": [{"search": "bearing 608", "why": "turns"}]}
+        elif "vehicle_type" in fields:
+            args = spec or {"vehicle_type": "object"}
+        else:
+            args = left.pop(0) if len(left) > 1 else left[0]
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, args)])
+
+    m = FunctionModel(reply)
+    m.seen = seen
+    return m
+
+
+def test_bought_parts_get_their_numbers_from_the_list():
+    thing, bad = invent.fill(Thing.model_validate(BOX))
+    roller = thing.pieces[1]
+    assert bad == [] and "made.up" not in str(roller.url) and roller.grams != 500 and "608" in roller.note
+    assert "price is an estimate" in roller.note and roller.usd == 99
+    _, bad = invent.fill(Thing.model_validate(BOX | {"pieces": [BOX["pieces"][0], BOX["pieces"][1] | {"part": "bearing-9999"}]}))
+    assert "isn't an id" in bad[0]
+
+
+def test_a_part_drawn_in_the_wrong_size_is_found():
+    small = BOX | {"pieces": [BOX["pieces"][0], BOX["pieces"][1] | {"shapes": [{"kind": "cylinder", "d": 12, "h": 4}]}]}
+    thing, _ = invent.fill(Thing.model_validate(small))
+    assert any("`roller` is drawn" in b for b in invent.wrong(thing, Wish(drawn=thing)))
+
+
+def test_a_new_thing_goes_all_the_way_through():
+    m = model(BOX | {"sizes": [{"id": "w", "label": "Wide", "value": 100}]}, BOX)
+    r = pipeline.run("Invent a box for a roller, at most 80 mm wide", llm=True, model=m)
+    assert r.best.status == "FEASIBLE" and r.best.thing.drawn and any("Outside width" in s and "100" in s for s in m.seen[1:])
+    assert r.best.thing.open[0]["kind"] == "unproven" and "nobody has" in str(r.best.thing.open[0])
+    from bonkbuild.report import verdict
+
+    assert "nobody has built it" in verdict(r.best)
+
+
+def test_a_system_that_nothing_ready_does_is_drawn_too():
+    s = agents.intake("a receipt printer", model(BOX, spec={"vehicle_type": "system", "missing": ["A thermal printer"]}))
+    assert s.vehicle_type == "object" and s.object.drawn and not s.missing
+
+
+def test_what_never_works_out_fails_in_the_open():
+    wide = BOX | {"sizes": [{"id": "w", "label": "Wide", "value": 100}]}
+    wish = invent.draw("a box at most 80 mm wide", Wish(), model(wide))
+    from bonkbuild.things.judge import work
+
+    assert any(c.status == "FAIL" and c.label == "Outside width" for c in work(wish).checks)
+
+
+def test_what_shouldnt_be_built_is_refused():
+    with pytest.raises(invent.Refused, match="hurt"):
+        invent.draw("something", Wish(), model(BOX, shopping={"cant": "This would hurt someone."}))
+
+
+def test_nothing_usable_is_said():
+    broken = BOX | {"pieces": [BOX["pieces"][0] | {"shapes": [{"kind": "box", "size": ["nowhere", 40, 20]}]}]}
+    with pytest.raises(agents.Unusable):
+        invent.draw("a box", Wish(), model(broken))
+
+
+def test_what_the_list_lacks_is_looked_for_but_not_screws():
+    needs = [invent.Need(search="flux capacitor 1.21 GW"), invent.Need(search="M3x12 screw"), invent.Need(search="time machine core")]
+    assert [s.split(".")[0] for s in invent.lacking(needs)] == ["time machine core"]
+    text = invent.offer(needs[1:])
+    assert "`iso" in text and "Nothing in the list." in text

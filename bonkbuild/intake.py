@@ -292,6 +292,7 @@ def _object(t: str) -> RequirementsSpec | None:
     if any(re.search(rx, rest) for rx in (FLIES, ARMS, WINGS, DRIVES)) or set(found(rest)) - {"weight", "distance", *found(at[0])}:
         return None
     wish, many, said, used = ready.read(r, t, at.start())
+    used += [rf"\b{re.escape(w.lower())}" for w in re.findall(r"\w{4,}", r.thing.name)]  # a pot "with a saucer" has one
     c: dict = {}
     if m := re.search(rf"(?:\$|usd ?|€){NUM}", t) or re.search(rf"{NUM} ?(?:usd|dollars|bucks|€|eur)", t):
         c["max_budget_usd"] = _f(m[1])
