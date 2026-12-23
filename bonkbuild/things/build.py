@@ -142,7 +142,8 @@ def _shown(w: Work, wish: Wish) -> Shown:
                          result=s.result, set=s.id in wish.own, follows=isinstance(s.value, str) and s.id not in wish.own) for s in t.sizes if not s.hide],
         pieces=[ShownPiece(id=m.piece.id, label=m.piece.label, make=m.piece.make, material=material(m.piece), n=len(m.placed),
                            size=tuple(round(v, 1) for v in m.size), grams=round(grams(m, known), 1), usd=round(usd(m, known), 2),
-                           hours=round(used(m) / FLOW / 3600, 2) if m.piece.make == "print" else 0, note=m.piece.note, url=m.piece.url) for m in w.made],
+                           hours=round(used(m) / FLOW / 3600, 2) if m.piece.make == "print" else 0, note=m.piece.note, url=m.piece.url,
+                           apart=m.piece.apart) for m in w.made],
         buy=[{"name": b.name, "n": max(0, ceil(_num(b.n, known) - 1e-9)), "why": b.why} for b in t.buy if _num(b.n, known) > 0],
         open=[UNTRIED] * (wish.drawn is not None)
         + [o.model_dump(exclude={"when"}) for o in t.open if o.when is None or _num(o.when, known)], plan=[s.model_dump() for s in t.plan],
@@ -158,7 +159,9 @@ def _asks(w: Work) -> list[dict[str, Any]]:
     def state(a: Any) -> str:
         if a.unmet or (g := goals.get(a.by.lower())) and g.status == "FAIL":
             return "unmet"
-        return "met" if a.by.lower() in goals or a.by in w.numbers else "open" if a.by == "open" or not (a.by or a.code) else "code" if a.code else "part"
+        if a.by.lower() in goals or a.by in w.numbers:
+            return "met"
+        return "open" if a.by == "open" or a.code and not t.program or not (a.by or a.code) else "code" if a.code else "part"
 
     def how(a: Any) -> str:
         return a.how or (goals[a.by.lower()].detail if a.by.lower() in goals else "")

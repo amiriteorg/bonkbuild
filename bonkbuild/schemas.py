@@ -704,6 +704,7 @@ class ShownPiece(Strict):
     grams: float = Field(description="one of them")
     usd: float = Field(description="one of them: its material, or roughly what a shop asks")
     hours: float = Field(0, description="printing one of them")
+    apart: bool = Field(False, description="not in or on the thing, so its weight and size don't count")
     note: str = ""
     url: str | None = None
 

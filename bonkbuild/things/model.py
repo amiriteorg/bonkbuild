@@ -59,7 +59,7 @@ class Shape(Strict):
     """One step: add material, cut it away, or keep only what is inside. Everything stands on its z, centered in x and y."""
 
     do: Literal["add", "cut", "keep"] = "add"
-    kind: Literal["box", "cylinder", "ball", "outline", "spin", "gear", "screw", "hull"]
+    kind: Literal["box", "cylinder", "ball", "outline", "spin", "gear", "screw", "hull", "loft"]
     size: Spot | None = Field(None, description="box: x, y, z")
     d: Num | None = Field(None, description="cylinder, ball: diameter")
     d2: Num | None = Field(None, description="cylinder: diameter at the top, for a cone")
@@ -73,7 +73,7 @@ class Shape(Strict):
     teeth: Num | None = None
     module: Num | None = Field(None, description="gear: tooth size. Two gears that mesh need the same")
     screw: Literal["M3", "M4", "M5", "M6", "M8", "wood4", "wood5"] | None = Field(None, description="screw: a clear hole with room for a flat head at the top")
-    of: Annotated[list[Shape], Field(min_length=1, max_length=12)] | None = Field(None, description="hull: skin stretched around these")
+    of: Annotated[list[Shape], Field(min_length=1, max_length=12)] | None = Field(None, description="hull: skin around all. loft: from each to the next")
     at: Spot = (0.0, 0.0, 0.0)
     turn: Spot = Field((0.0, 0.0, 0.0), description="turned around x, then y, then z, before it is moved to `at`")
     n: Num | None = Field(None, description="how many")
@@ -101,6 +101,7 @@ class Piece(Strict):
     )
     step: Spot | None = Field(None, description="with n: one copy after the other, from the first `at`")
     n: Num | None = None
+    apart: bool = Field(False, description="it belongs to the thing but isn't in or on it, such as a remote control, a charger or a tool")
     inside: Id | None = Field(None, description="the piece it has to stay within, such as the housing")
     note: Line = Field("", description="what to watch out for when making it, or what exactly to buy")
     part: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,79}$")] | None = Field(None, description="buy: its id in the parts list")

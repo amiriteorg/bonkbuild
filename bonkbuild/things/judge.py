@@ -120,16 +120,20 @@ def _judge(d: Draw, wish: Wish) -> Work:
     made = d.all()
     if not made:
         raise ValueError("nothing is left of it")
-    everything = [s for m in made for s, _ in m.placed]
+    body = [m for m in made if not m.piece.apart]
+    if not body:
+        raise ValueError("every piece is `apart`, so nothing is left of the thing itself")
+    everything = [s for m in body for s, _ in m.placed]
     lo, hi = zip(*[(b[:3], b[3:]) for b in map(k.bounds, everything)], strict=True)
     box = tuple(max(h[i] for h in hi) - min(q[i] for q in lo) for i in range(3))
-    totals = {"grams": sum(grams(m, known) * len(m.placed) for m in made), "usd": sum(usd(m, known) * len(m.placed) for m in made),
+    _aside(k, [m for m in made if m.piece.apart], [min(q[i] for q in lo) for i in range(3)])
+    totals = {"grams": sum(grams(m, known) * len(m.placed) for m in body), "usd": sum(usd(m, known) * len(m.placed) for m in made),
               "long": box[0], "wide": box[1], "high": box[2]}  # fmt: skip
     hours = sum(used(m) * len(m.placed) for m in made if m.piece.make == "print") / FLOW / 3600
     totals["hours"] = hours
 
     if thing.water:
-        f = _floats(checks, d, made)  # what sinks has no draft. Its sums still have to work, and "Floats" says what is wrong
+        f = _floats(checks, d, body)  # what sinks has no draft. Its sums still have to work, and "Floats" says what is wrong
         totals |= {"draft": f.draft, "deck": f.deck, "gm": f.gm, "drag": f.drag(value(thing.water.speed or 0, known))} if f else {
             "draft": box[2], "deck": 0.0, "gm": 0.0, "drag": 1000.0}  # fmt: skip
     for i, g in enumerate(thing.goals):
@@ -145,14 +149,14 @@ def _judge(d: Draw, wish: Wish) -> Work:
             beams.append(beam)
             _holds(checks, i, beam, q, known)
     if thing.stands:
-        _stands(checks, placed, thing, d, known)
+        _stands(checks, [p for p in placed if not p[0].piece.apart], thing, d, known)
     for i, c in enumerate(thing.care):
         _check(checks, f"care_{i}", "mission", "Safety", "WARN", c)
 
     out = Work(thing, known, made, checks, totals, beams)
     out.placed = [(m.piece.id, m.piece.label + (f" {i + 1}" if len(m.placed) > 1 else ""), t) for m, i, _, t in placed]
     for name, turn in (("front", (-90, 0, 0)), ("side", (-90, -90, 0)), ("top", (0, 0, 0))):
-        out.views[name] = [(m.piece.id, k.shadow(k.put(s, turn, (0, 0, 0)) if any(turn) else s)) for m, _, s, _ in placed]
+        out.views[name] = [(m.piece.id, k.shadow(k.put(s, turn, (0, 0, 0)) if any(turn) else s)) for m, _, s, _ in placed if not m.piece.apart]
     for m in made:
         if m.piece.make in ("cut", "board"):
             b = k.bounds(m.solid)
@@ -321,8 +325,9 @@ def _together(out: list[Check], k: Any, placed: list) -> None:
                f"{a.label} and {b.label.lower()} want the same {_n(v / 1000)} cm³.", value=round(v), limit=0, unit="mm³")
     else:
         _check(out, "clash", "mechanical", "Pieces fit together", "PASS", "No two pieces are in the same place.")
-    loose = [placed[i][0].piece.label for i in range(len(placed)) if i not in near[0] and placed[i][0] is not placed[0][0]]
-    if loose and len(set(map(frozenset, near.values()))) > 1:
+    own = [i for i in range(len(placed)) if not placed[i][0].piece.apart]
+    loose = [placed[i][0].piece.label for i in own if i not in near[own[0]] and placed[i][0] is not placed[own[0]][0]]
+    if loose:
         _check(out, "loose", "mechanical", "Everything is held", "WARN",
                f"{' and '.join(dict.fromkeys(loose[:3]))} {'touch' if len(set(loose)) > 1 else 'touches'} nothing. Check what holds it.")
     by = {m.piece.id: s for m, _, s, _ in placed}
@@ -468,6 +473,17 @@ def hull2(points: list[Line2]) -> list[Line2]:
 def _inside(p: Line2, q: Line2, x: float, y: float) -> float:
     """How far a point lies on the left of the line from p to q."""
     return ((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) / (hypot(q[0] - p[0], q[1] - p[1]) or 1)
+
+
+def _aside(k: Any, made: list[Made], low: list[float]) -> None:
+    """What isn't in or on it is put in a row in front of it, so that it is in nobody's way."""
+    x = low[0]
+    for m in made:
+        for i, (s, at) in enumerate(m.placed):
+            b = k.bounds(s)
+            by = (x - b[0], low[1] - 40 - b[4], low[2] - b[2])
+            m.placed[i] = (k.put(s, (0, 0, 0), by), (*(a + c for a, c in zip(at[:3], by, strict=True)), *at[3:]))
+            x += b[3] - b[0] + 20
 
 
 def _middle(made: list[Made], known: dict[str, float], k: Any) -> tuple[float, float, float]:

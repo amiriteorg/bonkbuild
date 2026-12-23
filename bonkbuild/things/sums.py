@@ -11,12 +11,13 @@ LONGEST = 200
 BIGGEST = 100_000.0
 OPS: dict[type, Callable] = {
     ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.Mod: operator.mod,
+    ast.Pow: lambda a, b: float(a) ** b,
     ast.Lt: operator.lt, ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE: operator.ge, ast.Eq: operator.eq,
 }  # fmt: skip
 CALLS: dict[str, Callable] = {
     "min": min, "max": max, "abs": abs, "ceil": math.ceil, "floor": math.floor, "round": round, "sqrt": math.sqrt,
     "sin": lambda a: math.sin(math.radians(a)), "cos": lambda a: math.cos(math.radians(a)), "tan": lambda a: math.tan(math.radians(a)),
-    "atan": lambda a: math.degrees(math.atan(a)),
+    "atan": lambda a: math.degrees(math.atan(a)), "log10": math.log10,
 }  # fmt: skip
 
 
@@ -25,7 +26,7 @@ def names(text: str | float) -> set[str]:
     if not isinstance(text, str):
         return set()
     try:
-        tree = ast.parse(text, mode="eval")
+        tree = ast.parse(text.replace("^", "**"), mode="eval")
     except (SyntaxError, ValueError, RecursionError, MemoryError):
         return set()
     return {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} - set(CALLS)
@@ -38,7 +39,7 @@ def value(text: str | float, known: Mapping[str, float]) -> float:
         if len(text) > LONGEST:
             raise ValueError(f"this sum is too long: {text[:40]}…")
         try:
-            out = float(_go(ast.parse(text, mode="eval").body, known))
+            out = float(_go(ast.parse(text.replace("^", "**"), mode="eval").body, known))
         except (SyntaxError, RecursionError, MemoryError) as e:
             raise ValueError(f"`{text}` isn't a sum") from e
         except ZeroDivisionError as e:
@@ -69,4 +70,4 @@ def _go(n: ast.AST, known: Mapping[str, float]) -> float:
         return _go(n.body if _go(n.test, known) else n.orelse, known)
     if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in CALLS and not n.keywords and 1 <= len(n.args) <= 8:
         return CALLS[n.func.id](*(_go(a, known) for a in n.args))
-    raise ValueError("a sum may use + - * / %, brackets, comparisons and " + ", ".join(CALLS))
+    raise ValueError("a sum may use + - * / % ^, brackets, comparisons and " + ", ".join(CALLS))

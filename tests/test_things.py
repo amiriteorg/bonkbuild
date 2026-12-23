@@ -41,6 +41,10 @@ def test_sums():
     assert sums.value("w / 2 - 3", {"w": 20}) == 7
     assert sums.value("max(2, ceil(w / 7))", {"w": 20}) == 3
     assert sums.value("sin(30)", {}) == pytest.approx(0.5)
+    assert sums.value("3 * 2 ^ w + 1", {"w": 3}) == sums.value("3 * 2 ** w + 1", {"w": 3}) == 25
+    assert sums.value("10 * log10(100)", {}) == 20
+    with pytest.raises(ValueError, match="can't be worked out"):
+        sums.value("9 ^ 9 ^ 9", {})
 
 
 @pytest.mark.parametrize("bad", ["__import__('os')", "w.real", "(1).__class__", "[1][0]", "[w for w in (1,)]", "lambda: 1", "9**9**9**9", "1/0", "x", "'a'*9", "w" * 500, "open('a')"])
@@ -263,3 +267,25 @@ def test_the_report_says_everything_open():
     assert "nobody has built it" in paper.verdict(b)
     assert "Does it float?" in paper.report(b) and "Put it in water." in paper.report(b)
     assert build.key(w) == ["thing", "drawn"]
+
+
+def test_a_loft_follows_its_stations():
+    station = lambda w, z: {"kind": "box", "size": [w, 10, 0.5], "at": [0, 0, z]}  # noqa: E731
+    w = work(Wish.model_validate({"drawn": {"name": "Waist", "pieces": [{"id": "a", "label": "A", "shapes": [{"kind": "loft", "of": [station(40, 0), station(10, 30), station(40, 60)]}]}]}}))
+    v = kernel.volume(w.made[0].mesh)[0]
+    assert v == pytest.approx(25 * 10 * 60, rel=0.03)  # a hull around all three would be a box of 40 × 10 × 60
+    with pytest.raises(ValueError, match="at least two"):
+        work(Wish.model_validate({"drawn": {"name": "One", "pieces": [{"id": "a", "label": "A", "shapes": [{"kind": "loft", "of": [station(40, 0)]}]}]}}))
+
+
+def test_what_is_kept_apart_doesnt_count_as_weight_or_size():
+    case = {"id": "case", "label": "Case", "shapes": [{"kind": "box", "size": [50, 50, 20]}]}
+    remote = {"id": "remote", "label": "Remote", "make": "buy", "grams": 500, "usd": 30, "apart": True, "shapes": [{"kind": "box", "size": [150, 80, 30]}]}
+    alone, both = (work(Wish.model_validate({"drawn": {"name": "Car", "pieces": p}})) for p in ([case], [remote, case]))
+    assert [both.totals[k] for k in ("grams", "long", "wide", "high")] == pytest.approx([alone.totals[k] for k in ("grams", "long", "wide", "high")])
+    assert both.totals["usd"] == pytest.approx(alone.totals["usd"] + 30)
+    by = {c.id: c for c in both.checks}
+    assert by["clash"].status == "PASS" and "loose" not in by  # drawn in the same place, and code put it aside
+    assert max(p[1] for id, _, (v, _) in both.placed if id == "remote" for p in v) < min(p[1] for id, _, (v, _) in both.placed if id == "case" for p in v)
+    with pytest.raises(ValueError, match="nothing is left of the thing itself"):
+        work(Wish.model_validate({"drawn": {"name": "Car", "pieces": [remote]}}))

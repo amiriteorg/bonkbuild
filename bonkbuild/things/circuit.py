@@ -387,7 +387,8 @@ def drawing(c: Circuit, name: str) -> str:
         x, y, h = 20 + k * column + tag, level[k], high[d.id]
         level[k] += h + gap
         o.append(f'<rect x="{x}" y="{y:.0f}" width="{wide}" height="{h}" rx="4" fill="#fff" stroke="#24313f" stroke-width="1.4"/>')
-        o.append(text(x + wide / 2, y + 17, d.label[:28], 12.5, 'text-anchor="middle" font-weight="600"'))
+        name = d.label if len(d.label) <= 34 else d.label[:33].rstrip(" ,") + "…"
+        o.append(text(x + wide / 2, y + 17, name, round(min(12.5, (wide - 12) / (0.6 * len(name))), 1), 'text-anchor="middle" font-weight="600"'))
         if d.value or d.address:
             o.append(text(x + wide / 2, y + 31, d.value or f"address {d.address}", 11, 'text-anchor="middle" fill="#65707c"'))
         for side, pins in ((-1, left), (1, right)):

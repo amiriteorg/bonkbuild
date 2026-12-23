@@ -186,10 +186,11 @@ tfoot td { font-weight: 700; font-size: 17px; }
 .plan-steps li::marker { color: var(--dim); font-variant-numeric: tabular-nums; }
 .fixes pre { width: 100%; }
 .fixes .row { display: flex; flex-wrap: wrap; gap: 6px; }
-.check { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.check { display: grid; grid-template: auto 1fr / 74px minmax(0, 1fr); gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .check b { font-weight: 650; }
 .check > :nth-child(n+3) { grid-column: 2; }
 .mark { font-weight: 700; font-size: 14px; }
+.check .mark { grid-row: 1 / span 2; }
 .PASS .mark { color: var(--ok); } .WARN .mark { color: var(--warn); } .FAIL .mark, .UNKNOWN .mark { color: var(--bad); }
 .fact { padding: 12px 0; border-top: 1px solid var(--line); max-width: 72ch; }
 .fact b { font-weight: 650; }

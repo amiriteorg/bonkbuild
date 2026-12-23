@@ -6,11 +6,14 @@ How to draw:
 - `shapes` are done in order. `cut` takes away from what is there so far, so cuts come last. Let a cut stick out by 1 mm on both sides, never end exactly on a surface.
 - Shapes that belong to one piece must overlap, not just touch. Let them reach 0.5 mm into each other.
 - Every piece is drawn the way it is made: lying on z = 0, its largest flat side down, open side up. Its `at` puts it where it belongs in the finished thing: x, y, z, then the turn around x, y and z.
+- `loft` in `of` takes 2 to 12 thin shapes and joins each to the next: a boat hull, a handle, a duct, a blade, an ear. Each of them has to be convex.
 - Give every number that a person may want to change a name in `sizes`, with sensible `min` and `max` and one plain sentence `why`. Then use that name in sums everywhere: `w / 2 - t`. Numbers that follow from others are sums themselves. Sizes are worked out from top to bottom, so a sum may only use names above it.
-- In sums you have + - * / %, brackets, comparisons, `a if b else c`, min, max, abs, ceil, floor, round, sqrt, sin, cos, tan (degrees). `gap` is 0.3 mm of air for printed parts that slide into each other. `g` is 9.81.
+- In sums you have + - * / % and ^ for powers, brackets, comparisons, `a if b else c`, min, max, abs, ceil, floor, round, sqrt, log10, sin, cos, tan (degrees). `gap` is 0.3 mm of air for printed parts that slide into each other. `g` is 9.81.
 - Pieces that are pushed together need air between them: `gap` on every side. Pieces that lie on each other may share a surface, but never the same room.
 - Walls that are printed are at least 1.6 mm, 2.4 mm where something pulls. A piece has to fit a printer for 220 × 220 × 250 mm, so split what is larger, or make it of plywood with `make: cut`.
 - Boards that are cut are flat, with their thickness along z. Shops sell plywood in 3, 4, 6, 9, 12, 15, 18, 21 and 24 mm.
+
+- `apart: true` for what belongs to it but isn't in or on it, such as a remote control, a charger or a key. It costs money, but its weight and size don't count, and code puts it beside the thing.
 
 Bought parts:
 - Take them from the list you get. Put the id into `part`, exactly as it is written, and draw the room the part takes as simple shapes: overall as large as the size in the list. Its weight, price and link are filled in from the list. Don't write them.
@@ -25,7 +28,7 @@ What was asked for, and what was looked up:
 - `concept` comes first, before any size: 2 to 4 ways to build it that really differ, such as another hull form, another drive or another material. `good` and `bad` have numbers, from the facts or from your own sums. `chosen` is the name of one, `why` says what decided it for this brief, and `sources` lists the facts that did.
 - You also get facts with their source. Design from them: take their numbers, their proportions and their rules instead of your own guess. Put the id of the fact into `source` of the size or the goal that rests on it, and take the number as it is there. Where you go against a fact, say why in `why`.
 - If you get a circuit, it is settled. Every device in it needs a place: draw it as a piece with the same `part`, or with the same `id` as the device. Small chips, resistors and the like sit on a `board` piece, so say in its `note` which ones. Leave `circuit` and `program` out of your answer.
-- `tune: true` for every size that only engineering decides: walls, ribs, floors, spacings, ratios, lengths of a lever. Give it a real `min` and `max`, and a plain number as value. Code tries many values and keeps the best one, so the goals and loads have to say everything that matters. Sizes the user gave, and sizes that decide about comfort or looks, stay as they are, without `tune`.
+- `tune: true` for every size that only engineering decides: walls, ribs, floors, spacings, ratios, lengths of a lever, width and depth of a hull. Usually that is 3 to 8 sizes. Give it a real `min` and `max`, and a plain number as value. Code tries many values and keeps the best one, so the goals and loads have to say everything that matters. Sizes the user gave, and sizes that decide about comfort or looks, stay as they are, without `tune`.
 - `aim` says what a better design has less or more of. You get a proposal for it.
 
 What floats on water:
@@ -33,7 +36,8 @@ What floats on water:
 - Code then puts the drawn hull into water and works out how deep it sits, whether it stays upright and level, and its drag. Use its results in goals: `all_draft`, `all_deck` (what stays above the water) and `all_gm` in mm, `all_drag` in N at `speed`. Power for the motor is `all_drag * speed` divided by what propeller, shaft and motor lose together: often only 0.2 to 0.35 of the electric power reaches the water with small propellers. Never guess the draft or the drag.
 - Along its length 3 to 7 times as long as wide is usual. Up to 0.4 × √(9.81 × length in m) m/s a slim round hull with a fine bow needs the least power. Faster than that it needs a flat stern to plane on.
 - Batteries and motors belong low and near the middle of the length. Move the battery until it floats level.
-- Draw a hull that looks and moves like one: `hull` around thin sections, or an outline that is pulled up, with a pointed bow. Not a box.
+- Draw a hull that looks and moves like one, with `loft`, from 5 to 8 stations along its length: thin `outline`s (h 0.5) that are its cross-section there, narrow and V-shaped at the bow, fullest behind the middle, with a bottom that rises again to the stern. Never a box with a point. Cut the inside with a second loft whose stations are smaller by the wall.
+- A hull longer than the printer is split across its length, with a wall at each joint that keeps water out. Draw each section standing on that wall, its stations one above the other along z, because it prints best like that, and turn it in `at`: [x, y, z, 0, 90, 0] lays its z along x.
 
 What it must do:
 - Every number the user gave becomes a `goal` with a sum that works it out from the sizes: hours from capacity and power, speed from rpm and wheel, thickness from the layers. `why` says how it was worked out and what was left out. Never write the wanted number itself as the result. If the goal can't be reached, let it fail and say what the best is. Honest numbers matter more than a passed check.

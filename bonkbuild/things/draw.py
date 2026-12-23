@@ -147,7 +147,12 @@ class Draw:
                            k.put(self.one(Shape(kind="cylinder", d=head - 2 * sink, d2=head, h=sink)), (0, 0, 0), (0, 0, h - sink)),
                            k.put(k.pull([circle(head)], 40), (0, 0, 0), (0, 0, h - 0.01))])  # fmt: skip
         if not s.of:
-            raise ValueError("a hull needs `of`")
+            raise ValueError(f"a {s.kind} needs `of`")
+        if s.kind == "loft":
+            if len(s.of) < 2:
+                raise ValueError("a loft needs at least two shapes in `of`")
+            each = [self.copies(x) for x in s.of]
+            return k.join([k.hull(a + b) for a, b in zip(each, each[1:], strict=False)])
         return k.hull([c for x in s.of for c in self.copies(x)])
 
     def copies(self, s: Shape) -> list[Any]:

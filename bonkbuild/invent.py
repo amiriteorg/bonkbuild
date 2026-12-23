@@ -17,8 +17,10 @@ from . import doing, proof
 from .library import Item, get
 from .library.find import fits, kinds, rated
 from .library.scout import scout
+from .schemas import RequirementsSpec
 from .study import numbers, pins, study, together
 from .things import ready
+from .things.build import _limits
 from .things.circuit import BOARDS, look, pins_h
 from .things.judge import work
 from .things.model import Ask, Circuit, Program, Size, Source, Thing, Wish
@@ -113,7 +115,7 @@ def _join(*text: str) -> str:
     return " ".join(dict.fromkeys(t.strip() for t in text if t.strip()))[:400]
 
 
-def wrong(thing: Thing, wish: Wish, first: bool = True) -> list[str]:
+def wrong(thing: Thing, wish: Wish, first: bool = True, spec: RequirementsSpec | None = None) -> list[str]:
     """What has to be better, in words that help to redraw it."""
     try:
         w = work(wish)
@@ -127,11 +129,11 @@ def wrong(thing: Thing, wish: Wish, first: bool = True) -> list[str]:
             out.append(f"`{m.piece.id}` is drawn {have} mm, but {i.name} is {want} mm.")
         if m.piece.make in ("buy", "board") and (m.piece.grams is None or m.piece.usd is None):
             out.append(f"`{m.piece.id}` needs `grams` and `usd`, because the list doesn't have them. Estimate them.")
-    for c in w.checks:
+    for c in [*(_limits(spec, w) if spec else []), *w.checks]:
         if c.status == "FAIL":
             more = " If no honest design reaches this, leave the goal as it is and say so in its `why`." if c.id.startswith("goal_") else ""
             out.append(f"{c.label}: {c.detail}{more}")
-        elif first and c.id in ("loose", "thin"):
+        elif first and c.status == "WARN" and c.id in ("loose", "thin", "stands", "floats", "upright", "level", "speed"):
             out.append(f"{c.label}: {c.detail}")
     if thing.new and not (thing.open and thing.plan):
         out.append("It is `new`, so `open` and `plan` can't be empty.")
@@ -260,7 +262,7 @@ def _told(goal: str, asks: list[Ask], facts: list[Source]) -> str:
     return "\n\n".join(out)
 
 
-def wire(told: str, parts: str, facts: list[Source], model: Any) -> Circuit | None:
+def wire(told: str, parts: str, facts: list[Source], model: Any, program: bool = False) -> Circuit | None:
     """The circuit, as good as it gets. None when nothing usable came back."""
     from pydantic_ai import ModelRetry, RunContext
     from pydantic_ai.exceptions import UnexpectedModelBehavior
@@ -278,6 +280,8 @@ def wire(told: str, parts: str, facts: list[Source], model: Any) -> Circuit | No
         bad = [f"`{d.part}` isn't an id of the parts list. Copy one exactly, or leave `part` out." for d in c.devices if d.part and not get(d.part)]
         bad += [f"There is no fact `{d.source}`." for d in c.devices if d.source and d.source not in known]
         bad += look(c).wrong
+        if program and not (c.controller and c.board in BOARDS) and ctx.retry < 2:
+            bad.append("It needs a program, so it needs a `controller` and a `board` from the list. The program is then written and compiled for it.")
         if not bad and ctx.retry < 2 and online(model):
             bad += pins(c, facts)
         best.append((len(bad), c))
@@ -329,7 +333,7 @@ def code(told: str, c: Circuit, model: Any) -> Program | None:
         return last[-1] if last else None
 
 
-def draw(goal: str, wish: Wish, model: Any = None) -> Wish:
+def draw(goal: str, wish: Wish, model: Any = None, spec: RequirementsSpec | None = None) -> Wish:
     """The wish with a drawing in it. Raises Refused when it shouldn't be built, RuntimeError when no usable drawing came back."""
     doing.say("Reading your brief closely")
     brief = shop(goal, model)
@@ -345,8 +349,8 @@ def draw(goal: str, wish: Wish, model: Any = None) -> Wish:
     circuit = None
     if brief.circuit:
         doing.say(f"Designing the circuit, from {len(facts)} facts that were looked up" if facts else "Designing the circuit")
-        circuit = wire(told, parts, facts, model)
-    jobs = [lambda: _draw(told, wish, parts, asks, facts, circuit, brief, model)]
+        circuit = wire(told, parts, facts, model, brief.program)
+    jobs = [lambda: _draw(told, wish, parts, asks, facts, circuit, brief, model, spec)]
     if circuit and circuit.controller and circuit.board in BOARDS and not look(circuit).wrong:
         jobs.append(lambda: code(told, circuit, model))
     doing.say("Drawing it, piece by piece" + (", and writing its program" if len(jobs) > 1 else ""))
@@ -361,7 +365,8 @@ def _used(thing: Thing, c: Circuit | None, facts: list[Source]) -> list[Source]:
     return sorted(facts, key=lambda f: f.id not in use)
 
 
-def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source], circuit: Circuit | None, brief: Shopping, model: Any) -> Thing:
+def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source], circuit: Circuit | None, brief: Shopping, model: Any,
+          spec: RequirementsSpec | None) -> Thing:  # fmt: skip
     from pydantic_ai import ModelRetry, RunContext
     from pydantic_ai.exceptions import UnexpectedModelBehavior
 
@@ -373,18 +378,20 @@ def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source
 
     @agent.output_validator
     def check(ctx: RunContext[None], thing: Thing) -> Thing:
-        first = ctx.retry == 0
+        first = not best
         thing, bad = fill(thing.model_copy(update={"circuit": None, "program": None, "tuned": None}))
         thing, more = answered(thing, asks, circuit, first)
         thing, also = cited(thing, facts)
         bad += more + also + placed(thing, circuit) + (reasoned(thing, facts) if first else [])
         if brief.floats and not thing.water:
             bad.append("It floats, so `water` can't be empty. Name the pieces of the hull and its speed.")
-        sums = wrong(thing, wish.model_copy(update={"drawn": thing, "ready": None}), first=first)
+        if first and thing.sizes and not any(s.tune for s in thing.sizes):
+            bad.append("No size has `tune: true`. Mark the ones that only engineering decides, so that code can look for better values.")
+        sums = wrong(thing, wish.model_copy(update={"drawn": thing, "ready": None}), first, spec)
         if sums and not any(b.startswith("It can't be drawn") for b in sums):  # a few numbers may be all it takes, and code finds those faster
-            better = repaired(thing, wish)
+            better = repaired(thing, wish, spec)
             if better is not thing:
-                thing, sums = better, wrong(better, wish.model_copy(update={"drawn": better, "ready": None}), first=first)
+                thing, sums = better, wrong(better, wish.model_copy(update={"drawn": better, "ready": None}), first, spec)
         bad += sums
         if not any(b.startswith("It can't be drawn") for b in bad):
             best.append((len(bad), thing))
@@ -397,6 +404,8 @@ def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source
 
     bed = " × ".join(f"{v:g}" for v in wish.printer_mm)
     ask = [told, f"The user's printer: {bed} mm.", f"Parts from the list:\n\n{parts}"]
+    if limit := spec and {k: v for k, v in spec.constraints.model_dump().items() if v and k in ("max_budget_usd", "max_mass_g", "max_footprint_mm")}:
+        ask.append(f"Limits for the whole thing, with everything that sticks out: {limit}")
     if brief.aim:
         ask.append(f"Proposal for `aim`: {brief.aim}")
     if circuit:
@@ -409,10 +418,10 @@ def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source
         return min(best, key=lambda x: x[0])[1]
 
 
-def repaired(thing: Thing, wish: Wish) -> Thing:
-    from .schemas import RequirementsSpec
+def repaired(thing: Thing, wish: Wish, spec: RequirementsSpec | None = None) -> Thing:
     from .things.tune import tune
 
-    spec = RequirementsSpec(vehicle_type="object", object=wish.model_copy(update={"drawn": thing, "ready": None, "own": {}}))
+    now = {"vehicle_type": "object", "object": wish.model_copy(update={"drawn": thing, "ready": None, "own": {}})}
+    spec = (spec or RequirementsSpec(vehicle_type="object")).model_copy(update=now)
     then = tune(spec, 15, repair=True)
     return thing if then is spec or not then.object or then.object.drawn == thing else then.object.drawn  # type: ignore[return-value]

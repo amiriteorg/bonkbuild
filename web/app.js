@@ -178,7 +178,7 @@ async function studio() {
   clear(); const watch = new ResizeObserver(clear); watch.observe($("words")); watch.observe($("foot")); roomy.addEventListener("change", clear);
 }
 /** What the dimensions go around: the case of a system, because where its pump lies is up to you, and nothing on an arm, because it moves. Loose wires never count. */
-const sized = (b) => (i) => b.vehicle_type !== "manipulator" && i.part !== "wiring" && !/\blead\b/.test(i.label) && (b.vehicle_type !== "system" || /^(case|lid)$/.test(i.part));
+const sized = (b) => (i) => b.vehicle_type !== "manipulator" && i.part !== "wiring" && !b.thing?.pieces.find((p) => p.id === i.part)?.apart && !/\blead\b/.test(i.label) && (b.vehicle_type !== "system" || /^(case|lid)$/.test(i.part));
 const size = (mm) => (mm < 1000 ? `${mm} mm` : `${mm / 1000} m`);
 
 /** `made` is a finished design: the same machine with its own board and printed part. */
