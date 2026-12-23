@@ -326,7 +326,8 @@ SC = re.compile(
 )
 NOT = {"", "screw", "nut", "washer", "standoff", "bracket", "cable", "other"}  # those are in the list from the standards, or fit only their own system
 
-OWN = re.compile(r"mount(?:ing)?\b(?! (?:sprocket|spur|bevel|pinion|gear|disc))|bracket|standoff|spacer|idler plate|drive tilt|input board"
+OWN = re.compile(r"mount(?:ing)?\b(?! (?:sprocket|spur|bevel|pinion|gear|disc))|bracket|standoff|spacer|idler plate"
+                 r"|drive tilt|input board|battery lead|power jack|switch trigger"
                  r"|servo (?:horn|saver)|servoblock|wheel horn|adapt[oe]r$", re.I)  # fmt: skip
 
 
@@ -348,6 +349,10 @@ def _servocity(url: str, page: str) -> Item | None:
         return None
     if re.search(r"o-ring belt", i.name, re.I):
         i.kind = "other"
+    if "spline" in i.specs.get("Output Shaft Style", "").lower() and any("torque" in k.lower() for k in i.specs):
+        i.kind = "servo"  # some are only called by a first name
+    if re.search(r"\bBEC\b|switching regulator", i.name):
+        i.kind = "regulator"
     across, deep = (_first(next((v for k, v in i.specs.items() if re.fullmatch(rx, k, re.I)), ""), "mm") for rx in ("od|outer diameter", "thickness|width"))
     if i.kind == "bearing" and not across and (m := re.search(r'([\d./]+ ?(?:mm|"|”)) OD, ([\d./]+ ?(?:mm|"|”)) Thick', i.name)):
         across, deep = _first(m[1], "mm"), _first(m[2], "mm")

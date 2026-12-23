@@ -94,7 +94,9 @@ def test_a_bearing_is_as_large_as_its_name_says_and_mounts_are_left_out():
     assert (i.id, i.kind, i.maker, i.size_mm, i.round) == ("servocity-535198", "bearing", "Actobotics", [12.7, 12.7, 4.76], True)
     assert more._servocity(url, SHOP.format('4.50" x 1/4" O-Ring Belts', "Belts")).kind == "other"
     assert more._servocity(url, SHOP.format("40 Tooth Hub Mount Sprocket", "Sprockets")).kind == "gear"
-    for name in ("Skate Wheel Mount (Hub)", "V-Wheel Standoff A (4 pack)", "Super Duty Linear Actuator Mounting Bracket", "M3 Pan Head Screw"):
+    servo = SHOP.replace("Finish", "Output Shaft Style").replace("None", "H25T Spline").replace("Material", "Stall Torque (6.0V)")
+    assert more._servocity(url, servo.format("Daryl (Nylon Gears, 53 oz-in)", "Gears")).kind == "servo"
+    for name in ('6.0" Standard Hitec Battery Lead', "Skate Wheel Mount (Hub)", "V-Wheel Standoff A (4 pack)", "Super Duty Linear Actuator Mounting Bracket", "M3 Pan Head Screw"):
         assert more._servocity(url, SHOP.format(name, "Parts")) is None, name
 
 
