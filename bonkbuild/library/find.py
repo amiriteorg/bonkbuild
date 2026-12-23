@@ -20,6 +20,7 @@ LEAST = r"(?:over|above|more than|at least|min(?:imum)?|from|stronger than|>=?|â
 NAMES = {"Nm": r"torque", "A": r"current|\bamps?\b", "V": r"volt|supply|vin\b|vcc", "rpm": r"speed", "W": r"power", "Ah": r"capacity", "g": r"weight|mass"}
 HEAD = re.compile(r"\b(?:for|to|with|that|which|compatible)\b|,")  # before it: what it is. After it: what it is for
 MORE = {"Nm", "A", "Ah", "Wh", "W", "N", "cpr", "bit"}  # a bare number of these means at least
+ALIKE = {"sensor": r"sensors?", "board": r"boards?"}  # a load cell isn't just any sensor, an ESP32 not just any board
 NOISE = {
     "a",
     "an",
@@ -268,6 +269,8 @@ def rated(q: str, kind: str | None = None, limit: int = 20, only: Iterable[str] 
     words = [t for t in dict.fromkeys(tokens(rest)) if t not in NOISE]
     where, rare = _index()
     kind_of = [kind] if kind else kinds(q)
+    if kind_of[:1] == ["motor"] and any(w[0] == "kv" for w in want):
+        kind_of = ["bldc"]  # only brushless motors have it
     parts, score = shelf(), Counter()  # type: ignore[var-annotated]
     for t in words:
         for id, w in where.get(t, ()):
@@ -291,17 +294,20 @@ def rated(q: str, kind: str | None = None, limit: int = 20, only: Iterable[str] 
             m = _meets(i, *w)
             fit *= 0.35 if m is None else 0.02 + 0.98 * m
         known = 1 + 0.04 * (i.usd is not None) + 0.04 * (i.size_mm is not None) + 0.03 * (i.grams is not None)
+        if i.kind == "board" and i.usd is None and i.size_mm is None:
+            known = 0.7  # a design needs both, so a board that has them goes first
         out.append((s * fit * known, i.usd if i.usd is not None else 1e9, i.id, fit))
     out.sort(key=lambda x: (-round(x[0], 3), x[1], x[2]))
     top = out[0][0] if out else 0
     head = asked(HEAD.split(q.lower())[0])[1]
     for k in kind_of:
-        head = re.sub(KINDS[k][1], " ", head)  # the kind already says that
+        head = re.sub(ALIKE.get(k, KINDS[k][1]), " ", head)  # the kind already says that
     asks = {t: rare.get(t, log(1 + len(parts))) for t in tokens(head) if t not in NOISE and len(t) > 1}
-    base = 4.5 if kind_of else 0.0
+    base = 0.0 if not kind_of else 2.0 if kind_of[0] in ALIKE else 4.5
 
     def says(id: str) -> float:
         all_ = base + sum(asks.values())
-        return (base + sum(r * min(1.0, dict(where.get(t, ())).get(id, 0) / 1.5) for t, r in asks.items())) / all_ if all_ else 1.0
+        got = (base + sum(r * min(1.0, dict(where.get(t, ())).get(id, 0) / 1.5) for t, r in asks.items())) / all_ if all_ else 1.0
+        return got if kind_of or parts[id].kind == "other" else got**1.7  # a word or two of a part that is something else is a coincidence
 
     return [(parts[id], fit, says(id)) for s, _, id, fit in out[:limit] if s > top * 0.02]

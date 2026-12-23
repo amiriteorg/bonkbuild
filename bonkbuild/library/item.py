@@ -18,7 +18,7 @@ KINDS: dict[str, tuple[str, str]] = {  # id: (name on the page, words in a reque
     "esc": ("ESC", r"\bescs?\b|speed controllers?"),
     "motor_driver": ("Motor controller", r"(?:motor|servo|stepper) (?:drivers?|controllers?|shields?|control)|h-?bridge"),
     "encoder": ("Encoder", r"(?:rotary |magnetic |absolute |quadrature )?encoders?"),
-    "battery": ("Battery", r"batter(?:y|ies)|\blipo\b|li-?ion|nimh|18650|\bcells?\b"),
+    "battery": ("Battery", r"batter(?:y|ies)|\blipo\b|li-?ion|nimh|18650|(?<!load )\bcells?\b"),
     "charger": ("Charger", r"(?:(?:li-?po|li-?ion|battery) )*charg(?:er|ing)|battery management|\bbms\b"),
     "regulator": ("Voltage regulator", r"(?:voltage )?regulators?|\bbuck\b|\bboost\b|step-?(?:up|down)|\bldo\b|dc-?dc|power suppl(?:y|ies)"),
     "propeller": ("Propeller", r"prop(?:eller)?s?\b"),
@@ -27,7 +27,7 @@ KINDS: dict[str, tuple[str, str]] = {  # id: (name on the page, words in a reque
     "mcu": ("Microcontroller", r"micro ?controllers?|\bmcus?\b"),
     "radio": ("Radio module", r"radios?|wi-?fi modules?|bluetooth modules?|\blora\b|receivers?|telemetry|antennas?|\brfid\b|\bnfc\b"),
     "gnss": ("GPS", r"\bgps\b|\bgnss\b|\brtk\b"),
-    "sensor": ("Sensor", r"sensors?|\bimu\b|gyros?|accelerometers?|\blidar\b|hall|thermistors?|microphones?"),
+    "sensor": ("Sensor", r"sensors?|load cells?|\bimu\b|gyros?|accelerometers?|\blidar\b|hall|thermistors?|microphones?"),
     "display": ("Display", r"displays?|\boleds?\b|\blcds?\b|screens?"),
     "led": ("LED", r"\bleds?\b|lights?"),
     "sound": ("Buzzer or speaker", r"buzzers?|speakers?"),
@@ -206,7 +206,7 @@ SMALL = {k.lower(): v for k, v in reversed(UNITS.items())} | {
 _N = r"[-+±]?\d+(?:[.,]\d+)?"
 _UNIT = "|".join(re.escape(u) for u in sorted(UNITS, key=len, reverse=True))
 _LOW = "|".join(re.escape(u) for u in sorted(SMALL, key=len, reverse=True))
-_READ = re.compile(rf"(?<![\w.])({_N})\s?(?:(?:{_UNIT})?\s?(?:-|–|~|to)\s?\+?({_N})\s?)?({_UNIT})(?![A-Za-zµμ·⋅])")
+_READ = re.compile(rf"(?<![\w.])({_N})\s?(?:(?:{_UNIT})?\s?(?:-|–|~|to)\s?\+?({_N})\s?)?({_UNIT})(?![A-Za-zµμ·⋅]|/[A-Za-z])")
 _ASKED = re.compile(rf"(?<![\w.])(\$)?({_N})\s?(?:(?:{_LOW})?\s?(?:-|–|~|to)\s?({_N})\s?)?({_LOW})?(?![\w·⋅])")
 
 

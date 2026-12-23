@@ -51,6 +51,8 @@ class Pages(Web):
         ("1-1/4 in", [("mm", 31.75, 31.75)]),
         ("5.00”", [("mm", 127, 127)]),
         ("12/24 V", [("V", 24, 24)]),
+        ("20.5 Nm/kg", []),
+        ("7.4V/2A", [("V", 7.4, 7.4), ("A", 2, 2)]),
         ("model A4988", []),
     ],
 )
@@ -71,6 +73,10 @@ def test_units(text, want):
         ("M3 nut", "nut", "M3"),
         ("6 axis IMU", "sensor", "accelerometer"),
         ("ESP32 board with wifi", "board", "ESP32"),
+        ("2207 motor 1750kv", "bldc", "2207"),
+        ("LiPo 3S 450 mAh", "battery", "450mAh 3S"),
+        ("robot joint actuator 20 Nm", "actuator", "AK80-9"),
+        ("underwater thruster", "thruster", "thruster"),
     ],
 )
 def test_a_search_gives_what_was_asked_for(q, kind, in_name):
@@ -82,7 +88,7 @@ def test_a_price_limit_is_kept():
     assert all(i.usd is None or i.usd <= 30 for i in f.find("servo under $30", limit=20))
 
 
-@pytest.mark.parametrize("q", ["peltier cooler", "smoke detector module", "thermal printer module", "E-ink display 2.9 inch", "time machine core"])
+@pytest.mark.parametrize("q", ["peltier cooler", "smoke detector module", "thermal printer module", "E-ink display 2.9 inch", "time machine core", "load cell 5 kg", "slip ring"])
 def test_what_the_list_doesnt_have_isnt_called_a_match(q):
     assert not any(f.fits(fit, says) for _, fit, says in f.rated(q))
 
