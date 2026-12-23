@@ -67,7 +67,7 @@ export class View {
       }
       if (i.spin && this.spin) this.props.push([body, i.spin]);
       g.add(body); g.rotation.set(...(i.turn ?? [0, 0, 0]).map((d) => (d * Math.PI) / 180)); g.userData = { part: i.part, label: i.label, from: model.shape_from[i.src] };
-      this.root.add(g); const pos = new THREE.Vector3(...i.pos); this.items.push({ g, mats, look: "", pos, mid: pos.clone().add(new THREE.Vector3(0, 0, i.mid ?? 0)), part: i.part, label: i.label });
+      this.root.add(g); const pos = new THREE.Vector3(...i.pos); this.items.push({ g, mats, look: "", pos, mid: pos.clone().add(new THREE.Vector3(0, 0, i.mid ?? 0)), part: i.part, label: i.label, lift: i.lift });
     }
     this.base = () => ""; this.view = model.view; this.k = 0; this.wide = 0; this.sized = sized; this.fit(); this.react(works); return true;
   }
@@ -98,7 +98,7 @@ export class View {
 
   place() {
     const c = this.mid;
-    for (const { g, pos, mid } of this.items) g.position.set(pos.x + (mid.x - c.x) * 0.55 * this.k, pos.y + (mid.y - c.y) * 0.55 * this.k, pos.z + (mid.z - c.z) * 2.6 * this.k);
+    for (const { g, pos, mid, lift } of this.items) if (lift !== undefined) g.position.set(pos.x, pos.y, pos.z + lift * this.k); else g.position.set(pos.x + (mid.x - c.x) * 0.55 * this.k, pos.y + (mid.y - c.y) * 0.55 * this.k, pos.z + (mid.z - c.z) * 2.6 * this.k);
     this.root.position.z = 0; this.root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(this.root); this.root.position.z = -b.min.z; this.root.updateMatrixWorld(true); this.box = this.items.length ? b.translate(this.root.position) : new THREE.Box3(new THREE.Vector3(-60, -60, 0), new THREE.Vector3(60, 60, 60)); this.stand(); this.wake();
   }
 
@@ -155,6 +155,7 @@ export class View {
     d ||= r * 4; this.radius = r; this.controls.target.copy(t);
     this.camera.near = d / 60; this.camera.far = d * 25; this.camera.position.copy(t).addScaledVector(back, d); this.controls.minDistance = d * 0.12; this.controls.maxDistance = d * 4;
     this.sun.position.set(t.x + r * 1.2, t.y - r * 1.8, r * 5); this.sun.target.position.copy(t); this.rim.position.set(t.x - r * 3, t.y - r * 1.2, t.z + r * 1.6); this.rim.target.position.copy(t);
+    this.sun.shadow.normalBias = Math.max(0.5, r * 0.004); // or big boards get stripes
     const s = this.sun.shadow.camera; s.left = s.bottom = -r * 2.4; s.right = s.top = r * 2.4; s.near = r * 0.2; s.far = r * 14; s.updateProjectionMatrix();
     this.floor.scale.setScalar(r * 14); this.grid.position.z = -r * 0.004; this.grid.scale.setScalar(r * 7); this.step = roundTo(r * 0.24); this.grid.material.uniforms.step.value = this.step; this.grid.material.uniforms.far.value = r * 5; this.controls.update(); this.size();
   }

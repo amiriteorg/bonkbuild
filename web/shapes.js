@@ -148,6 +148,10 @@ function pattern(kind) {
   if (kind === "carbon") { // 2/2 twill, 2 mm tows
     c.width = c.height = 128; mm = 8; const u = 32;
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const over = (i + j) % 4 < 2, g = over ? x.createLinearGradient(0, j * u, 0, j * u + u) : x.createLinearGradient(i * u, 0, i * u + u, 0), [a, b] = over ? ["#8d9096", "#e9ebee"] : ["#4f5257", "#8b8e94"]; g.addColorStop(0, a); g.addColorStop(0.5, b); g.addColorStop(1, a); x.fillStyle = g; x.fillRect(i * u, j * u, u, u); }
+  } else if (kind === "wood") { // grain along x, so along the board
+    c.width = c.height = 512; mm = 260; x.fillStyle = "#f1ece4"; x.fillRect(0, 0, 512, 512); let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 190; i++) { const y = r() * 512, bend = r() * 9, at = r() * 6.28, dark = r(); x.strokeStyle = `rgba(${dark > 0.8 ? "118,82,44" : "156,120,78"},${0.1 + r() * 0.2})`; x.lineWidth = 0.6 + r() * (dark > 0.8 ? 1.4 : 3.4);
+      for (const dy of [-512, 0, 512]) { x.beginPath(); for (let q = 0; q <= 512; q += 16) x.lineTo(q, y + dy + Math.sin(at + (q / 512) * 6.2832) * bend); x.stroke(); } }
   } else { // foam beads
     c.width = c.height = 256; mm = 26; x.fillStyle = "#c4c4c4"; x.fillRect(0, 0, 256, 256); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 900; i++) { const px = r() * 256, py = r() * 256, q = 3 + r() * 6, l = Math.round(150 + r() * 105); for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) { x.fillStyle = `rgb(${l},${l},${l})`; x.beginPath(); x.arc(px + dx, py + dy, q, 0, 7); x.fill(); } }
