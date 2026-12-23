@@ -28,7 +28,8 @@ Spot = tuple[Num, Num, Num]
 
 GIVEN = {"g": 9.81, "gap": 0.3, "pla": 15.0, "wood": 10.0}  # g; room around a printed part that has to slide in; what we load a material with, in MPa
 WET = ("all_draft", "all_deck", "all_gm", "all_drag", "all_lift")  # and what the water does to it: mm, mm, mm, N at its speed, g
-WHOLE = ("all_grams", "all_usd", "all_long", "all_wide", "all_high", *WET)  # what the drawing comes to, for goals
+FLIES = ("all_hover", "all_cruise", "all_spare", "all_stall")  # W to hover, W to fly level, full thrust in times its weight, m/s it needs at least
+WHOLE = ("all_grams", "all_usd", "all_long", "all_wide", "all_high", *WET, *FLIES)  # what the drawing comes to, for goals
 
 
 class Size(Strict):
@@ -159,7 +160,8 @@ class Goal(Strict):
     label: Word
     value: Num = Field(
         description="the sum that says what this thing reaches, from the sizes and all_grams, all_usd, all_long, all_wide and all_high of the whole thing. "
-        "With `water` also all_draft, all_deck, all_gm in mm and all_drag in N at its speed. With `depth` all_lift: grams it floats up with, below 0 it sinks"
+        "With `water` also all_draft, all_deck, all_gm in mm and all_drag in N at its speed. With `depth` all_lift: grams it floats up with, below 0 it sinks. "
+        "With `air` all_hover and all_cruise: W from the battery to hover and to fly level, all_spare: its full thrust in times its weight, all_stall in m/s"
     )
     at_least: Num | None = None
     at_most: Num | None = None
@@ -288,6 +290,35 @@ class Water(Strict):
     depth: Num | None = Field(None, description="m it dives to. Leave it out for what stays on the surface")
 
 
+class Rotor(Strict):
+    """A propeller in the air with the motor that turns it. All copies of the piece count. Lying flat it lifts, facing along x it pushes forward."""
+
+    piece: Id = Field(description="the propeller, drawn as the disc it sweeps: full diameter, about 10 mm thick")
+    motor: Id | None = Field(None, description="the piece of its motor. With a `part` the program takes kv, ohm, idle and amps from its data sheet")
+    d: Num = Field(description="mm, from tip to tip")
+    pitch: Num = Field(description="mm it would screw forward in one turn. 5 x 4.5 in is 127 and 114.3")
+    blades: Num = 2.0
+    volts: Num = Field(description="V of the battery while it works, such as 3.6 for each LiPo cell")
+    kv: Num = Field(description="turns per minute and volt")
+    ohm: Num | None = Field(None, description="resistance of the motor")
+    idle: Num | None = Field(None, description="A the motor takes with nothing on it")
+    amps: Num | None = Field(None, description="most A that motor and controller take for a minute or more")
+
+
+class Air(Strict):
+    """For everything that flies. Code works out thrust, power and balance of the propellers, and what the drawn wings carry."""
+
+    rotors: Annotated[list[Rotor], Field(max_length=6)] = []
+    wings: Annotated[list[Id], Field(max_length=12)] = Field([], description="every piece that lifts: wings, flaps, tailplane. Not the fin")
+    speed: Num | None = Field(None, description="m/s it flies on its wings. x points forward")
+
+    @model_validator(mode="after")
+    def _some(self) -> Air:
+        if not self.rotors and not self.wings:
+            raise ValueError("`air` needs rotors or wings")
+        return self
+
+
 class Option(Strict):
     """One way to build it that was weighed up."""
 
@@ -331,6 +362,7 @@ class Thing(Strict):
     stands: bool = Field(True, description="it stands on z = 0 by itself. False for what is screwed on, hung up or held")
     care: Annotated[list[Line], Field(max_length=6)] = Field([], description="what can go wrong or hurt someone")
     water: Water | None = Field(None, description="only for what floats")
+    air: Air | None = Field(None, description="only for what flies")
     aim: Aim | None = None
     asks: Annotated[list[Ask], Field(max_length=32)] = Field([], description="every request you were given, with what answers it")
     sources: Annotated[list[Source], Field(max_length=40)] = Field([], description="leave this out, the program fills it in")

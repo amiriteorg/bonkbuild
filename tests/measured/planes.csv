@@ -1,0 +1,22 @@
+# Small planes measured while they fly level. PADA: a flying wing in a wind tunnel, held at the speed that carries it, with the power from its battery.
+# https://doi.org/10.3390/en19081892 , tables 2 and 6 to 8, CC BY 4.0. Propeller 5 x 3.5 in with three blades, motor F2203.5 with 3550 KV.
+# m/s, kg, m², m, V, W
+name,speed,kg,area,span,volts,watts
+PADA,11.4,0.46,0.149,0.6,11.8,13.57
+PADA,10.3,0.46,0.149,0.6,12,19.32
+PADA,10.3,0.46,0.149,0.6,12,21.72
+PADA,9.2,0.46,0.149,0.6,12.19,27.43
+PADA,8.2,0.46,0.149,0.6,12.22,42.77
+PADA,8.3,0.46,0.149,0.6,12.22,74.91
+PADA,15.5,0.72,0.149,0.6,11.3,24.97
+PADA,14.9,0.72,0.149,0.6,11.55,34.3
+PADA,12.1,0.72,0.149,0.6,11.68,41.0
+PADA,11.1,0.72,0.149,0.6,11.99,52.4
+PADA,10.7,0.72,0.149,0.6,12.02,92.67
+PADA,10.2,0.72,0.149,0.6,12,146.04
+PADA,18.2,1.0,0.149,0.6,10.6,41.98
+PADA,17,1.0,0.149,0.6,10.8,47.84
+PADA,14.9,1.0,0.149,0.6,11.38,53.6
+PADA,13.6,1.0,0.149,0.6,11.27,83.74
+PADA,12.1,1.0,0.149,0.6,11.69,126.6
+PADA,11.2,1.0,0.149,0.6,11.71,161.72

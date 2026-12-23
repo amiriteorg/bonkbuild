@@ -7,6 +7,7 @@ from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
 from bonkbuild import agents, doing, invent, pipeline
+from bonkbuild.library.item import Item
 from bonkbuild.schemas import RequirementsSpec
 from bonkbuild.things.model import Thing, Wish
 
@@ -184,3 +185,15 @@ def test_a_part_without_a_price_or_weight_is_not_free():
     by = {c.id: c for c in b.checks}
     assert by["gaps"].status == "WARN" and "price of the Bearing" in by["gaps"].detail and "weight of the Bearing" in by["gaps"].detail
     assert by["budget"].status == "WARN" and "at least $" in b.summary and "at least $" in report(b)
+
+
+def test_a_motor_that_flies_gets_its_numbers_from_the_data_sheet(monkeypatch):
+    prop = Item(id="p", name="P", kind="propeller", specs={"Diameter": "10 in", "Pitch": "4.7 in"}, size_mm=[254, 254, 10], grams=9, usd=3)
+    motor = Item(id="m", name="M", kind="bldc", grams=94, usd=45,
+                 specs={"KV": "950 KV", "Internal Resistance": "38±2mΩ", "Idle Current (10V)": "1.8A", "Peak Current (180s)": "45A"})  # fmt: skip
+    monkeypatch.setattr(invent, "get", {"p": prop, "m": motor}.get)
+    pieces = [{"id": i, "label": i, "make": "buy", "part": i, "shapes": [{"kind": "cylinder", "d": 254, "h": 9}]} for i in ("p", "m")]
+    rotor = {"piece": "p", "motor": "m", "d": 200, "pitch": 100, "volts": 14.4, "kv": 1}
+    thing, bad = invent.fill(Thing.model_validate({"name": "F", "pieces": pieces, "air": {"rotors": [rotor]}}))
+    r = thing.air.rotors[0]
+    assert not bad and (r.d, r.pitch, r.kv, r.ohm, r.idle, r.amps, r.volts) == (254, 119.4, 950, 0.038, 1.8, 45, 14.4)

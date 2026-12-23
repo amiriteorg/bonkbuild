@@ -6,7 +6,7 @@ You prepare the design of something that will be built. You don't draw it and yo
 - `id` is a1, a2 and so on.
 
 `topics`: what somebody who has built such things for years examines first, because it decides whether the thing is any good. The user may never have heard of it. 4 to 8 topics, 2 or 3 for a simple object. Leave out what the user already asked for.
-- Examples. A model boat: hull form for its speed, stability, resistance and power, propeller and shaft, trim, keeping water out, radio range over water. A lamp: glare, light on the table, heat of the LED. A chair: seat height and angle, tipping backwards, racking of the joints. A walking robot: torque in the knee, center of gravity over the feet, current when it stands up. Don't copy these. Find the ones that decide this thing.
+- Examples. A model boat: hull form for its speed, stability, resistance and power, propeller and shaft, trim, keeping water out, radio range over water. A plane: wing area for its weight and speed, profile, balance and tail, power to climb, how it lands. A lamp: glare, light on the table, heat of the LED. A chair: seat height and angle, tipping backwards, racking of the joints. A walking robot: torque in the knee, center of gravity over the feet, current when it stands up. Don't copy these. Find the ones that decide this thing.
 - `what` names it in a few words. `means` says what a good result is here, as something that can be measured. `question` is what has to be looked up for it: one question that asks for a number, a formula or a comparison of ways to do it.
 
 `questions`: what else an experienced engineer would look up before drawing this, 2 to 8 questions, each about one thing and none of them twice. The answers decide sizes and circuits, so ask for numbers and rules, not for opinions:
@@ -27,7 +27,7 @@ Only a simple object made of wood or plastic alone can do without them.
 - If the user names a part or a product, search for that one by its name.
 - If it needs a controller, search for a ready board that fits, such as `XIAO ESP32S3 board` or `Raspberry Pi Pico 2 W`.
 
-`circuit`: true when electricity flows in it. `program`: true when a controller has to run a program. `floats`: true when it swims on water or dives.
+`circuit`: true when electricity flows in it. `program`: true when a controller has to run a program. `floats`: true when it swims on water or dives. `flies`: true when propellers or wings hold it in the air.
 
 `aim`: what a better version has less or more of, once everything asked for is met. Take it from the user's words ("light", "cheap", "as long as possible"). If they say nothing about it, choose what matters most for this kind of thing and say so.
 

@@ -13,7 +13,7 @@ from math import atan2, cos, degrees, hypot, radians, sin
 from typing import Any
 
 from ..schemas import Check, Status
-from . import kernel, moves, ready, water
+from . import air, kernel, moves, ready, water
 from .draw import Draw, Made
 from .kernel import Poly, Tri
 from .model import Load, Thing, Wish
@@ -157,6 +157,8 @@ def _judge(d: Draw, wish: Wish) -> Work:
         totals |= {"draft": f.draft, "deck": f.deck, "gm": f.gm, "drag": f.drag(value(thing.water.speed or 0, known))} if f else {
             "draft": box[2], "deck": 0.0, "gm": 0.0, "drag": 1000.0}  # fmt: skip
         totals["lift"] = 0.0
+    if thing.air:
+        totals |= _flies(checks, d, body)
     for i, g in enumerate(thing.goals):
         _goal(checks, i, g, known | {f"all_{q}": v for q, v in totals.items()})
     placed = [(m, i, s, k.tris(s)) for m in made for i, (s, _) in enumerate(m.placed)]
@@ -679,6 +681,133 @@ def _dives(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:
                "We count it as a blunt block, and a cable isn't in it.",
                value=round(v, 2), unit="m/s")  # fmt: skip
     return {"gm": over, "drag": push, "lift": lift}
+
+
+def _flies(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:
+    """Propellers against its weight, and wings against its speed."""
+    a, known, k = d.thing.air, d.known, d.k
+    assert a
+    if gone := ({r.piece for r in a.rotors} | {r.motor for r in a.rotors if r.motor} | set(a.wings)) - {p.id for p in d.thing.pieces}:
+        raise ValueError(f"`air` names no piece that exists: {', '.join(sorted(gone))}")
+    total, low = sum(grams(m, known) * len(m.placed) for m in made), _middle(made, known, k)
+    newton, up, ahead = total / 1000 * air.G, [], []
+    for r in a.rotors:
+        size, volts, kv = value(r.d, known), value(r.volts, known), value(r.kv, known)
+        if min(size, volts, kv, value(r.pitch, known)) <= 0:
+            raise ValueError("a rotor needs d, pitch, volts and kv above 0")
+        motor = next((m for m in made if m.piece.id == r.motor), None)
+        ohm, idle = air.guess(kv, max(3.0, grams(motor, known) if motor else 0.04 * size**1.4))
+        if r.ohm is not None and ohm / 8 < (said := value(r.ohm, known)) < ohm * 8:  # some data sheets write Ω and mean mΩ
+            ohm = said
+        idle = idle if r.idle is None else value(r.idle, known)
+        drive = air.Drive(air.Prop(size / 1000, value(r.pitch, known) / 1000, value(r.blades, known)), air.Motor(kv, ohm, idle), volts)
+        for m in made:
+            for s, _ in m.placed if m.piece.id == r.piece else []:
+                b = k.bounds(s)
+                long, at = [b[i + 3] - b[i] for i in range(3)], [(b[i + 3] + b[i]) / 2 for i in range(3)]
+                if max(long) < 0.9 * size:
+                    raise ValueError(f"{m.piece.label}: draw the whole disc it sweeps, {size:.0f} mm across")
+                (up if long[2] == min(long) else ahead).append((r, drive, at, size))
+    got = {"hover": 0.0, "cruise": 0.0, "stall": 0.0, "spare": 0.0}
+    if up:
+        got |= _hovers(out, d, up, newton, low)
+    if a.wings:
+        wings = air.wings(k, [s for m in made if m.piece.id in a.wings for s, _ in m.placed])
+        if not wings:
+            raise ValueError("`air` has wings, but nothing of them is left when code cuts through them along x")
+        discs = {r.piece for r in a.rotors}
+        rest = [s for m in made if m.piece.id not in discs | set(a.wings) for s, _ in m.placed]
+        ways = ((0, 0, 0), (90, 0, 0), (0, -90, 0)) if rest else ()
+        body = sum(_area(k.shadow(k.put(k.join(rest), way, (0, 0, 0)))) for way in ways)  # seen from three sides
+        plane = air.Plane(wings, 2.05 * sum(w.area for w in wings) + 1.7 * body / 1e6, newton)
+        got |= _soars(out, d, plane, ahead, low)
+    elif not up:
+        raise ValueError("nothing in `air` lifts it: its propellers face forward and there are no wings")
+    if ahead and not up:
+        got["spare"] = sum(q[1].full()[0] for q in ahead) / newton
+    for r, drive, _, size in {q[0].piece: q for q in up + ahead}.values():
+        most, amps = value(r.amps, known) if r.amps is not None else None, drive.full()[1]
+        if most is not None:
+            _check(out, f"amps_{r.piece}", "electrical", "Motor at full power", "PASS" if amps <= most else "WARN" if amps <= 1.3 * most else "FAIL",
+                   f"Turning a propeller of {size:.0f} mm, it takes about {amps:.0f} A at full power, and it is made for {most:.0f} A."
+                   + ("" if amps <= most else " Take a smaller propeller, less pitch, or a motor that turns more slowly."),
+                   value=round(amps, 1), limit=round(most, 1), unit="A")  # fmt: skip
+    return got
+
+
+def _hovers(out: list[Check], d: Draw, up: list, newton: float, low: tuple[float, float, float]) -> dict[str, float]:
+    parts = air.shares([(at[0], at[1]) for _, _, at, _ in up], low[0], low[1])
+    x, y = (sum(p * q[2][i] for p, q in zip(parts, up, strict=True)) - low[i] for i in (0, 1))
+    size, off, even = up[0][3], hypot(x, y), 1 / len(up)
+    ok = min(parts) > 0
+    watts = sum(q[1].needs(newton * (p if ok else even))[0] for p, q in zip(parts, up, strict=True))  # sums need it even when it can't hover
+    spare = min(q[1].full()[0] / (newton * p) for p, q in zip(parts, up, strict=True)) if ok else 0.0
+    if off > 0.02 * size or not ok or abs(sum(parts) - 1) > 0.02:
+        middle = [sum(q[2][i] for q in up) / len(up) - low[i] for i in (0, 1)]
+        i = max((0, 1), key=lambda j: abs(middle[j]))
+        _check(out, "level", "physics", "Hangs level in the air", "FAIL",
+               f"Its propellers can't hold it level: its weight sits {abs(middle[i]):.0f} mm too far towards {'-' if middle[i] > 0 else '+'}{'xy'[i]}. "
+               "Move the battery the other way.", value=round(abs(middle[i]), 1), limit=round(0.02 * size, 1), unit="mm")  # fmt: skip
+    else:
+        worst = max(parts) / even
+        _check(out, "level", "physics", "Hangs level in the air", "PASS" if worst < 1.1 else "WARN",
+               f"The hardest working propeller lifts {100 * (worst - 1):.0f} % more than an even share."
+               + ("" if worst < 1.1 else " Move the battery so that the weight sits in the middle of them."), value=round(worst, 2), limit=1.1)
+    _check(out, "lifts", "physics", "Takes off", "PASS" if spare >= 1.8 else "WARN" if spare >= 1.3 else "FAIL",
+           f"At full power its propellers lift {spare:.1f} times its weight of {newton / air.G * 1000:.0f} g. It takes 1.8 to climb and to stay calm in wind. "
+           "On motors that their maker measured, this sum was mostly within 20 %.", value=round(spare, 2), limit=1.8, unit="times")  # fmt: skip
+    if spare > 1:
+        _check(out, "hover", "physics", "Power to hover", "PASS",
+               f"About {watts:.0f} W from the battery, {newton / air.G * 1000 / watts:.1f} g for each watt. Arms and a body under the propellers cost more.",
+               value=round(watts, 1), unit="W")  # fmt: skip
+    near = min((hypot(p[2][0] - q[2][0], p[2][1] - q[2][1]) - (p[3] + q[3]) / 2 for i, p in enumerate(up) for q in up[:i]), default=1.0)
+    if near < 0:
+        _check(out, "overlap", "physics", "Room between the propellers", "WARN",
+               f"Two of them overlap by {-near:.0f} mm, seen from above. The lower one works in the wind of the other, so it needs more power than our sum.")
+    return {"hover": watts, "spare": spare}
+
+
+def _soars(out: list[Check], d: Draw, p: air.Plane, ahead: list, low: tuple[float, float, float]) -> dict[str, float]:
+    main, slow = p.wings[0], p.stall
+    front = 100 * (low[0] / 1000 - p.neutral) / main.chord
+    _check(out, "balance", "physics", "Balance", "PASS" if 5 <= front <= 25 else "WARN" if 0 < front <= 40 else "FAIL",
+           f"Its weight sits {abs(front) / 100 * main.chord * 1000:.0f} mm {'in front of' if front >= 0 else 'behind'} the point where its wings balance, "
+           f"{abs(front):.0f} % of the wing's depth. "
+           + ("Between 5 and 25 % it flies calmly." if 5 <= front <= 25 else "It tips over in the air. Move heavy things forward, or make the tail larger."
+              if front <= 0 else "Bring it to 5 to 25 %: " + ("move heavy things forward." if front < 5 else "move heavy things back, or the wing forward."))
+           + " A thick body in front of the wing takes a few percent away.", value=round(front, 1), limit=5 if front < 5 else 25, unit="%")  # fmt: skip
+    side = abs(low[1] / 1000) / main.span
+    if side > 0.005:
+        _check(out, "roll", "physics", "Left and right", "WARN" if side < 0.02 else "FAIL",
+               f"Its weight sits {abs(low[1]):.0f} mm to one side, so it rolls. Move something across.", value=round(abs(low[1]), 1), limit=0, unit="mm")
+    v = value(d.thing.air.speed, d.known) if d.thing.air and d.thing.air.speed is not None else 0.0
+    best, far = p.best
+    text = f"Its wing of {main.area * 100:.0f} dm² carries it from about {slow:.1f} m/s on. "
+    if v <= 0:
+        _check(out, "speed", "physics", "Flying speed", "PASS",
+               text + f"It glides furthest at {best:.1f} m/s, about {far:.0f} m for each meter of height.", value=round(best, 1), unit="m/s")
+        return {"stall": slow}
+    _check(out, "speed", "physics", f"Flies {v:.3g} m/s", "PASS" if v >= air.EASY * slow else "WARN" if v >= 1.15 * slow else "FAIL",
+           text + (f"At {v:.3g} m/s a gust doesn't stall it." if v >= air.EASY * slow else
+                   f"Fly {air.EASY * slow:.1f} m/s or faster, or give it a larger wing. Close to its slowest speed a gust stalls it, "
+                   "and small planes that others measured needed up to three times the power we work out."),
+           value=round(v, 2), limit=round(air.EASY * slow, 2), unit="m/s")  # fmt: skip
+    if not ahead:
+        return {"stall": slow}
+    push = p.drag(v)
+    each = push / len(ahead)
+    watts, most = sum(q[1].needs(each, v)[0] for q in ahead), sum(q[1].full(v)[0] for q in ahead)
+    climb = 100 * (most - push) / p.newton
+    _check(out, "climbs", "physics", "Climbs", "PASS" if climb >= 15 else "WARN" if climb > 3 else "FAIL",
+           f"The air holds it back with about {push:.2g} N, and at full power its propellers push with {most:.2g} N at that speed. "
+           + (f"What is left makes it climb {climb:.0f} m on 100 m." if climb > 0 else "It can't keep that speed.")
+           + ("" if climb >= 15 else " Give it a stronger motor, a propeller with more pitch, or less weight."),
+           value=round(climb), limit=15, unit="m")  # fmt: skip
+    if most >= push:
+        _check(out, "cruise", "physics", "Power to fly level", "PASS",
+               f"About {watts:.0f} W from the battery at {v:.3g} m/s. A small plane that others measured "
+               "needed 0.8 to 1.4 times this sum. Wheels and struts cost more.", value=round(watts, 1), unit="W")  # fmt: skip
+    return {"stall": slow, "cruise": watts}
 
 
 def _stands(out: list[Check], placed: list, thing: Thing, d: Draw, known: dict[str, float]) -> None:

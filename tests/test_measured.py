@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from bonkbuild.things import water
+from bonkbuild.things import air, water
 from bonkbuild.things.judge import STUFF
 
 HERE = Path(__file__).parent / "measured"
@@ -13,7 +13,16 @@ HERE = Path(__file__).parent / "measured"
 
 def rows(name):
     lines = [x for x in (HERE / name).read_text(encoding="utf-8").splitlines() if not x.startswith("#")]
-    return [{k: v if k == "hull" else float(v) for k, v in r.items()} for r in csv.DictReader(lines)]
+    return [{k: v if k in ("hull", "name") else float(v or "nan") for k, v in r.items()} for r in csv.DictReader(lines)]
+
+
+def between(ratios, low, high, middle=0.1):
+    """Nine of ten lie between these, and they are neither too high nor too low as a whole."""
+    r = sorted(ratios)
+    n = len(r)
+    assert r[n // 2] == pytest.approx(1, abs=middle), r[n // 2]
+    assert r[n // 20] > low and r[-1 - n // 20] < high, (r[n // 20], r[-1 - n // 20])
+    return n
 
 
 def drag_of(r):
@@ -32,6 +41,43 @@ def test_the_drag_of_a_boat(low, high):
     assert n > 90
     assert ratios[n // 2] == pytest.approx(1, abs=0.05)  # neither too high nor too low
     assert ratios[n // 20] > 0.7 and ratios[-1 - n // 20] < 1.3  # nine out of ten
+
+
+def test_propellers():
+    still, moving = [], []
+    for r in rows("propellers.csv"):
+        p, n = air.Prop(r["d"] * 0.0254, r["pitch"] * 0.0254, r["blades"]), r["rpm"] / 60
+        v, q = r["j"] * n * p.d, air.RHO * n**2 * p.d**4
+        for of, watts in ((still, moving)[r["j"] > 0], False), ((still, moving)[r["j"] > 0], True):
+            of.append(p.power(n, v) / (r["cp"] * q * n * p.d) if watts else p.thrust(n, v) / (r["ct"] * q))
+    assert between(still, 0.7, 1.35) > 100 and between(moving, 0.65, 1.4) > 100
+
+
+def test_motors_with_propellers():
+    watts, full, amps = [], [], []
+    for r in rows("motors.csv"):
+        ohm, idle = air.guess(r["kv"], r["motor_g"])
+        ohm = r["ohm"] if ohm / 8 < r["ohm"] < ohm * 8 else ohm
+        drive = air.Drive(air.Prop(r["d"] * 0.0254, r["pitch"] * 0.0254), air.Motor(r["kv"], ohm, idle if r["idle"] != r["idle"] else r["idle"]), r["volts"])
+        watts.append(drive.needs(r["grams"] / 1000 * air.G)[0] / r["watts"])
+        if r["percent"] == 100:
+            newton, a = drive.full()
+            full, amps = [*full, newton / (r["grams"] / 1000 * air.G)], [*amps, a / r["amps"]]
+    assert between(watts, 0.8, 1.25) > 120  # none of them was used to fit the propellers
+    # `REACH` was fitted to 28 of these
+    assert between(full, 0.8, 1.3) > 35 and between(amps, 0.8, 1.45, 0.15) > 35
+
+
+def test_a_plane_that_flies_level():
+    ratios = []
+    for r in rows("planes.csv"):
+        wing = air.Wing(r["area"], r["span"], 0, r["area"] / r["span"], True)
+        plane = air.Plane([wing], 2.2 * r["area"], r["kg"] * air.G)
+        drive = air.Drive(air.Prop(5 * 0.0254, 3.5 * 0.0254, 3), air.Motor(3550, *air.guess(3550, 20)), r["volts"])
+        assert r["speed"] > 0.95 * plane.stall  # it did fly that slowly
+        if r["speed"] >= air.EASY * plane.stall:
+            ratios.append(r["watts"] / drive.needs(plane.drag(r["speed"]), r["speed"])[0])
+    assert len(ratios) == 8 and 0.8 < min(ratios) and max(ratios) < 1.45, ratios
 
 
 def test_we_load_nothing_with_more_than_two_fifths_of_what_broke_it():

@@ -58,6 +58,7 @@ If you can't buy it like this, or nobody knows whether it works, the headline is
 | Circuit | Every input gets a voltage it can take, sources can feed what hangs on them, no two outputs on one wire, one common ground, no address twice, only pins that exist and are free on that board |
 | Program | Uses every signal of the circuit, only libraries from known makers, and compiles for that board |
 | Boats | See below |
+| What flies | See below |
 
 The strengths we count on are our own, low on purpose, and not measured on your material:
 
@@ -95,6 +96,25 @@ Water gets into a hollow through any opening wider than 12 mm that is under wate
 For what dives, all of it goes under. Then it says how much it rises or sinks, whether its lift sits above its weight, how level it hangs, and how hard the water presses. It doesn't check whether walls and seals take that pressure. What a thruster or a lamp weighs under water has to come from its data sheet. Without it, the page says so.
 
 For a plain box these agree with the sums on paper, which a test compares. Wind, waves, planing, the drag of rudder and shaft, and water that gets in through a seal are not in it.
+
+### Things that fly
+
+A drawing names its propellers, with the motors that turn them, and its wings. Lying flat a propeller lifts, standing across the flight it pushes forward.
+
+For propellers code works out the thrust at full power, the power to hover, whether the weight hangs in the middle of them, whether two overlap, and how many amps the motor takes. For wings it cuts through what is drawn and reads area, span and profile. From that come the slowest speed, the point the weight has to be in front of, the drag, the climb and the power to fly level.
+
+How far that can be trusted:
+
+| | Measured by | What we work out |
+|---|---|---|
+| Thrust and power of propellers, 4 to 21 in | [UIUC Propeller Database](https://m-selig.ae.illinois.edu/props/propDB.html), about 23 000 points in a wind tunnel. Our curves are fitted to them | nine of ten within about 25 % |
+| Power for a given thrust, motor and propeller | [T-Motor](https://store.tmotor.com), 59 motors on their bench. Not used for the curves | nine of ten between 13 % too low and 19 % too high |
+| Thrust at full power | the same. One factor is fitted to 28 of the tests | nine of ten between 12 % too low and 21 % too high |
+| Power to fly level | [a flying wing of 60 cm in a wind tunnel](https://doi.org/10.3390/en19081892), at three weights | the real one needed 0.8 to 1.4 times our sum |
+
+That last line holds from 1.4 times the slowest speed on. Closer to it the real plane needed up to three times as much, so the page warns there. That a small wing carries a lift coefficient of 1.0 with a profile and 0.7 without is our own figure, on the careful side. Drag along the skin (0.010) comes from two small planes: that one, and [another in free flight](https://hal-enac.archives-ouvertes.fr/hal-01333870).
+
+Not in it: how it steers, spins and lands, whether its tail and fin keep it straight, flutter, gusts, what a body under the propellers costs, propellers above each other, helicopters, balloons and flapping wings. Try it low, over grass, and look up what the law allows where you live.
 
 ## What moves
 

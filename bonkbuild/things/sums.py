@@ -59,7 +59,8 @@ def _go(n: ast.AST, known: Mapping[str, float]) -> float:
         if n.id not in known:
             wet = n.id in ("all_draft", "all_deck", "all_gm", "all_drag", "all_lift")
             late = " here: it is only known in the `value` of a goal, after everything is drawn" if n.id.startswith("all_") else ""
-            raise ValueError(f"nothing is called `{n.id}`" + late + (", and only when `water` is filled in" if wet else ""))
+            flies = n.id in ("all_hover", "all_cruise", "all_spare", "all_stall")
+            raise ValueError(f"nothing is called `{n.id}`" + late + (f", and only when `{'water' if wet else 'air'}` is filled in" if wet or flies else ""))
         return known[n.id]
     if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.USub):
         return -_go(n.operand, known)
