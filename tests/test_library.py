@@ -78,7 +78,7 @@ def test_a_price_limit_is_kept():
     assert all(i.usd is None or i.usd <= 30 for i in f.find("servo under $30", limit=20))
 
 
-@pytest.mark.parametrize("q", ["peltier cooler", "vibration motor", "thermal printer module", "E-ink display 2.9 inch", "time machine core"])
+@pytest.mark.parametrize("q", ["peltier cooler", "fingerprint reader", "thermal printer module", "E-ink display 2.9 inch", "time machine core"])
 def test_what_the_list_doesnt_have_isnt_called_a_match(q):
     assert not any(f.fits(fit, says) for _, fit, says in f.rated(q))
 

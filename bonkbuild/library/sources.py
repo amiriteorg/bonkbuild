@@ -422,6 +422,11 @@ def _pololu(no: str, page: str) -> Item | None:
     kind = next((k for text in (*(last[-1:]), name.lower(), path) for rx, k in CATS if re.search(rx, text)), "other")
     if re.search(r"\bcables?\b|\bwires?\b", name.lower()) and kind in ("motor_driver", "servo", "encoder", "gearmotor", "stepper"):
         kind = "cable"
+    said = name.lower()  # what the name says plainly beats the shelf it stands on
+    kind = next((k for rx, k in (
+        (r"robot(?: kit)?\b.*(?:motors\)|kit|assembled)|\brobot kit", "chassis"), (r"machine screw", "screw"),
+        (r"gps receiver", "gnss"), (r"\bgearmotor (?:with|\d)|gearmotor,|gearmotor$", "gearmotor"),
+    ) if re.search(rx, said)), kind)  # fmt: skip
     price = re.search(r'"price":"([\d.]+)","priceCurrency":"USD"', page) or re.search(r"class=[\"']?(?:unit_)?price[^>]*>\s*\$?([\d.]+)", page)
     grams = next((lo for x, lo, _ in amounts(specs.pop("Weight", "")) if x == "g"), None)
     size, is_round = _size(specs.pop("Size", ""))
