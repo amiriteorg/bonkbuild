@@ -209,8 +209,16 @@ def _f(s: str) -> float:
 
 
 def amounts(text: str) -> Iterator[tuple[str, float, float]]:
+_PART = re.compile(r"(?<![\w./])(?:(\d+)[- ])?(\d{1,2})/(2|4|8|16|32|64)(?= ?(?:\"|in\b|inch))")
+
+
+def decimal(text: str) -> str:
+    """Inches the way shops write them, `1-1/4 in` and `5.00”`, as `1.25 in` and `5.00"`."""
+    return _PART.sub(lambda m: f"{int(m[1] or 0) + int(m[2]) / int(m[3]):g}", re.sub("[”″]", '"', text))
+
+
     """(what, from, to) for every number with a unit, in our units."""
-    for m in _READ.finditer(text):
+    for m in _READ.finditer(decimal(text)):
         what, k = UNITS[m[3]]
         a, b = _f(m[1]) * k, _f(m[2] or m[1]) * k
         yield what, min(a, b), max(a, b)

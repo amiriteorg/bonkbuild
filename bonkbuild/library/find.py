@@ -13,7 +13,7 @@ from math import log
 from pathlib import Path
 from typing import Any
 
-from .item import _ASKED, KINDS, SMALL, Item, _f, amounts
+from .item import _ASKED, KINDS, SMALL, Item, _f, amounts, decimal
 
 MOST = r"(?:under|below|less than|at most|up to|max(?:imum)?|no more than|lighter than|smaller than|cheaper than|within|<=?|≤)"
 LEAST = r"(?:over|above|more than|at least|min(?:imum)?|from|stronger than|>=?|≥)"
@@ -190,6 +190,7 @@ def asked(q: str) -> tuple[list[tuple[str, str, float, float]], str]:
     # People leave the cm out of a servo's torque, or put a space in it.
     q = re.sub(r"(?<=\d) ?kgf?[ ./*-]cm\b", " kg·cm", q, flags=re.I)
     q = re.sub(r"(?<=\d) ?kg(?= servo\b)|(?<=\d) ?kg(?=[\s,]*$)" if re.search(r"\bservo", q, re.I) else r"(?!)", " kg·cm", q, flags=re.I)
+    q = decimal(q)
     out, rest = [], q
     for m in _ASKED.finditer(q.lower()):
         unit = "$" if m[1] else m[4]
