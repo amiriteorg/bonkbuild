@@ -17,8 +17,10 @@ thing:
     - {id: back, label: Back, make: cut, material: plywood, shapes: [{kind: box, size: [w, h, 6]}], at: [['w / 2', 'd / 2 + 6', 'h / 2', 90, 0, 0]], note: 6 mm plywood or hardboard.}
   loads:
     - {kg: 'per * (w - 2 * t) / 1000', label: A full shelf, how: span, piece: shelf, spread: true, held: [t, 0, 't + space'], pulls: ['w - t', 0, 't + space']}
+  joins:
+    - {label: Shelf to side, how: screws, kg: 'per * (w - 2 * t) / 2000', piece: shelf, wall: t, n: 2, d: 4, deep: 27, end: true}
   buy:
-    - {name: 'Wood screw 4 × 45 mm, flat head', n: '4 * (n + 2)'}
+    - {name: 'Wood screw 4 × {t + 27} mm, flat head', n: '4 * (n + 2)'}
     - {name: 'Wood screw 3 × 16 mm for the back', n: 'ceil(2 * (w + h) / 150)'}
     - {name: Wood glue}
     - {name: Angle to fix it to the wall}

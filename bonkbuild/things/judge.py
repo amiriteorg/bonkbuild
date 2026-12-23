@@ -606,7 +606,11 @@ def _joins(out: list[Check], d: Draw) -> None:
         if j.how == "weld" and stuff not in joins.WELD:
             _check(out, f"join_{i}", "physics", label, "FAIL", f"{STUFF[stuff].name if stuff else p.label} can't be welded. Bolt or glue it.")
             continue
-        if not (said := (_welded if j.how == "weld" else _bolted)(j, d.known, stuff or "", kg * joins.G, pull * joins.G, kg * joins.G * arm)):
+        if j.how == "screws" and stuff not in joins.WOOD:
+            _check(out, f"join_{i}", "physics", label, "UNKNOWN", f"We only know how screws hold in pine and plywood, not in {p.label.lower()}.")
+            continue
+        sums = {"weld": _welded, "bolts": _bolted, "screws": _screwed}[j.how]
+        if not (said := sums(j, d.known, stuff or "", kg * joins.G, pull * joins.G, kg * joins.G * arm)):
             continue
         use, what, more, end = said
         ok, load = use.share <= 1, kg if kg > 0 else pull
@@ -645,6 +649,21 @@ def _bolted(j: Join, known: dict[str, float], stuff: str, aside: float, pull: fl
     if use.what == "the bolt":
         more = "Take thicker bolts, more of them, or put them further apart."
     return use, what, more, "Keep each hole at least two bolts away from the edge."
+
+
+def _screwed(j: Join, known: dict[str, float], stuff: str, aside: float, pull: float, tip: float) -> Said | None:
+    n, size, top, lever = max(1.0, value(j.n, known)), value(j.d, known), max(1.0, value(j.top, known)), value(j.lever or 0, known)
+    through, deep = value(j.wall, known), value(j.deep or 0, known)
+    if min(size, through) <= 0 or tip and lever <= 0:
+        return None
+    what = f"{n:.0f} wood screw{'s' if n > 1 else ''} of {_n(size)} mm that go{'' if n > 1 else 'es'} {_n(deep)} mm in"
+    if deep < joins.GRIP * size - 0.5:
+        return joins.Use(99.0, "a thread that short"), what, f"They have to go in {_n(joins.GRIP * size)} mm. Take longer ones.", ""
+    use = joins.screws(size, n, through, deep, aside, pull / n + (tip / lever / top if tip else 0.0), stuff, j.end)
+    more = "Take more or thicker ones, or let the weight rest on wood instead of on screws."
+    if use.what == "the end of the board":
+        more = "Screws don't hold a pull in the end of a board. Use a bracket or a bolt."
+    return use, what + (", into the end of a board" if j.end else ""), more, "Glue makes it stronger, and that isn't counted."
 
 
 def hull2(points: list[Line2]) -> list[Line2]:

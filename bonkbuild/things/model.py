@@ -128,20 +128,22 @@ class Load(Strict):
 
 
 class Join(Strict):
-    """What holds two pieces together where weight goes through: a group of bolts, or a weld."""
+    """What holds two pieces together where weight goes through: a group of bolts or wood screws, or a weld."""
 
     label: Word = "Joint"
-    how: Literal["bolts", "weld"] = "bolts"
+    how: Literal["bolts", "weld", "screws"] = Field("bolts", description="screws: into pine or plywood")
     kg: Num = Field(description="what weighs on this one joint, across the bolts or along the seam")
     arm: Num = Field(0.0, description="mm from the joint out to where that weight hangs or stands. It tries to tip the joint open")
     out: Num = Field(0.0, description="kg that pull the two pieces straight apart")
-    piece: Id = Field(description="the thinner or weaker of the two pieces. Its material counts")
-    wall: Num = Field(description="mm of that piece's wall at the joint")
-    n: Num = Field(1.0, description="bolts: how many there are")
-    d: Num = Field(8.0, description="bolts: the thread in mm, 8 for M8")
+    piece: Id = Field(description="the thinner or weaker of the two pieces. Its material counts. screws: the piece they end in")
+    wall: Num = Field(description="mm of that piece's wall at the joint. screws: mm of the other piece, the one they go through first")
+    n: Num = Field(1.0, description="bolts and screws: how many there are")
+    d: Num = Field(8.0, description="bolts and screws: the thread in mm, 8 for M8")
+    deep: Num | None = Field(None, description="screws: mm that they go into `piece`, at least 6 times `d`")
+    end: bool = Field(False, description="screws: they go into the end of a board, along its grain, where they hold a third and nothing that pulls")
     grade: Literal["4.6", "8.8", "10.9", "a2-70"] = Field("8.8", description="bolts: the class on the head. a2-70 is stainless")
-    top: Num = Field(1.0, description="bolts with an arm: how many of them are pulled")
-    lever: Num | None = Field(None, description="bolts with an arm: mm from the pulled ones to the edge that it tips over")
+    top: Num = Field(1.0, description="bolts and screws with an arm: how many of them are pulled")
+    lever: Num | None = Field(None, description="bolts and screws with an arm: mm from the pulled ones to the edge that it tips over")
     seam: Num = Field(2.0, description="weld: how thick, in mm. No thicker than the wall")
     high: Num | None = Field(None, description="weld: how long it is on each side, in the direction of the weight")
     wide: Num = Field(0.0, description="weld: how long it is at the top and at the bottom, 0 if it is only on the sides")
@@ -150,8 +152,10 @@ class Join(Strict):
     def _whole(self) -> Join:
         if self.how == "weld" and self.high is None:
             raise ValueError("a weld in `joins` needs `high`")
-        if self.how == "bolts" and self.arm not in (0, "0") and self.lever is None:
-            raise ValueError("bolts in `joins` with an `arm` need `lever`")
+        if self.how != "weld" and self.arm not in (0, "0") and self.lever is None:
+            raise ValueError(f"{self.how} in `joins` with an `arm` need `lever`")
+        if self.how == "screws" and self.deep is None:
+            raise ValueError("screws in `joins` need `deep`")
         return self
 
 
@@ -180,7 +184,7 @@ class Move(Strict):
 
 
 class Buy(Strict):
-    name: Word
+    name: Word = Field(description="with its size. A number that follows from the sizes is a sum in braces: `Wood screw 4 × {t + 27} mm`")
     n: Num = 1.0
     why: Line = ""
 

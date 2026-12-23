@@ -6,9 +6,12 @@ import pytest
 from pydantic import ValidationError
 
 from bonkbuild import invent
-from bonkbuild.things import joins
+from bonkbuild.schemas import RequirementsSpec
+from bonkbuild.things import joins, ready
+from bonkbuild.things.build import judge
 from bonkbuild.things.judge import work
 from bonkbuild.things.model import Thing, Wish
+from bonkbuild.things.sums import value
 
 
 def arm(material="aluminium", **join):
@@ -67,7 +70,7 @@ def test_metal_without_a_word_about_its_joints_is_said():
     assert found(arm(), "joins") is None
 
 
-@pytest.mark.parametrize("wrong", [{"arm": 100}, {"how": "weld"}, {"piece": "nothing"}])
+@pytest.mark.parametrize("wrong", [{"arm": 100}, {"how": "weld"}, {"piece": "nothing"}, {"how": "screws"}])
 def test_a_joint_says_enough_to_be_checked(wrong):
     with pytest.raises(ValidationError):
         arm(**wrong)
@@ -79,3 +82,34 @@ def test_the_first_look_asks_for_joints_and_a_correction_can_bring_them():
     assert not any("`joins`" in x for x in invent.wrong(bare, Wish(drawn=bare), first=False))
     fixed = invent.fixed(bare, invent.Fix.model_validate({"joins": [{"kg": 40, "piece": "arm", "wall": 3}]}))
     assert fixed.joins[0].kg == 40 and not any("`joins`" in x for x in invent.wrong(fixed, Wish(drawn=fixed)))
+
+
+def test_wood_screws_give_way_like_the_standard_says():
+    """5 mm through 60 mm of pine and 60 mm into the next: long enough for the last of the six ways, 1.15 × √(2 M f d)."""
+    hole, bends = 0.082 * 320 * 5**-0.3, 0.3 * 600 * (1.1 * 0.65 * 5) ** 2.6
+    along, across = joins.screw(5, 60, 60, "pine", end=False)
+    assert across == pytest.approx(1.15 * sqrt(2 * bends * hole * 5))
+    assert joins.screw(5, 60, 60, "pine", end=True) == (0, pytest.approx(across / 3))
+    assert joins.screw(5, 6, 60, "pine", end=False)[1] < across / 2  # a thin board under the head gives way first
+    assert along > across
+
+
+def test_a_screw_that_hardly_reaches_the_other_board_holds_nothing():
+    short = found(arm("pine", how="screws", wall=60, d=5, deep=10, n=2))
+    assert short.status == "FAIL" and "30 mm" in short.detail
+    assert found(arm("pine", how="screws", wall=60, d=8, deep=60, n=4)).status == "PASS"
+    pulled = found(arm("pine", how="screws", wall=60, d=8, deep=60, n=4, end=True, arm=200, lever=80, top=2))
+    assert pulled.status == "FAIL" and "bracket" in pulled.detail
+    assert found(arm("aluminium", how="screws", wall=60, d=8, deep=60, n=4)).status == "UNKNOWN"
+
+
+@pytest.mark.parametrize("id", ["table", "workbench", "bookshelf", "wall_shelf"])
+def test_the_furniture_holds_together_with_the_screws_on_its_list(id):
+    for own in ({}, {"kg": 100} if id == "table" else {"kg": 40}) if id != "bookshelf" else ({}, {"w": 1200}):
+        b = judge(RequirementsSpec(vehicle_type="object", object=Wish(ready=id, own=own)))
+        j = b.thing and next(c for c in b.checks if c.id == "join_0")
+        assert j.status == "PASS", j.detail
+        thing = ready.get(id).thing
+        size = thing.numbers(own)
+        length = value(thing.joins[0].wall, size) + value(thing.joins[0].deep, size)
+        assert f"× {length:g} mm" in b.thing.buy[0]["name"]

@@ -16,7 +16,7 @@ thing:
   loads:
     - {kg: 'kg * 1.5', label: A hard landing, how: span, spread: true, piece: seat, held: ['30 + t - l / 2', 0, 'h - t / 2'], pulls: ['l / 2 - 30 - t', 0, 'h - t / 2']}
   buy:
-    - {name: 'Wood screw 5 × 60 mm, flat head', n: 14}
+    - {name: 'Wood screw 5 × {t + 42} mm, flat head', n: 14}
     - {name: Wood glue}
   steps:
     - Glue and screw the rail between the two sides, tight under where the seat will be.

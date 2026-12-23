@@ -11,6 +11,7 @@ thing:
     - {id: leg, label: Leg, value: 90, min: 60, max: 140, say: 'legs?'}
     - {id: rail, label: Frame height, value: 120, min: 60, max: 200}
     - {id: kg, label: Holds in the middle, value: 200, min: 20, max: 1000, unit: kg, say: 'hold|carr|support'}
+    - {id: screws, label: Screws in each end of an upper rail, value: 'max(2, ceil(kg / 2 * g / 370))', min: 1, max: 8, unit: '', whole: true, why: 'They go into the end of the rail, where a screw holds a third of what it does elsewhere.'}
   pieces:
     - {id: top, label: Top, make: cut, material: plywood, shapes: [{kind: box, size: [l, w, t]}], at: [[0, 0, 'h - t', 0, 0, 0]], note: Glue two sheets of half the thickness together.}
     - {id: leg, label: Leg, make: cut, material: pine, shapes: [{kind: box, size: ['h - t', leg, leg]}], at: [['l / 2 - 20', 'w / 2 - 20 - leg / 2', '(h - t) / 2', 0, -90, 0], ['20 + leg - l / 2', 'w / 2 - 20 - leg / 2', '(h - t) / 2', 0, -90, 0], ['l / 2 - 20', '20 + leg / 2 - w / 2', '(h - t) / 2', 0, -90, 0], ['20 + leg - l / 2', '20 + leg / 2 - w / 2', '(h - t) / 2', 0, -90, 0]]}
@@ -19,8 +20,10 @@ thing:
     - {id: shelf, label: Lower shelf, make: cut, material: plywood, shapes: [{kind: box, size: ['l - 40 - 2 * leg', 'w - 50', 18]}], at: [[0, 0, '120 + rail', 0, 0, 0]]}
   loads:
     - {kg: kg, label: A load in the middle, how: span, piece: long, held: ['20 + leg - l / 2', 'w / 2 - 45', 'h - t - rail / 2'], pulls: ['l / 2 - 20 - leg', 'w / 2 - 45', 'h - t - rail / 2']}
+  joins:
+    - {label: Long rail to leg, how: screws, kg: 'kg / 2', piece: long, wall: leg, n: screws, d: 8, deep: 50, end: true}
   buy:
-    - {name: 'Wood screw 6 × 100 mm', n: 32}
+    - {name: 'Wood screw 8 × {leg + 50} mm', n: '8 * screws + 16', why: 'Through the legs into the ends of the rails, two in each end of a lower one. Drill 5 mm first.'}
     - {name: 'Wood screw 5 × 60 mm', n: 20}
     - {name: Wood glue}
   steps:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from math import ceil, floor, log, log10
 from typing import Any
@@ -164,7 +165,7 @@ def _shown(w: Work, wish: Wish) -> Shown:
                            size=tuple(round(v, 1) for v in m.size), grams=round(grams(m, known), 1), usd=round(usd(m, known), 2),
                            hours=round(used(m) / FLOW / 3600, 2) if m.piece.make == "print" else 0, note=m.piece.note, url=m.piece.url,
                            apart=m.piece.apart) for m in w.made],
-        buy=[{"name": b.name, "n": max(0, ceil(_num(b.n, known) - 1e-9)), "why": b.why} for b in t.buy if _num(b.n, known) > 0],
+        buy=[{"name": _filled(b.name, known), "n": max(0, ceil(_num(b.n, known) - 1e-9)), "why": b.why} for b in t.buy if _num(b.n, known) > 0],
         open=[UNTRIED] * (wish.drawn is not None)
         + [o.model_dump(exclude={"when"}) for o in t.open if o.when is None or _num(o.when, known)], plan=[s.model_dump() for s in t.plan],
         concept=t.concept.model_dump(exclude={"sources"}) if t.concept else None, asks=_asks(w), sources=_sources(w), circuit=_circuit(w), program=_program(w),
@@ -221,6 +222,11 @@ def _program(w: Work) -> dict[str, Any] | None:
 
     c, p = w.thing.circuit, w.thing.program
     return {"board": board_name(c), "libs": p.libs, "use": p.use, "lines": p.main.count("\n") + 1} if p and c else None
+
+
+def _filled(name: str, known: dict[str, float]) -> str:
+    """`Wood screw 4 × {t + 27} mm` with its number in it."""
+    return re.sub(r"\{([^{}]+)\}", lambda m: f"{_num(m[1], known):.4g}", name)
 
 
 def _num(v: Any, known: dict[str, float]) -> float:
