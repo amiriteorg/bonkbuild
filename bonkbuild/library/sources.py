@@ -16,6 +16,7 @@ from .item import KINDS, Item, amounts
 from .more import CUBE, GENS, IFLIGHT, SAMESKY, SERVOCITY, boards, cubemars, gensace, iflight, samesky, servocity
 from .shops import GO, GOBILDA, TMOTOR, dynamixel, gobilda, plain, tmotor
 from .stock import BOLTS, FASTENERS, fasteners, profiles
+from .stores import DFROBOT, EASY, LEE, MAGNETS, MOTEDIS, NKON, VOLTAIC, carbon, cells, dfrobot, magnets, motedis, solar, springs
 from .web import Web
 from .xlsx import rows
 
@@ -522,6 +523,13 @@ ALL: dict[str, Callable[..., tuple[str, list[Item]]]] = {
     "servocity": servocity,
     "profiles": profiles,
     "fasteners": fasteners,
+    "motedis": motedis,
+    "dfrobot": dfrobot,
+    "springs": springs,
+    "magnets": magnets,
+    "cells": cells,
+    "carbon": carbon,
+    "solar": solar,
 }
 LINKS = {
     "standards": "https://github.com/gumyr/bd_warehouse",
@@ -539,5 +547,12 @@ LINKS = {
     "servocity": SERVOCITY,
     "profiles": BOLTS,
     "fasteners": FASTENERS,
+    "motedis": MOTEDIS,
+    "dfrobot": DFROBOT,
+    "springs": LEE,
+    "magnets": MAGNETS,
+    "cells": NKON,
+    "carbon": EASY,
+    "solar": VOLTAIC,
 }
 assert {k for _, k, _ in SUBS} | {k for _, k in CATS} | {k for _, k in GO if k} <= set(KINDS)

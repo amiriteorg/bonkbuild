@@ -57,12 +57,24 @@ KINDS: dict[str, tuple[str, str]] = {  # id: (name on the page, words in a reque
     "fan": ("Fan", r"\bfans?\b|blowers?"),
     "cooler": ("Peltier cooler", r"peltier|thermoelectric|\btec\b"),
     "bracket": ("Bracket", r"brackets?|mounts?"),
+    "heatsink": ("Heat sink", r"heat ?-?sinks?|cooling fins?"),
+    "magnet": ("Magnet", r"magnets?\b"),
+    "spring": ("Spring", r"(?:compression |extension |torsion |tension )?springs?\b(?! (?:pins?|washers?))"),
+    "hinge": ("Hinge", r"hinges?"),
+    "linear": (
+        "Rail, shaft or lead screw",
+        r"(?:linear|guide|profiled?) (?:rails?|guides?|bearings?|shafts?|slides?|motion)|lead ?screws?|ball ?screws?|trapezoidal (?:screws?|spindles?)"
+        r"|drawer slides?|telescopic (?:rails?|slides?)|precision shafts?",
+    ),
+    "pump": ("Pump or valve", r"pumps?|(?:solenoid |water |air )?valves?"),
+    "pneumatic": ("Air fitting or cylinder", r"pneumatics?|(?:air|pneumatic) (?:cylinders?|fittings?|regulators?|grippers?|hoses?)|push-?in fittings?"),
+    "solar": ("Solar panel", r"solar (?:panels?|cells?|modules?)|photovoltaic"),
     "gear": ("Gear", r"\bgears?\b|pulleys?|belts?"),
     "chassis": ("Chassis", r"chassis"),
     "profile": (
         "Metal section",
         r"extrusions?|\b[tv]-?slots?\b|box sections?|tub(?:es?|ing)\b|pipes?|beams?\b|angle iron|steel (?:angles?|channels?)"
-        r"|(?:steel|aluminium|aluminum) profiles?",
+        r"|(?:steel|aluminium|aluminum|carbon(?: fib(?:er|re))?) (?:profiles?|rods?|bars?|strips?|sheets?)",
     ),
     "tool": ("Tool", r"tools?|programmers?"),
     "other": ("Other", r"(?!)"),

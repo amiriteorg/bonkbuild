@@ -66,7 +66,7 @@ def test_units(text, want):
     [
         ("M3x12 countersunk screw", "screw", "M3 × 12"),
         ("bearing 8 mm bore 22 mm outside", "bearing", "608"),
-        ("servo 20 kg·cm under $30", "servo", "kg·cm"),
+        ("servo 20 kg·cm under $30", "servo", "servo"),
         ("LiPo charger 1A", "charger", ""),
         ("10x4.7 propeller", "propeller", "10x4.7"),
         ("resistor 10k 0402", "resistor", ""),
@@ -87,6 +87,12 @@ def test_units(text, want):
 def test_a_search_gives_what_was_asked_for(q, kind, in_name):
     top = f.find(q, limit=1)[0]
     assert top.kind == kind and in_name.lower() in top.name.lower(), top
+
+
+def test_a_servo_has_the_torque_and_the_price_that_were_asked_for():
+    for i, fit, says in f.rated("servo 20 kg·cm under $30", limit=5):
+        torque = [x for v in i.specs.values() for what, *_, x in amounts(v) if what == "Nm"] + [x for what, *_, x in amounts(i.name) if what == "Nm"]
+        assert i.kind == "servo" and f.fits(fit, says) and i.usd <= 30 and max(torque) >= 20 * 0.0980665 * 0.999, i
 
 
 def test_a_price_limit_is_kept():
@@ -257,7 +263,7 @@ def test_a_page_that_cant_be_checked_gets_a_second_try(home, monkeypatch):
 
 def test_what_is_for_a_part_comes_after_the_part():
     top = [i.name for i in f.find("camera", limit=4)]
-    assert all("Camera" in n for n in top) and not any(" for " in n for n in top)
+    assert all("Camera" in re.split(" for | compatible with ", n)[0] for n in top), top  # a camera for a Raspberry Pi is one
 
 
 def test_torque_the_way_people_write_it():
@@ -303,3 +309,15 @@ def test_robots_txt_counts_except_for_what_a_site_offers_to_programs(monkeypatch
     assert web.get("https://x.org/api/query?q=1") and asked == ["https://x.org/api/query?q=1"] and web.slow == {"x.org": 0.01}
     with pytest.raises(Refused, match="asks us to leave"):
         web.get("https://x.org/other")
+
+
+def test_a_size_with_the_unit_at_the_end_is_the_whole_size():
+    assert [(w, a) for w, _, a, _ in f.asked("neodymium magnet 10 x 3 mm")[0]] == [("mm", 10), ("mm", 3)]
+    assert [(w, a) for w, _, a, _ in f.asked("bar 40 x 20 x 4 mm")[0]] == [("mm", 40), ("mm", 20), ("mm", 4)]
+    assert [(w, a) for w, _, a, _ in f.asked("screw M3 x 10 mm")[0]] == [("mm", 10)]
+    assert f.rated("neodymium magnet 10 x 3 mm")[0][0].size_mm == [10, 10, 3]
+
+
+def test_the_codes_of_rails_are_read_with_and_without_a_space():
+    for q in ("MGN12 linear rail", "MGN 12 linear rail"):
+        assert re.search(r"MGN[ -]?12", f.rated(q)[0][0].name), q

@@ -12,6 +12,7 @@ import re
 import tarfile
 import urllib.error
 from collections.abc import Callable
+from math import ceil
 
 from .item import Item, amounts
 from .shops import GO, _gobilda, _name, _value, plain
@@ -374,16 +375,37 @@ SS = {
     "audio/speakers/standard": ("sound", "speaker"),
     "sensors/ultrasonic-sensors": ("sensor", "ultrasonic sensor"),
     "sensors/pressure-sensors": ("sensor", "pressure sensor"),
+    "sensors/current-sensors": ("sensor", "current sensor"),
+    "thermal-management/heat-sinks": ("heatsink", "heat sink"),
+    "thermal-management/thermoelectric-generators": ("cooler", "thermoelectric generator"),
+    "relays/power-relays": ("relay", "power relay"),
+    "relays/signal-relays": ("relay", "signal relay"),
+    "switches/push-button-switches": ("switch", "push button"),
+    "switches/slide-switches": ("switch", "slide switch"),
+    "switches/tactile-switches": ("switch", "tactile switch"),
+    "motion-and-control/potentiometers": ("switch", "potentiometer"),
+    "audio/buzzers": ("sound", "buzzer"),
+    "audio/speakers/miniature": ("sound", "small speaker"),
+    "audio/microphones": ("sensor", "microphone"),
+    "interconnect/connectors/terminal-blocks": ("connector", "terminal block"),
+    "interconnect/connectors/usb-connectors": ("connector", "USB connector"),
+    "interconnect/connectors/dc-power-connectors": ("connector", "DC power connector"),
+    "interconnect/connectors/circular-connectors": ("connector", "round connector"),
+    "interconnect/connectors/pogo-pins": ("connector", "pogo pin"),
 }
+MANY = {"thermal-management/dc-fans/axial-fans": 300, "thermal-management/peltier-devices": 300, "motion-and-control/rotary-encoders": 300}
+MOST = 100  # of the others, evenly through the list
 NEMA = {"NEMA 8": 20.3, "NEMA 11": 28.2, "NEMA 14": 35.2, "NEMA 17": 42.3, "NEMA 23": 56.4, "NEMA 34": 86.0}  # mm across
 
 
 def samesky(web: Web, say: Say = lambda _: None) -> tuple[str, list[Item]]:
-    """Rotary encoders, fans, blowers, Peltier modules, speakers and ultrasonic sensors, formerly CUI Devices."""
-    urls = [u for u in _map(web, f"{SAMESKY}/sitemap/productsen") if any(f"/product/{at}" in u for at in SS)]
-    fans = [u for u in urls if "axial-fans" in u]
-    skip = set(fans) - set(fans[:: max(1, len(fans) // 300)])  # they differ in voltage, speed and plug only
-    return "Product pages of Same Sky", _each([u for u in urls if u not in skip], web, lambda u, p: [i] if (i := _samesky(u, p)) else [], say)
+    """Encoders, fans, Peltier modules, heat sinks, relays, switches, potentiometers, buzzers, speakers, microphones and connectors, formerly CUI Devices."""
+    all_ = _map(web, f"{SAMESKY}/sitemap/productsen")
+    urls: list[str] = []
+    for at in SS:  # many differ in voltage, color or plug only
+        have = [u for u in all_ if f"/product/{at}" in u]
+        urls += have[:: max(1, ceil(len(have) / MANY.get(at, MOST)))]
+    return "Product pages of Same Sky", _each(urls, web, lambda u, p: [i] if (i := _samesky(u, p)) else [], say)
 
 
 def _samesky(url: str, page: str) -> Item | None:

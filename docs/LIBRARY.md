@@ -1,6 +1,6 @@
 # The parts list
 
-Motors, servos, ESCs, motor controllers, actuators, thrusters, controller boards, encoders, fans, batteries, chargers, sensors, displays, chips, connectors, screws, nuts, pins, inserts, bearings, steel tubes, extrusions, propellers, wheels and gears: what they do, how big and heavy they are, what they cost and which page says so.
+Motors, servos, ESCs, motor controllers, actuators, thrusters, controller boards, encoders, fans, batteries, chargers, sensors, displays, chips, connectors, screws, nuts, pins, inserts, bearings, steel, aluminium and carbon tubes, extrusions, rails, lead screws, springs, magnets, hinges, pumps, solar panels, heat sinks, propellers, wheels and gears: what they do, how big and heavy they are, what they cost and which page says so.
 
 ```sh
 bonkbuild library find "gearmotor 12V 100 rpm under $40"
@@ -27,7 +27,14 @@ On the page it is behind "Parts". The step that draws new things picks from it, 
 | `gensace` | LiPo batteries from 180 mAh to 30 Ah and chargers, with size, weight, plug and most current, from [Gens ace and Tattu](https://genstattu.com) | every month |
 | `cubemars` | Actuators for robot joints, frameless and gimbal motors, and underwater thrusters, from [CubeMars](https://www.cubemars.com) | every month |
 | `servocity` | Gearmotors, servos, linear actuators, motor controllers, bearings, couplers, sprockets and wheels, many in inches, from [ServoCity](https://www.servocity.com) | every month |
-| `samesky` | Rotary encoders, fans, blowers, Peltier modules, speakers, steppers and ultrasonic sensors, from [Same Sky](https://www.sameskydevices.com), formerly CUI Devices. Of its fans, which differ only a little, every few get a place | every month |
+| `samesky` | Rotary encoders, fans, blowers, Peltier modules, heat sinks, speakers, buzzers, microphones, relays, switches, potentiometers, connectors, steppers and ultrasonic sensors, from [Same Sky](https://www.sameskydevices.com), formerly CUI Devices. Of the many that differ only a little, every few get a place | every month |
+| `motedis` | Aluminium extrusions and tubes by the meter, linear rails and carriages, shafts, lead screws and their nuts, timing belts, slot nuts, brackets, hinges, castors and feet, from [Motedis](https://www.motedis.com) | every month |
+| `dfrobot` | Sensors, displays, controller boards, small motors, pumps, solar chargers, cameras and other modules, with voltage, current and interface, from [DFRobot](https://www.dfrobot.com) | every month |
+| `springs` | Springs to press, pull and turn, with stiffness and the most they take, from [Lee Spring](https://www.leespring.com). About 1,300, taken evenly from thousands. Their weight is worked out from the wire, and they have no price here | every month |
+| `magnets` | Neodymium and ferrite magnets and pot magnets with the weight they hold, from [supermagnete](https://www.supermagnete.de) | every month |
+| `cells` | Single 18650, 21700, LiFePO4, NiMH and button cells with capacity and the most current, from [NKON](https://www.nkon.nl) | every month |
+| `carbon` | Tubes, rods, strips and box sections of carbon fibre, from [Easy Composites](https://www.easycomposites.eu) | every month |
+| `solar` | Small solar panels for outdoors, from [Voltaic Systems](https://voltaicsystems.com) | every month |
 | `profiles` | Steel tubes, beams, channels and angles up to 200 mm, and T-slot and V-slot extrusions, from the tables of [BOLTS](https://github.com/boltsparts/boltsparts) (LGPL-2.1). One entry is one meter. Weights are worked out from the section and agree with the standards | every week |
 | `fasteners` | Dowel pins, spring pins, clevis pins, split pins, set screws, shoulder screws, wood screws, lock nuts, wing nuts and T-slot nuts, from the tables of [FreeCAD's Fasteners workbench](https://github.com/shaise/FreeCAD_FastenersWB) (LGPL-2.1). Weights are worked out from the shape in steel | every week |
 | `boards` | Controller boards with their chip, memory and radio, from the files [PlatformIO](https://github.com/platformio) compiles for them with (Apache-2.0). No sizes and no prices | every week |
@@ -58,9 +65,10 @@ That proves that the page says it. It doesn't prove that the page is right, or t
 
 ## What to watch out for
 
-- Prices are from the day in the list and in US dollars. They change.
+- Prices are from the day in the list and in US dollars. They change. Motedis, supermagnete, NKON and Easy Composites ask for euros, and we turn them into dollars at the day's rate of the European Central Bank. Only supermagnete's have tax in them.
 - Sources leave things out. When a part has no size, weight or price, the list says so instead of guessing.
 - A search looks at words and numbers. "12 V" finds what runs on 12 V, "2 A" what gives at least 2 A. Look at the data sheet before you order.
 - JLCPCB's parts are for boards that get soldered. Many are a few millimeters wide.
 - Boards, and what Same Sky makes, have no weight and no price here. ServoCity and CubeMars often leave out the size.
-- Good lists of round lithium cells, small ESCs, pumps, valves, relays for large currents, solar panels, lead screws, magnets, springs, heat sinks, tubes of aluminium or carbon and pneumatic parts are still missing.
+- The extrusions from Motedis have no weight, because its pages don't say it. The strength of a magnet is what it holds on thick, bare steel when you pull straight. On paint, thin sheet or sideways it is far less.
+- Good lists of small ESCs, valves, relays for large currents, load cells, slip rings, rivets and pneumatic parts are still missing.

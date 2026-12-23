@@ -95,7 +95,7 @@ bonkbuild papers "Savonius rotor power coefficient experiment"   # what open res
 
 ## The parts list
 
-Motors, servos, ESCs, controllers, encoders, batteries, sensors, displays, chips, connectors, fans, screws, pins, bearings, steel tubes, propellers and wheels, 21 000 in all, with their numbers, prices and links:
+Motors, servos, ESCs, controllers, encoders, batteries, sensors, solar panels, displays, chips, connectors, fans, screws, springs, magnets, bearings, rails, belts, steel, aluminium and carbon tubes, propellers and wheels, more than 27 000 in all, with their numbers, prices and links:
 
 ```sh
 bonkbuild library find "gearmotor 12V 100 rpm under $40"

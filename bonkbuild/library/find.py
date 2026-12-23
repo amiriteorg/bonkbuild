@@ -21,7 +21,15 @@ NAMES = {"Nm": r"torque", "A": r"current|\bamps?\b", "V": r"volt|supply|vin\b|vc
 HEAD = re.compile(r"\b(?:for|to|with|that|which|compatible)\b|,")  # before it: what it is. After it: what it is for
 MORE = {"Nm", "A", "Ah", "Wh", "W", "N", "cpr", "bit"}  # a bare number of these means at least
 # The word for the kind itself. The others say more: a load cell isn't just any sensor, a lead screw not just any screw
-ALIKE = {"sensor": r"sensors?", "board": r"boards?", "screw": r"screws?|bolts?", "profile": r"profiles?", "stepper": r"stepper(?: motors?)?"}
+ALIKE = {
+    "sensor": r"sensors?",
+    "board": r"boards?",
+    "screw": r"screws?|bolts?",
+    "profile": r"profiles?",
+    "stepper": r"stepper(?: motors?)?",
+    "linear": r"linear|motion",
+}
+NOT_PLAIN = r"slot|\bt[ -]?nut|square|wing|\bcap\b|spring|flange|thin|plate|lock"
 METALS = {"steel", "aluminium", "aluminum", "carbon", "brass", "copper", "titanium", "plastic", "pvc", "acrylic", "stainless"}
 NOISE = {
     "a",
@@ -157,6 +165,9 @@ def get(id: str) -> Item | None:
 
 def tokens(text: str) -> list[str]:
     text = re.sub(r"\bimu\b", "imu accelerometer", text, flags=re.I)  # the shops only say the second
+    text = re.sub(r"\b(mgn|hg[whr])[ -]?(\d+)([a-z]*)", r"\1\2 \1\2\3", text, flags=re.I)  # linear rails: 12 is their size
+    text = re.sub(r"\bthreaded spindle", "threaded spindle lead screw", text, flags=re.I)
+    text = re.sub(r"\banti-(?=[a-z])", "anti", text, flags=re.I)  # an anti-slip plate is no slip ring
     text = re.sub(r"\bnema[ -]?(\d+)", r"nema\1 ", text, flags=re.I)  # 17 and 23 are sizes, not a number of something
     text = re.sub(r"\bm ?(\d+(?:\.\d+)?) ?[x×*] ?(\d+)\b", r" m\1x\2 m\1 ", text.lower().replace("–", "-"))
     return [_stem(t) for t in re.findall(r"[a-zäöü]+[\w.]*\w|\d+(?:\.\d+)?[a-z]*(?:x\d+)?|[a-z]", text)]
@@ -171,11 +182,11 @@ def _index() -> tuple[dict[str, list[tuple[str, float]]], dict[str, float]]:
     """word -> [(part, weight)], and how rare each word is."""
     where: dict[str, dict[str, float]] = {}
     for i in shelf().values():
-        what, _, use = i.name.partition(" for ")
+        what, use = (re.split(r" (?:for|compatible with) ", i.name, maxsplit=1) + [""])[:2]
         texts = (
             (what, 3.0),
             (use, 1.0),  # a case for a camera isn't a camera
-            (KINDS[i.kind][0], 1.5),
+            (KINDS[i.kind][0], 0.2 if " or " in KINDS[i.kind][0] else 1.5),  # a rail, shaft or lead screw is only one of them
             (i.maker, 1.5),
             (" ".join(i.specs.values()), 0.6),
             (" ".join(i.specs), 0.3),
@@ -195,6 +206,7 @@ def asked(q: str) -> tuple[list[tuple[str, str, float, float]], str]:
     q = re.sub(r"(?<=\d) ?kgf?[ ./*-]cm\b", " kg·cm", q, flags=re.I)
     q = re.sub(r"(?<=\d) ?kg(?= servo\b)|(?<=\d) ?kg(?=[\s,]*$)" if re.search(r"\bservo", q, re.I) else r"(?!)", " kg·cm", q, flags=re.I)
     q = decimal(q)
+    q = re.sub(r"(?<![\w.])[\d.]+(?: ?[x×*] ?[\d.]+)+ ?mm\b", lambda m: re.sub(r" ?[x×*] ?", " mm x ", m[0]), q)  # 10 x 3 mm
     out, rest = [], q
     for m in _ASKED.finditer(q.lower()):
         unit = "$" if m[1] else m[4]
@@ -296,6 +308,13 @@ def rated(q: str, kind: str | None = None, limit: int = 20, only: Iterable[str] 
         for w in want:
             m = _meets(i, *w)
             fit *= 0.35 if m is None else 0.02 + 0.98 * m
+        if i.kind == "nut" and re.search(NOT_PLAIN, i.name, re.I) and not re.search(NOT_PLAIN + "|nyloc", q, re.I):
+            s *= 0.7  # a nut is a hexagon one when nobody says more
+        size = [a for what, how, a, b in want if what == "mm" and how == "near" and a == b]
+        if len(size) > 1 and i.size_mm:
+            own = min(_score("near", a, a, [(v, v) for v in i.size_mm]) for a in size)  # its own size, and not a number somewhere
+            turned = len(size) == 2 and (len(set(i.size_mm)) != 2 or not _score("near", size[0], size[0], [(i.size_mm[0], i.size_mm[0])]))
+            s *= 1 + own * (0.8 if turned else 1)  # 10 x 3 is a disc before it is a rod or a block
         known = 1 + 0.04 * (i.usd is not None) + 0.04 * (i.size_mm is not None) + 0.03 * (i.grams is not None)
         if i.kind == "board" and i.usd is None and i.size_mm is None:
             known = 0.7  # a design needs both, so a board that has them goes first
@@ -311,7 +330,7 @@ def rated(q: str, kind: str | None = None, limit: int = 20, only: Iterable[str] 
     def says(id: str) -> float:
         all_ = base + sum(asks.values())
         got = (base + sum(r * min(1.0, dict(where.get(t, ())).get(id, 0) / 1.5) for t, r in asks.items())) / all_ if all_ else 1.0
-        if parts[id].kind == "profile" and any(id not in dict(where.get(t, ())) for t in asks if t in METALS):
+        if parts[id].kind in ("profile", "other") and any(id not in dict(where.get(t, ())) for t in asks if t in METALS):
             got /= 2  # a steel tube is no carbon tube
         return got if kind_of or parts[id].kind == "other" else got**1.7  # a word or two of a part that is something else is a coincidence
 

@@ -1,5 +1,7 @@
 """Steel sections, pins and wood screws: read from open tables, and as heavy as the standards say."""
 
+import re
+
 import pytest
 
 from bonkbuild.library.find import fits, get, rated
@@ -44,7 +46,8 @@ def test_a_file_with_several_tables():
         ("wood screw 4x40", "din571-4x40"),
         ("grub screw M4x6", "iso4026-m4x6"),
         ("M5 nyloc nut", "iso7040-m5"),
-        ("M8 T-slot nut", "din508-m8x10"),
+        ("M5 nut", "iso4032-m5"),
+        ("M8 T-slot nut DIN 508", "din508-m8x10"),
     ],
 )
 def test_it_is_found(q, id):
@@ -52,6 +55,12 @@ def test_it_is_found(q, id):
     assert i.id == id and fits(fit, says)
 
 
-@pytest.mark.parametrize("q", ["carbon tube 10 mm", "brass tube", "lead screw 8 mm", "heat shrink tube"])
+@pytest.mark.parametrize("q", ["titanium tube 10 mm", "copper tube 10 mm", "brass tube", "carbon plate 2 mm", "heat shrink tube"])
 def test_another_material_is_no_match(q):
     assert not any(fits(fit, says) for _, fit, says in rated(q))
+
+
+@pytest.mark.parametrize(("q", "name"), [("carbon tube 10 mm", "carbon"), ("lead screw 8 mm", "threaded spindle|lead screw"), ("M8 T-slot nut", "slot.*nut|nut.*slot")])
+def test_what_matches_is_that_and_not_its_neighbor(q, name):
+    good = [i for i, fit, says in rated(q) if fits(fit, says)]
+    assert good and all(re.search(name, i.name, re.I) for i in good), [i.name for i in good]
