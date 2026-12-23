@@ -12,7 +12,8 @@ KINDS: dict[str, tuple[str, str]] = {  # id: (name on the page, words in a reque
     "bldc": ("Brushless motor", r"brushless(?: motors?)?|\bbldc\b|outrunners?|drone motors?|\d ?kv\b"),
     "stepper": ("Stepper motor", r"stepper(?: motors?)?|nema ?\d+"),
     "servo": ("Servo", r"servos?\b(?! (?:driver|controller))"),
-    "actuator": ("Linear actuator", r"linear actuators?|actuators?"),
+    "actuator": ("Actuator", r"(?:linear |robot(?:ic)? )?actuators?|joint motors?"),
+    "thruster": ("Thruster", r"(?:underwater )?thrusters?"),
     "motor": ("DC motor", r"(?:dc |brushed )?motors?\b(?! (?:driver|controller|shield|bracket|mount))"),
     "esc": ("ESC", r"\bescs?\b|speed controllers?"),
     "motor_driver": ("Motor controller", r"(?:motor|servo|stepper) (?:drivers?|controllers?|shields?|control)|h-?bridge"),
@@ -52,6 +53,8 @@ KINDS: dict[str, tuple[str, str]] = {  # id: (name on the page, words in a reque
     "oring": ("O-ring", r"o-?rings?|seals?"),
     "wheel": ("Wheel", r"wheels?|ty?ires?|casters?|tracks?"),
     "hub": ("Hub or shaft adapter", r"hubs?|(?:shaft )?(?:adapters?|couplers?|couplings?)"),
+    "fan": ("Fan", r"\bfans?\b|blowers?"),
+    "cooler": ("Peltier cooler", r"peltier|thermoelectric|\btec\b"),
     "bracket": ("Bracket", r"brackets?|mounts?"),
     "gear": ("Gear", r"\bgears?\b|pulleys?|belts?"),
     "chassis": ("Chassis", r"chassis"),
@@ -176,6 +179,9 @@ UNITS: dict[str, tuple[str, float]] = {  # as written: (what it measures, how ma
     "℃": ("°C", 1),
     "kN": ("N", 1e3),
     "N": ("N", 1),
+    "kgf": ("N", 9.80665),
+    "kgf-cm": ("Nm", 0.0980665),
+    "gf": ("N", 9.80665e-3),
     "MPa": ("MPa", 1),
     "bit": ("bit", 1),
     "bits": ("bit", 1),
@@ -204,11 +210,6 @@ _READ = re.compile(rf"(?<![\w.])({_N})\s?(?:(?:{_UNIT})?\s?(?:-|–|~|to)\s?\+?(
 _ASKED = re.compile(rf"(?<![\w.])(\$)?({_N})\s?(?:(?:{_LOW})?\s?(?:-|–|~|to)\s?({_N})\s?)?({_LOW})?(?![\w·⋅])")
 
 
-def _f(s: str) -> float:
-    return float(re.sub(r"[±+]|,(?=\d{3}\b)", "", s).replace(",", "."))
-
-
-def amounts(text: str) -> Iterator[tuple[str, float, float]]:
 _PART = re.compile(r"(?<![\w./])(?:(\d+)[- ])?(\d{1,2})/(2|4|8|16|32|64)(?= ?(?:\"|in\b|inch))")
 
 
@@ -217,6 +218,11 @@ def decimal(text: str) -> str:
     return _PART.sub(lambda m: f"{int(m[1] or 0) + int(m[2]) / int(m[3]):g}", re.sub("[”″]", '"', text))
 
 
+def _f(s: str) -> float:
+    return float(re.sub(r"[±+]|,(?=\d{3}\b)", "", s).replace(",", "."))
+
+
+def amounts(text: str) -> Iterator[tuple[str, float, float]]:
     """(what, from, to) for every number with a unit, in our units."""
     for m in _READ.finditer(decimal(text)):
         what, k = UNITS[m[3]]
