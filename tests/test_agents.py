@@ -50,6 +50,23 @@ def test_ids_that_dont_exist_are_sent_back_once_more():
     assert len(seen) == 2 and "You may mean `lock`" in seen[1] and [r.then for r in s.rules] == ["lock"]
 
 
+def test_what_is_worn_is_drawn_and_not_put_in_a_box(monkeypatch):
+    """A metronome for the wrist became a linear actuator on a 12 V adapter."""
+    from bonkbuild import invent
+    from bonkbuild.things.model import Wish
+
+    seen = []
+
+    def reply(messages, info):
+        seen.append(str(messages[-1]))
+        args = {"vehicle_type": "system", "functions": [{"does": "push"}, {"does": "knob"}]} if len(seen) == 1 else {"vehicle_type": "object"}
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, args)])
+
+    monkeypatch.setattr(invent, "draw", lambda goal, wish, model, spec: Wish(ready="phone"))
+    s = agents.intake("A metronome that taps on my wrist", FunctionModel(reply))
+    assert s.vehicle_type == "object" and s.object.ready == "phone" and "wrist" in seen[1]
+
+
 def test_what_a_model_never_gets_right_is_told_and_its_lost_rules_come_back():
     s = agents.intake("Water the plants when the soil is dry", says(vehicle_type="system", functions=[{"does": "soil"}, {"does": "pump"}, {"does": "moon_phase"}]))
     assert s.missing == ["Moon phase"] and [(r.when, r.then) for r in s.rules] == [("soil", "pump")]

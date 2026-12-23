@@ -178,7 +178,10 @@ def _against(spec: RequirementsSpec) -> list[tuple[Rule, Rule]]:
         if a.then == b.then and a.then in acts and a.when == b.when and {a.is_, b.is_} == {"above", "below"} and not (a.also or b.also)]
 
 
-def problems(spec: RequirementsSpec, plain: RequirementsSpec) -> list[str]:
+WORN = re.compile(r"\b(wrist|wear\w*|worn|pocket|necklace|glove|helmet|insole|earring|headband|on my (?:arm|leg|finger|chest|belt|jacket))\b", re.I)
+
+
+def problems(spec: RequirementsSpec, plain: RequirementsSpec, goal: str = "") -> list[str]:
     """What a second try can put right: ids that don't exist, and things called missing that we have."""
     from .functions import DOES, found, label
     from .intake import NOT_YET
@@ -186,6 +189,8 @@ def problems(spec: RequirementsSpec, plain: RequirementsSpec) -> list[str]:
 
     if spec.vehicle_type != "system":
         return []
+    if m := WORN.search(goal):  # a system is a box on a shelf with modules in it
+        return [f"It says \"{m[0]}\", so its shape and size matter. That makes it an `object`, not a `system`. Leave `functions` and `rules` empty."]
     out = []
     for f in spec.functions:
         if f.does not in DOES:
@@ -250,7 +255,7 @@ def intake(goal: str, model: Any = None) -> RequirementsSpec:
     @agent.output_validator
     def check(ctx: RunContext[None], spec: RequirementsSpec) -> RequirementsSpec:
         spec = mend(spec, goal)
-        if (bad := problems(spec, plain)) and ctx.retry < ctx.max_retries:
+        if (bad := problems(spec, plain, goal)) and ctx.retry < ctx.max_retries:
             raise ModelRetry("Correct this and answer again:\n" + "\n".join(f"- {b}" for b in bad))
         return _settle(spec, plain) if spec.vehicle_type == "system" else spec
 
