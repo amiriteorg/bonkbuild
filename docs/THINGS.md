@@ -71,6 +71,14 @@ For what dives, all of it goes under. Then it says how much it rises or sinks, w
 
 For a plain box these agree with the sums on paper, which a test compares. Wind, waves, planing, the drag of rudder and shaft, and water that gets in through a seal are not in it.
 
+## What moves
+
+A drawing says what turns or slides, around which shaft and how far: a lid, a rudder, gears, a leg. Several joints can move at once, and one can carry another. Cranks and steps are written as sums. Code puts everything in up to 72 places along the way, so that nothing moves more than about 4 mm between two of them where that is enough, and compares the pieces in each. It names the first two that get in each other's way. Something thin that goes by fast can slip through, so the check says how far apart its places were. Each move is looked at by itself, not together with the others.
+
+Where the drawing says what a motor gives at its joint, code compares that with what holding the pieces there takes, at the worst place, plus the load the drawing names. Below that it fails, and below one and a half times as much it warns. Speed, friction and shocks aren't in it.
+
+On the page you can move it with a slider or let it play. The ready hinge and the gears do it too.
+
 ## Files
 
 `report.md`, `drawing.svg` with all sizes, `shopping.csv`, one `.stl` for each printed piece, one `.dxf` for each sawn one with a cutting plan, `.kicad_pcb` with the outline of each circuit board, and `thing.json`, which is the drawing itself. With electronics also `circuit.svg`, `circuit.kicad_sch` for KiCad, `wiring.csv`, and `firmware/`, which PlatformIO opens.
