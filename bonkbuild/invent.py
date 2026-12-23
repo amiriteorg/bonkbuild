@@ -134,7 +134,7 @@ def wrong(thing: Thing, wish: Wish, first: bool = True, spec: RequirementsSpec |
         if c.status == "FAIL":
             more = " If no honest design reaches this, leave the goal as it is and say so in its `why`." if c.id.startswith("goal_") else ""
             out.append(f"{c.label}: {c.detail}{more}")
-        elif first and c.status == "WARN" and c.id in ("loose", "thin", "stands", "floats", "upright", "level", "speed"):
+        elif first and c.status == "WARN" and c.id in ("loose", "thin", "stands", "floats", "upright", "level", "speed", "wet"):
             out.append(f"{c.label}: {c.detail}")
     if thing.new and not (thing.open and thing.plan):
         out.append("It is `new`, so `open` and `plan` can't be empty.")
@@ -429,7 +429,7 @@ def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source
         thing, also = cited(thing, facts)
         bad += more + also + placed(thing, circuit) + (reasoned(thing, facts) if first else [])
         if brief.floats and not thing.water:
-            bad.append("It floats, so `water` can't be empty. Name the pieces of the hull and its speed.")
+            bad.append("It floats or dives, so `water` can't be empty. Name the pieces of the hull, its speed, and for what dives its `depth`.")
         if first and thing.sizes and not any(s.tune for s in thing.sizes):
             bad.append("No size has `tune: true`. Mark the ones that only engineering decides, so that code can look for better values.")
         sums = wrong(thing, wish.model_copy(update={"drawn": thing, "ready": None}), first, spec)

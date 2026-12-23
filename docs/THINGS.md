@@ -14,7 +14,7 @@ The first is one of the drawings in [`things/`](../things), with your sizes. The
 1. **Brief.** The model lists every single thing you asked for, in your words. Code puts back any number it forgot. Then it adds what somebody who knows such things would look at first: for a boat the hull, stability, speed, the propeller, keeping water out.
 2. **Research.** It looks those questions up on the web. Each fact comes with a quote, and code opens the page: no quote there, no fact. At the same time it finds parts, first in the [parts list](LIBRARY.md), then on the web.
 3. **Circuit**, if it has one. Code follows every wire and checks voltages, currents, grounds, signal levels, addresses and the pins of the controller. Mistakes go back.
-4. **Drawing.** It weighs up at least two ways to build it, picks one, and draws every piece in a small language of shapes with sizes that depend on each other. Code builds the shapes, weighs them and looks for mistakes. The model then sends corrections, only for what changes, up to five times.
+4. **Drawing.** It weighs up at least two ways to build it, picks one, and draws every piece in a small language of shapes with sizes that depend on each other. Code builds the shapes, weighs them and looks for mistakes. Bought parts that overlap by a millimetre or two it moves itself. The model then sends corrections, only for what changes, up to five times.
 5. **Program**, at the same time, if a controller needs one. Code writes the pin numbers from the circuit and compiles it with [PlatformIO](https://platformio.org) if that is installed.
 6. **Better sizes.** The model marks the sizes that only engineering decides. Code tries many values, runs every check on each, and keeps what is lighter, cheaper or lasts longer, whichever your words ask for.
 
@@ -22,7 +22,7 @@ What is still wrong is shown as failed. Then there is a drawing, but no file to 
 
 Claude Sonnet drew these, and nothing failed in the checks we had at the time: a wheelchair ramp, a game console, a walking robot with four legs, a watch that shows your pulse, a balcony wind turbine, a receipt printer and a metronome for the wrist. The first six took 3 to 14 minutes, before research, circuit and program were steps of their own. The metronome went through all of them in 10 minutes. None has been made.
 
-A 60 cm lake boat hasn't passed yet. The last full drawing took 28 minutes and lay 11° down at one end. Corrections and the search for a better battery position were changed after that, and no whole run has shown yet that it is enough.
+A 60 cm lake boat took 28 minutes and failed, mostly because of a mistake in our own check: it took the hole for the propeller shaft for an open door. With that put right, code repaired the two things that were left (a switch 1 mm too low, a propeller too close to the surface), and the same drawing passes. No whole run has been made since then.
 
 The page says what is happening, and you can stop it. After 20 minutes it takes the best drawing it has instead of asking for another correction. The same happens when your plan's limit is reached halfway, and the page says so. A drawing like that uses a noticeable part of a plan's limit.
 
@@ -64,6 +64,10 @@ Code puts the drawn hull into water, slice by slice, until it pushes away as muc
 - whether it stays upright: how far its weight is below the point it swings around, and how far it can be tipped before it stops coming back,
 - whether it floats level,
 - the drag at its speed: friction by the ITTC 1957 line, waves by a rough curve of our own, so it can be off by half.
+
+Water gets into a hollow through any opening wider than 12 mm that is under water. Smaller ones count as sealed around a shaft or a cable.
+
+For what dives, all of it goes under. Then it says how much it rises or sinks, whether its lift sits above its weight, how level it hangs, and how hard the water presses. It doesn't check whether walls and seals take that pressure. What a thruster or a lamp weighs under water has to come from its data sheet. Without it, the page says so.
 
 For a plain box these agree with the sums on paper, which a test compares. Wind, waves, planing, the drag of rudder and shaft, and water that gets in through a seal are not in it.
 

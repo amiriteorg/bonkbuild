@@ -79,6 +79,7 @@ class _Sunk:
     plane: tuple[float, ...]
     polys: list[Poly]
     wet: float
+    all_wet: list[list[list[Poly]]]  # outlines of every wet room, slice by slice
 
 
 @dataclass
@@ -126,8 +127,37 @@ def _joined(k: Any, a: _Room, b: _Room) -> bool:
     return sum(map(_area, k.polys(k.common(a.core, b.core)))) > 1
 
 
-def _sink(k: Any, hull: Any, volume: float) -> _Sunk | None:
-    """Puts it into the water until it has pushed away `volume`. None when all of it goes under.
+@dataclass
+class Dive:
+    """A hull that is all under water."""
+
+    volume: float  # mm³ that keep water out, hollows with it
+    at: tuple[float, float, float]
+    outside: list[tuple[float, list[Poly]]]  # height and outlines of what the water around it fills
+
+    def has(self, p: tuple[float, float, float]) -> bool:
+        """Is this point in the hull or in one of its dry rooms?"""
+        z, polys = min(self.outside, key=lambda o: abs(o[0] - p[2]))
+        thick = self.outside[1][0] - self.outside[0][0]
+        around = sum(_within(p[:2], q) for q in polys)  # 0: farther out than the sea we drew. 1: in the water. 2: in a hole of it, so in the hull
+        return abs(z - p[2]) <= thick and around > 0 and around % 2 == 0
+
+
+def dive(k: Any, hull: Any) -> Dive | None:
+    """None when it has no room that stays dry."""
+    b = k.bounds(hull)
+    dz = (b[5] - b[2]) / SLICES
+    solid = sum(_area(p) for i in range(SLICES) for p in k.polys(k.slice(hull, b[2] + dz * (i + 0.5)))) * dz
+    s, out = _sink(k, hull, None), []
+    if not s or s.volume < solid * 1.05:
+        return None
+    for i, wet in enumerate(s.all_wet):
+        out.append((b[2] + dz * (i + 0.5), [p for outlines in wet for p in outlines]))
+    return Dive(s.volume, s.at, out)
+
+
+def _sink(k: Any, hull: Any, volume: float | None) -> _Sunk | None:
+    """Puts it into the water until it has pushed away `volume`. None when all of it goes under. Without a volume it is held under.
 
     Slice by slice the water rises. It gets into a hollow from the outside or from another wet one, from above, below or the side, through
     anything wider than SHAFT that is under water. A hollow that fills no longer carries, from its floor up, and it sinks deeper."""
@@ -137,7 +167,7 @@ def _sink(k: Any, hull: Any, volume: float) -> _Sunk | None:
     full, rooms, wet, ways = _sum([sea]), [], [], []  # ways: from a room of one slice to one of the slice above it
     for i in range(SLICES):
         rooms.append(_rooms(k, hull, b[2] + dz * (i + 0.5), sea))
-        wet.append({n for n, r in enumerate(rooms[i]) if r.outside or i == 0})  # below the first slice there is only water
+        wet.append({n for n, r in enumerate(rooms[i]) if r.outside or i == 0 or volume is None and i == SLICES - 1})  # water below, and above when it dives
         ways.append([(n, m) for n, r in enumerate(rooms[i - 1] if i else []) for m, q in enumerate(rooms[i])
                      if not (r.outside and q.outside) and _joined(k, r, q)])  # fmt: skip
         new = True
@@ -151,16 +181,22 @@ def _sink(k: Any, hull: Any, volume: float) -> _Sunk | None:
                         new = True
         sums = [tuple(f - sum(rooms[j][n].sums[q] for n in wet[j]) for q, f in enumerate(full)) for j in range(i + 1)]
         under = sum(s[0] for s in sums[:i]) * dz
-        if sums[i][0] <= 0 or under + sums[i][0] * dz < volume * (1 - 1e-9):
+        if volume is None:
+            if i < SLICES - 1:
+                continue
+            part = 1.0
+        elif sums[i][0] <= 0 or under + sums[i][0] * dz < volume * (1 - 1e-9):
             continue
-        part = min(1.0, max(0.0, (volume - under) / (sums[i][0] * dz)))
+        else:
+            part = min(1.0, max(0.0, (volume - under) / (sums[i][0] * dz)))
         thick = [*[dz] * i, dz * part]
         v = sum(s[0] * h for s, h in zip(sums, thick, strict=True))
         m = [sum(s[q] * h for s, h in zip(sums, thick, strict=True)) for q in (1, 2)]
         up = sum(s[0] * h * (b[2] + dz * j + h / 2) for j, (s, h) in enumerate(zip(sums, thick, strict=True)))
         skin = sum(sum(rooms[j][n].edge for n in wet[j]) * h for j, h in enumerate(thick)) + max(s[0] for s in sums)  # its sides, and its bottom
         polys = [p[::-1] for n in wet[i] for p in rooms[i][n].outlines if not (rooms[i][n].outside and _area(p) > 0)]
-        return _Sunk(b[2] + dz * (i + part), v, (m[0] / v, m[1] / v, up / v), sums[i], polys, skin)
+        return _Sunk(b[2] + dz * (i + part), v, (m[0] / v, m[1] / v, up / v), sums[i], polys, skin,
+                     [[rooms[j][n].outlines for n in wet[j]] for j in range(i + 1)])  # fmt: skip
     return None
 
 

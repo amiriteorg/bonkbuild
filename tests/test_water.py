@@ -149,3 +149,54 @@ def test_code_moves_the_battery_until_it_floats_level():
     level = lambda w: next(c for c in work(w).checks if c.id == "level")  # noqa: E731
     assert level(wish).status != "PASS" and "too far towards -x" in level(wish).detail
     assert level(tune(RequirementsSpec(vehicle_type="object", object=wish), 30).object).status == "PASS"
+
+
+POD = {
+    "name": "Pod",
+    "pieces": [
+        {"id": "tube", "label": "Tube", "shapes": [{"kind": "box", "size": [200, 100, 100]}, {"do": "cut", "kind": "box", "size": [190, 90, 90], "at": [0, 0, 5]}]},
+        {"id": "lead", "label": "Battery", "make": "buy", "grams": 1000, "usd": 20, "shapes": [{"kind": "box", "size": [60, 40, 20]}], "at": [[0, 0, 5, 0, 0, 0]]},
+    ],
+    "water": {"hull": ["tube"], "speed": 0.5, "depth": 10},
+    "goals": [{"label": "Lift", "value": "all_lift", "at_least": -9999, "unit": "g"}],
+    "stands": False,
+}  # fmt: skip
+
+
+def dived(battery=1000, *more, hull=(200, 100, 100)):
+    pieces = [POD["pieces"][0], POD["pieces"][1] | {"grams": battery}, *more]
+    w = work(Wish.model_validate({"drawn": POD | {"pieces": pieces}}))
+    return w, {c.id: c for c in w.checks}
+
+
+def test_what_dives_hovers_when_it_weighs_what_it_pushes_away():
+    w, by = dived()
+    shell = w.totals["grams"] - 1000
+    assert w.totals["lift"] == pytest.approx(200 * 100 * 100 * water.FRESH - 1000 - shell, abs=5)
+    assert by["floats"].status == "FAIL" and "of lead" in by["floats"].detail
+    w, by = dived(battery=2000 * 0.998 / 1.02 - shell)  # 2 % of lift
+    assert by["floats"].status == "PASS" and by["floats"].value == pytest.approx(2, abs=0.3)
+    assert [by[i].status for i in ("upright", "level", "pressure")] == ["PASS", "PASS", "WARN"]
+    assert "0.98 bar" in by["pressure"].detail and "coated" in by["pressure"].detail
+    assert w.totals["drag"] == pytest.approx(0.5 * 998 * 0.25 * 0.01, rel=0.01)
+    assert "sinks with" in dived(battery=2500)[1]["floats"].detail
+
+
+def test_what_hangs_outside_counts_by_its_weight_under_water():
+    shell = dived()[0].totals["grams"] - 1000
+    room = {"id": "thruster", "label": "Thruster", "make": "buy", "grams": 400, "usd": 90, "shapes": [{"kind": "box", "size": [90, 90, 90]}], "at": [[160, 0, 5, 0, 0, 0]]}
+    base = 2000 * 0.998 - 1000 - shell
+    w, by = dived(1000, room | {"wet_grams": 150})
+    assert w.totals["lift"] == pytest.approx(base - 150, abs=5) and "wet" not in by
+    assert by["level"].status == "FAIL" and "towards +x" in by["level"].detail
+    w, by = dived(1000, room)
+    assert w.totals["lift"] == pytest.approx(base, abs=5) and "Thruster" in by["wet"].detail
+    foam = {"id": "foam", "label": "Foam", "make": "buy", "grams": 20, "usd": 3, "shapes": [{"kind": "box", "size": [100, 50, 20]}], "at": [[0, 0, 100, 0, 0, 0]]}
+    w, by = dived(1000, foam)
+    assert w.totals["lift"] == pytest.approx(base + 100 * 0.998 - 20, abs=5) and "wet" not in by
+
+
+def test_an_open_hull_can_not_dive():
+    open_ = POD["pieces"][0] | {"shapes": [*POD["pieces"][0]["shapes"], {"do": "cut", "kind": "cylinder", "d": 40, "h": 20, "at": [0, 0, 90]}]}
+    by = {c.id: c for c in work(Wish.model_validate({"drawn": POD | {"pieces": [open_, POD["pieces"][1]]}})).checks}
+    assert by["floats"].status == "FAIL" and "No room" in by["floats"].detail

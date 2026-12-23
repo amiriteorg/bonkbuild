@@ -40,9 +40,9 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 - Its firmware was compiled at most, never run. Its circuit boards are outlines without parts or tracks.
 - A fact counts when its quote is on its page. That doesn't make the page right, or the fact the one that matters.
 - "Better sizes" only looks at sizes the model marked, for a minute and a half, and finds a good spot, not the best one. It is as good as the checks are.
-- For boats the drag is a rough sum, and wind, waves and planing aren't in it. Things that dive get no check of pressure or lift under water.
+- For boats the drag is a rough sum, and wind, waves and planing aren't in it. For what dives, walls and seals aren't checked against the pressure, only the pressure itself is given.
 - Nothing is checked for heat, vibration, wear, loose screws, or moving parts that hit each other halfway.
-- Drawn live with Claude Sonnet: a ramp, a game console, a walking robot, a watch, a wind turbine, a receipt printer and a metronome for the wrist. A lake boat was drawn too, but didn't pass: it floated nose or tail down. No other model has drawn one here.
+- Drawn live with Claude Sonnet: a ramp, a game console, a walking robot, a watch, a wind turbine, a receipt printer and a metronome for the wrist. A lake boat was drawn too and passes since our check was put right. A diving robot was started, and its last drawing still turns over. No other model has drawn one here.
 - It turns down some goals. Which ones is the model's decision, by a rule in its prompt.
 
 ## The parts list

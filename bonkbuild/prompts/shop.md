@@ -25,7 +25,7 @@ Only a simple object made of wood or plastic alone can do without them.
 - If the user names a part or a product, search for that one by its name.
 - If it needs a controller, search for a ready board that fits, such as `XIAO ESP32S3 board` or `Raspberry Pi Pico 2 W`.
 
-`circuit`: true when electricity flows in it. `program`: true when a controller has to run a program. `floats`: true when it swims on water.
+`circuit`: true when electricity flows in it. `program`: true when a controller has to run a program. `floats`: true when it swims on water or dives.
 
 `aim`: what a better version has less or more of, once everything asked for is met. Take it from the user's words ("light", "cheap", "as long as possible"). If they say nothing about it, choose what matters most for this kind of thing and say so.
 

@@ -10,7 +10,7 @@ const KIND = { unproven: "Not shown yet", maker: "Needs a factory", law: "Needs 
 export function why(c) {
   const id = c.id.replace(/_[a-z0-9]+$/, (x) => (/^_\d+$/.test(x) ? "" : x)), low = c.label[0].toLowerCase() + c.label.slice(1);
   if (c.id.startsWith("range_")) return `${c.limit}${c.unit && ` ${c.unit}`} is the ${c.value > c.limit ? "most" : "least"} for “${c.label}”`;
-  return { hold: "it isn’t strong enough", stands: "it tips over", bed: "it is too big for the printer", sheet: "a board is bigger than a sheet", clash: "two pieces are in the same place", budget: "it costs too much", mass: "it is too heavy", footprint: "it is too big", floats: "it sinks", upright: "it tips over in the water", level: "it doesn’t float level", program: "the program has a mistake", goal: c.value > c.limit ? `${low} is too high` : `${low} isn’t reached` }[id]
+  return { hold: "it isn’t strong enough", stands: "it tips over", bed: "it is too big for the printer", sheet: "a board is bigger than a sheet", clash: "two pieces are in the same place", budget: "it costs too much", mass: "it is too heavy", footprint: "it is too big", floats: c.label === "Hovers" ? c.value < 0 ? "it sinks" : c.value > 0 ? "it can’t stay down" : "it fills with water" : "it sinks", upright: "it turns over in the water", level: c.label === "Hangs level" ? "it hangs askew" : "it doesn’t float level", program: "the program has a mistake", goal: c.value > c.limit ? `${low} is too high` : `${low} isn’t reached` }[id]
     ?? (c.id.startsWith("whole_") ? "a piece falls apart" : c.id.startsWith("wire_") ? "the circuit has a mistake" : c.id.startsWith("ask_") ? `“${c.label}” isn’t met` : c.id.startsWith("inside_") ? low.replace("fits inside", "doesn’t fit inside") : low);
 }
 

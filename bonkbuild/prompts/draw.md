@@ -39,6 +39,11 @@ What floats on water:
 - Draw a hull that looks and moves like one, with `loft`, from 5 to 8 stations along its length: thin `outline`s (h 0.5) that are its cross-section there, narrow and V-shaped at the bow, fullest behind the middle, with a bottom that rises again to the stern. Never a box with a point. Cut the inside with a second loft whose stations are smaller by the wall.
 - A hull longer than the printer is split across its length, with a wall at each joint that keeps water out. Draw each section standing on that wall, its stations one above the other along z, because it prints best like that, and turn it in `at`: [x, y, z, 0, 90, 0] lays its z along x.
 
+What dives:
+- Fill in `water` with `depth` in m too. `hull` lists only what closes the dry room: tube, caps, windows. Code finds its hollows, adds what sits outside it, and works out how much it lifts, which way it hangs and the drag along x. In goals `all_lift` is the grams it rises with, `all_gm` the mm from its weight up to what lifts it. Never add up its volume yourself.
+- It should rise with 1 to 3 % of its weight. Make a foam block or a ballast weight a piece, with a size that has `tune: true` and a wide range, so that code can find the right one. Foam goes on top, battery and ballast to the bottom, both in the middle of the length.
+- Bought parts outside the hull, such as thrusters and lights, need `wet_grams`, what one weighs under water, from its data sheet. A housing with a depth rating from its maker is better than a printed one. x points forward.
+
 What it must do:
 - Every number the user gave becomes a `goal` with a sum that works it out from the sizes: hours from capacity and power, speed from rpm and wheel, thickness from the layers. `why` says how it was worked out and what was left out. Never write the wanted number itself as the result. If the goal can't be reached, let it fail and say what the best is. Honest numbers matter more than a passed check. A limit you only set yourself to see how good it is gets `target: true`.
 - Whatever carries weight gets a `load`: a person counts as 1.5 times their weight. `held` and `pulls` are points inside the material of the finished thing.

@@ -27,7 +27,7 @@ Point = tuple[Num, Num]
 Spot = tuple[Num, Num, Num]
 
 GIVEN = {"g": 9.81, "gap": 0.3, "pla": 15.0, "wood": 10.0}  # g; room around a printed part that has to slide in; what we load a material with, in MPa
-WET = ("all_draft", "all_deck", "all_gm", "all_drag")  # and what the water does to it: mm, mm, mm, N at its speed
+WET = ("all_draft", "all_deck", "all_gm", "all_drag", "all_lift")  # and what the water does to it: mm, mm, mm, N at its speed, g
 WHOLE = ("all_grams", "all_usd", "all_long", "all_wide", "all_high", *WET)  # what the drawing comes to, for goals
 
 
@@ -94,6 +94,7 @@ class Piece(Strict):
     material: Literal["pla", "petg", "plywood", "pine"] = Field("pla", description="for print and cut")
     grams: Num | None = Field(None, description="buy, board: what one weighs")
     usd: Num | None = Field(None, description="buy, board: what one costs, roughly")
+    wet_grams: Num | None = Field(None, description="buy, outside the hull of what dives: what one weighs under water. Below 0: it floats")
     look: Literal["white", "black", "gray", "metal", "glass", "green", "blue", "orange", "red"] | None = None
     shapes: Annotated[list[Shape], Field(min_length=1, max_length=60)]
     at: Annotated[list[tuple[Num, Num, Num, Num, Num, Num]], Field(min_length=1, max_length=40)] = Field(
@@ -134,7 +135,7 @@ class Goal(Strict):
     label: Word
     value: Num = Field(
         description="the sum that says what this thing reaches, from the sizes and all_grams, all_usd, all_long, all_wide and all_high of the whole thing. "
-        "With `water` also all_draft, all_deck, all_gm in mm and all_drag in N at its speed"
+        "With `water` also all_draft, all_deck, all_gm in mm and all_drag in N at its speed. With `depth` all_lift: grams it floats up with, below 0 it sinks"
     )
     at_least: Num | None = None
     at_most: Num | None = None
@@ -254,11 +255,13 @@ class Aim(Strict):
 
 
 class Water(Strict):
-    """For everything that floats. Code puts the drawn hull into water: how deep it sits, whether it stays upright and level, and its drag."""
+    """For everything that floats or dives. Code puts the drawn hull into water: how deep it sits, whether it stays upright and level, and its
+    drag. For what dives: whether it hovers, which way it hangs, and how hard the water presses."""
 
     hull: Annotated[list[Id], Field(min_length=1, max_length=16)] = Field(description="the pieces that keep the water out, with the deck")
     speed: Num | None = Field(None, description="m/s it has to go")
     salt: bool = False
+    depth: Num | None = Field(None, description="m it dives to. Leave it out for what stays on the surface")
 
 
 class Option(Strict):

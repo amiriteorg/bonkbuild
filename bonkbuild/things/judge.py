@@ -147,10 +147,13 @@ def _judge(d: Draw, wish: Wish) -> Work:
     hours = sum(used(m) * len(m.placed) for m in made if m.piece.make == "print") / FLOW / 3600
     totals["hours"] = hours
 
-    if thing.water:
+    if thing.water and thing.water.depth is not None:
+        totals |= {"draft": box[2], "deck": 0.0} | _dives(checks, d, body)
+    elif thing.water:
         f = _floats(checks, d, body)  # what sinks has no draft. Its sums still have to work, and "Floats" says what is wrong
         totals |= {"draft": f.draft, "deck": f.deck, "gm": f.gm, "drag": f.drag(value(thing.water.speed or 0, known))} if f else {
             "draft": box[2], "deck": 0.0, "gm": 0.0, "drag": 1000.0}  # fmt: skip
+        totals["lift"] = 0.0
     for i, g in enumerate(thing.goals):
         _goal(checks, i, g, known | {f"all_{q}": v for q, v in totals.items()})
     placed = [(m, i, s, k.tris(s)) for m in made for i, (s, _) in enumerate(m.placed)]
@@ -565,6 +568,80 @@ def _floats(out: list[Check], d: Draw, made: list[Made]) -> water.Float | None:
                f"The water holds it back with about {push:.2g} N, so {push * v:.2g} W have to reach the water. {limit} The drag is a rough sum.",
                value=round(v, 2), limit=round(own, 2), unit="m/s")
     return f
+
+
+def _dives(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:
+    """All of it is under water. What keeps water out lifts, everything pulls, and the two decide whether it hovers and which way it hangs."""
+    w, known, k = d.thing.water, d.known, d.k
+    assert w and w.depth is not None
+    if gone := set(w.hull) - {p.id for p in d.thing.pieces}:
+        raise ValueError(f"`water` names no piece that exists: {', '.join(sorted(gone))}")
+    rho, deep = water.SALT if w.salt else water.FRESH, value(w.depth, known)
+    total, low = sum(grams(m, known) * len(m.placed) for m in made), _middle(made, known, k)
+    h = water.dive(k, k.join([s for m in made if m.piece.id in w.hull for s, _ in m.placed]))
+    if not h:
+        _check(out, "floats", "physics", "Hovers", "FAIL", "No room of its hull stays dry, so water fills it. Close it, with nothing open wider than 12 mm.")
+        return {"gm": 0.0, "drag": 0.0, "lift": -total}
+    up, at, guess = h.volume * rho, [h.volume * rho * v for v in h.at], []
+    for m in made:
+        for s, _ in m.placed if m.piece.id not in w.hull else []:
+            size, mid = kernel.volume(k.tris(s))
+            if h.has(mid):
+                continue
+            one = grams(m, known)
+            if m.piece.wet_grams is not None:
+                push = one - value(m.piece.wet_grams, known)
+            elif m.piece.make in ("buy", "board") and one > 0.3e-3 * size:
+                # Drawn as the room it takes, so its real volume is smaller. Anything lighter is foam, which fills its room.
+                push = min(size * rho, one)
+                guess.append(m.piece.label)
+            else:
+                push = size * rho
+            up, at = up + push, [a + push * b for a, b in zip(at, mid, strict=True)]
+    lift, high = up - total, [a / up for a in at]
+    share = 100 * lift / total
+    do = f" Add {(lift - 0.01 * total) * 1.1:.0f} g of lead, or make its rooms smaller."
+    if lift < 0:
+        do = f" Add {(0.01 * total - lift) * 1.25:.0f} ml of closed-cell foam, or take weight out."
+    _check(out, "floats", "physics", "Hovers", "PASS" if 0 <= share <= 3 else "WARN" if -2 <= share <= 8 else "FAIL",
+           f"Under water it {'rises' if lift >= 0 else 'sinks'} with {abs(lift):.0f} g, {abs(share):.1f} % of its weight. "
+           "A little lift, up to 3 %, brings it back up when its power fails." + ("" if 0 <= share <= 3 else do),
+           value=round(share, 1), limit=0 if share < 0 else 3, unit="%")  # fmt: skip
+    if guess:
+        _check(out, "wet", "physics", "Weight under water", "WARN",
+               f"We don't know what the {' and the '.join(dict.fromkeys(guess[:4]))} {'weigh' if len(set(guess)) > 1 else 'weighs'} under water, and count "
+               f"{'them' if len(set(guess)) > 1 else 'it'} as hovering at best. It is in the data sheet, or hang it from a scale in a bucket.")
+    over = high[2] - low[2]
+    roll = "It rolls easily." if over > 0 else "It turns over by itself."
+    _check(out, "upright", "physics", "Stays upright", "PASS" if over >= 10 else "WARN" if over > 0 else "FAIL",
+           f"What lifts it is {abs(over):.0f} mm {'above' if over >= 0 else 'below'} its weight."
+           + ("" if over >= 10 else f" {roll} Put the battery lower or foam on top."),
+           value=round(over, 1), limit=10 if over > 0 else 0, unit="mm")  # fmt: skip
+    off = [low[i] - high[i] for i in (0, 1)]
+    lean, i = max((degrees(atan2(abs(v), max(over, 0.1))), i) for i, v in enumerate(off))
+    if over > 0:
+        _check(out, "level", "physics", "Hangs level", "PASS" if lean < 5 else "WARN" if lean < 20 else "FAIL",
+               f"It hangs {lean:.0f}° down on one side."
+               + ("" if lean < 5 else f" Its weight sits {abs(off[i]):.0f} mm too far towards {'+' if off[i] > 0 else '-'}{'xy'[i]}, "
+                                      "so move something heavy the other way: "
+                                      f"{max(1, total / 4):.0f} g by {4 * abs(off[i]):.0f} mm."),
+               value=round(lean, 1), limit=5 if lean < 20 else 20, unit="°")  # fmt: skip
+    bar = rho * 1e6 * 9.81 * deep / 1e5
+    plastic = any(m.piece.id in w.hull and m.piece.make == "print" for m in made)
+    _check(out, "pressure", "physics", f"Pressure at {_n(deep)} m", "WARN",
+           f"The water presses with {bar:.2g} bar more than the air inside, {bar * 1.02:.2g} kg on every cm². "
+           "Nothing here checks whether its walls and seals take that. "
+           + ("Printed walls also let water through unless they are solid and coated. " if plastic else "")
+           + "Lower it empty on a line, to one and a half times that depth, before anything electric goes in.", value=round(bar, 2), unit="bar")
+    push = 0.0
+    if w.speed is not None and (v := value(w.speed, known)) > 0:
+        front = _area(k.shadow(k.put(k.join([s for m in made for s, _ in m.placed]), (0, -90, 0), (0, 0, 0))))
+        push = 0.5 * rho * 1e6 * v * v * front * 1e-6
+        _check(out, "speed", "physics", f"Goes {v:.2g} m/s", "PASS",
+               f"Along x the water holds it back with about {push:.2g} N, so {push * v:.2g} W have to reach the water. "
+               "We count it as a blunt block, and a cable isn't in it.",
+               value=round(v, 2), unit="m/s")  # fmt: skip
+    return {"gm": over, "drag": push, "lift": lift}
 
 
 def _stands(out: list[Check], placed: list, thing: Thing, d: Draw, known: dict[str, float]) -> None:
