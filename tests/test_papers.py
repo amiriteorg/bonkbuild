@@ -1,6 +1,7 @@
 """Research papers: found, read and quoted, with canned answers instead of the internet."""
 
 import json
+import time
 import urllib.error
 
 import pytest
@@ -59,10 +60,10 @@ def anywhere(monkeypatch):
 def test_finds_papers_in_both_places_and_the_fitting_ones_first():
     got = papers.search("printed PLA strength between layers", web := Fake())
     assert [p.title for p in got[:2]] == ["Strength of printed PLA between layers", "PLA parts under load"]
-    assert got[0].url == "https://arxiv.org/abs/2101.00001" and got[0].read == "https://arxiv.org/pdf/2101.00001" and "at 22 MPa." in got[0].abstract
+    assert got[0].url == "https://arxiv.org/abs/2101.00001" and got[0].read == "https://export.arxiv.org/pdf/2101.00001" and "at 22 MPa." in got[0].abstract
     assert not any(p.title == "Cheese" for p in got) and len(web.asked) == 3  # nothing to open, so it isn't there
     gears = next(p for p in got if p.title == "PLA gears")  # arXiv, and what two of them know is there once
-    assert (gears.read, gears.year, gears.abstract) == ("https://arxiv.org/pdf/cond-mat/0102003", 2001, "Printed & run.") and len(got) == 4
+    assert (gears.read, gears.year, gears.abstract) == ("https://export.arxiv.org/pdf/cond-mat/0102003", 2001, "Printed & run.") and len(got) == 4
     assert [p.year for p in papers.search("printed PLA layers", Fake(broken=["openalex", "arxiv"]))] == [2020, 2020]
     assert papers.search("what is the", Fake()) == []
 
@@ -85,6 +86,31 @@ def test_a_site_that_asks_for_time_gets_it():
     web = Web(wait=1.0)
     web._open = lambda url: b"User-agent: *\nCrawl-delay: 15\nDisallow: /api"
     assert web.may("https://arxiv.org/pdf/1") and not web.may("https://arxiv.org/api/x") and web.slow == {"arxiv.org": 15.0}
+
+
+def test_one_call_at_a_time_for_a_site_and_a_break_after_too_many():
+    from concurrent.futures import ThreadPoolExecutor
+
+    web, now, most, calls = Web(wait=0, again=(), rest=60, offered={"https://a.org/": 0.0}), [0], [0], []
+
+    def read(url, to):
+        now[0] += 1
+        most[0] = max(most[0], now[0])
+        time.sleep(0.02)
+        now[0] -= 1
+        calls.append(url)
+        if "busy" in url:
+            raise urllib.error.HTTPError(url, 429, "slow down", {}, None)
+        return b"x"
+
+    web._read = read
+    with ThreadPoolExecutor(4) as pool:
+        assert list(pool.map(web.get, [f"https://a.org/{n}" for n in range(4)])) == [b"x"] * 4
+    assert most == [1] and len(calls) == 4
+    for _ in range(2):
+        with pytest.raises(Refused, match="come back later"):
+            web.get("https://a.org/busy")
+    assert len(calls) == 5  # the second time nobody asked
 
 
 def test_a_model_only_quotes_what_is_in_the_passages(monkeypatch, tmp_path):

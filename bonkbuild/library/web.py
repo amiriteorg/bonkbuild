@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -34,7 +35,10 @@ class _Moved(urllib.request.HTTPRedirectHandler):
 
 class Web:
     def __init__(self, wait: float = 1.5, keep: Path | None = None, ok: Callable[[str], bool] = lambda url: url.startswith("https://"),
-                 again: tuple[int, ...] = (30, 120), days: float = 1e9, offered: dict[str, float] | None = None):  # fmt: skip
+                 again: tuple[int, ...] = (30, 120), days: float = 1e9, offered: dict[str, float] | None = None,
+                 timeout: float = 60, rest: float = 0):  # fmt: skip
+        self.timeout, self.rest, self.shut = timeout, rest, {}  # type: ignore[var-annotated]
+        self.lines: dict[str, threading.Lock] = {}  # several may read at once, but only one at a time from each site
         self.offered = offered or {}  # addresses that a site offers to programs in its terms, and the seconds between two calls. robots.txt is for the rest
         self.days = days  # what is kept for longer is read again
         self.again = again  # seconds before each new try, when a site is busy
@@ -43,10 +47,14 @@ class Web:
         self.opener = urllib.request.build_opener(_Moved(ok))
 
     def _open(self, url: str, to: Path | None = None) -> bytes:
+        with self.lines.setdefault(urlsplit(url).netloc, threading.Lock()):
+            return self._read(url, to)
+
+    def _read(self, url: str, to: Path | None) -> bytes:
         host = urlsplit(url).netloc
         time.sleep(max(0.0, self.last.get(host, 0) + self.slow.get(host, self.wait) - time.monotonic()))
         try:
-            with self.opener.open(urllib.request.Request(url, headers={"User-Agent": NAME, "Accept-Encoding": "gzip"}), timeout=60) as r:
+            with self.opener.open(urllib.request.Request(url, headers={"User-Agent": NAME, "Accept-Encoding": "gzip"}), timeout=self.timeout) as r:
                 if to:
                     with to.open("wb") as f:
                         n = 0
@@ -66,6 +74,11 @@ class Web:
         if wait := next((w for start, w in self.offered.items() if url.startswith(start)), None):
             self.slow[p.netloc] = wait
             return True
+        with self.lines.setdefault(f"robots.txt of {p.netloc}", threading.Lock()):
+            return self._rules(url).can_fetch(NAME, url)
+
+    def _rules(self, url: str) -> RobotFileParser:
+        p = urlsplit(url)
         if p.netloc not in self.rules:
             rules = RobotFileParser()
             try:
@@ -75,7 +88,7 @@ class Web:
             self.rules[p.netloc] = rules
             if asked := rules.crawl_delay(NAME):
                 self.slow[p.netloc] = max(self.wait, min(60.0, float(asked)))
-        return self.rules[p.netloc].can_fetch(NAME, url)
+        return self.rules[p.netloc]
 
     def text(self, url: str) -> str:
         return self.get(url).decode("utf-8", "replace")
@@ -89,6 +102,8 @@ class Web:
             return kept.read_bytes()
         if not self.may(url):
             raise Refused(f"robots.txt of {urlsplit(url).netloc} asks us to leave {urlsplit(url).path} alone")
+        if time.monotonic() < self.shut.get(urlsplit(url).netloc, 0):
+            raise Refused(f"{urlsplit(url).netloc} asked us a moment ago to come back later")
         for again in (*self.again, None):
             try:
                 data = self._open(url)
@@ -96,6 +111,7 @@ class Web:
             except urllib.error.HTTPError as e:
                 if e.code == 429 or e.code >= 500:
                     if again is None:
+                        self.shut[urlsplit(url).netloc] = time.monotonic() + self.rest  # so the next question doesn't bother it again
                         raise Refused(f"{urlsplit(url).netloc} asks us to come back later") from e
                     time.sleep(min(600, max(again, int(e.headers.get("Retry-After") or 0) if str(e.headers.get("Retry-After") or "0").isdigit() else again)))
                     continue

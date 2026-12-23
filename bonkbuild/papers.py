@@ -13,6 +13,8 @@ import re
 import time
 import urllib.error
 from collections import Counter
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from math import log
 from urllib.parse import quote, urlencode
@@ -22,7 +24,8 @@ from .library.web import Refused, Web
 
 OPENALEX = "https://api.openalex.org/works"
 ARXIV = "https://export.arxiv.org/api/query"  # for programs, one call every 3 seconds: https://info.arxiv.org/help/api/tou.html
-EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest/"
+ARXIV_PDF = "https://export.arxiv.org/pdf/"  # programs are asked to read papers there and not on the site for people: https://info.arxiv.org/help/bulk_data.html
+EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest/"  # its team allows 10 calls a second: https://groups.google.com/a/ebi.ac.uk/g/epmc-webservices
 LONG = 700  # letters in a passage
 SECONDS = 150  # what looking up papers for one design may take
 NO = set("""a about above after all also an and any are as at be been being below between by can could did do does down each else enough ever few for from get
@@ -69,7 +72,7 @@ def _openalex(about: list[str], web: Web) -> list[Paper]:
         spots = [x for x in [w.get("best_oa_location"), *(w.get("locations") or [])] if x]
         page = w.get("doi") or next((x["landing_page_url"] for x in spots if x.get("landing_page_url")), "")
         arxiv = next((m[1] for x in spots if (m := re.search(r"arxiv\.org/(?:abs|pdf)/([\w./-]+?)(?:v\d+)?(?:\.pdf)?$", x.get("landing_page_url") or ""))), "")
-        read = f"https://arxiv.org/pdf/{arxiv}" if arxiv else next((x["pdf_url"] for x in spots if (x.get("pdf_url") or "").startswith("https://")), "")
+        read = f"{ARXIV_PDF}{arxiv}" if arxiv else next((x["pdf_url"] for x in spots if (x.get("pdf_url") or "").startswith("https://")), "")
         said = sorted((n, k) for k, at in (w.get("abstract_inverted_index") or {}).items() for n in at)
         if page.startswith("https://") and w.get("title"):
             out.append(Paper(_plain(w["title"]), w.get("publication_year") or 0, f"https://arxiv.org/abs/{arxiv}" if arxiv else page, read,
@@ -106,8 +109,8 @@ def _arxiv(about: list[str], web: Web) -> list[Paper]:
         for x in re.findall(r"<entry>(.*?)</entry>", web.get(f"{ARXIV}?{urlencode(ask)}").decode("utf-8", "replace"), re.S):
             get = {t: _plain(m[1]) for t in ("id", "title", "summary", "published") if (m := re.search(rf"<{t}[^>]*>(.*?)</{t}>", x, re.S))}
             if (m := re.search(r"/abs/([\w./-]+?)(?:v\d+)?$", get.get("id", ""))) and get.get("title"):
-                at = f"https://arxiv.org/{{}}/{m[1]}"
-                out.append(Paper(get["title"], int(get.get("published", "0")[:4] or 0), at.format("abs"), at.format("pdf"), get.get("summary", "")))
+                year = int(get.get("published", "0")[:4] or 0)
+                out.append(Paper(get["title"], year, f"https://arxiv.org/abs/{m[1]}", ARXIV_PDF + m[1], get.get("summary", "")))
         if len(out) > 1:
             break
     return out
@@ -122,12 +125,17 @@ def search(question: str, web: Web | None = None) -> list[Paper]:
     web, about, found = web or browser(), words(question), {}
     if not about:
         return []
-    for ask in (_epmc, _openalex, _arxiv):  # the first has clean text, so it wins when both know a paper
+
+    def one(ask: Callable[[list[str], Web], list[Paper]]) -> list[Paper]:
         try:
-            for p in ask(about, web):
-                found.setdefault(re.sub(r"\W", "", p.title.lower())[:60], p)
+            return ask(about, web)
         except TROUBLE:
-            continue
+            return []
+
+    with ThreadPoolExecutor(3) as pool:
+        for papers in pool.map(one, (_epmc, _openalex, _arxiv)):  # the first has clean text, so it wins when two know a paper
+            for p in papers:
+                found.setdefault(re.sub(r"\W", "", p.title.lower())[:60], p)
     want = [_stem(w) for w in about]
 
     def fits(p: Paper) -> float:
@@ -140,7 +148,7 @@ def search(question: str, web: Web | None = None) -> list[Paper]:
 def browser() -> Web:
     from .library.find import mine
 
-    return Web(wait=1.0, keep=mine().parent / "papers", ok=public, again=(15,), days=60, offered={ARXIV: 3.0})
+    return Web(wait=1.0, keep=mine().parent / "papers", ok=public, again=(4,), days=60, offered={ARXIV: 3.0, ARXIV_PDF: 3.0, EPMC: 1.0}, timeout=25, rest=600)
 
 
 def load(p: Paper, web: Web) -> str:
@@ -201,15 +209,14 @@ def passages(question: str, papers: list[Paper], most: int = 4) -> list[Passage]
 
 
 def look_up(questions: list[str], web: Web | None = None, seconds: float = SECONDS, read: int = 2, most: int = 4) -> list[list[Passage]]:
-    """For each question the best passages. Abstracts for all of them first, then whole papers as long as there is time."""
+    """For each question the best passages. Abstracts for all of them first, then whole papers as long as there is time. Different sites are read at once."""
     web, end = web or browser(), time.monotonic() + seconds
-    found: list[list[Paper]] = []
-    for q in questions:
-        found.append(search(q, web) if time.monotonic() < end else [])
-    for n in range(read):
-        for papers in found:
-            if n < len(papers) and time.monotonic() < end:
-                load(papers[n], web)
+    pool = ThreadPoolExecutor(8)
+    asked = [pool.submit(search, q, web) for q in questions] if seconds > 0 else []
+    wait(asked, max(0.0, end - time.monotonic()))
+    found = [a.result() if a.done() else [] for a in asked] or [[] for _ in questions]
+    wait([pool.submit(load, papers[n], web) for n in range(read) for papers in found if n < len(papers)], max(0.0, end - time.monotonic()))
+    pool.shutdown(wait=False, cancel_futures=True)
     for papers in found:
         for p in papers:
             p.text = p.text or p.abstract
