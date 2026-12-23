@@ -277,3 +277,14 @@ def test_bench_tests_of_a_motor():
     assert [(t["throttle"], t["grams"], t["prop"]) for t in tests] == [(40, 900, "T-MOTOR P17*5.8” CF"), (100, 4100, "T-MOTOR P17*5.8” CF"), (50, 800, "P15*5")]
     assert shops._tested(page, "170") == {"Measured at 48.1 V with 17x5.8 in": "900 g for 96 W, 4100 g for 862 W"}
     assert shops._tested(page, "340") == {"Measured at 24 V with 15x5 in": "800 g for 84 W"}
+
+
+def test_robots_txt_counts_except_for_what_a_site_offers_to_programs(monkeypatch):
+    from bonkbuild.library.web import Refused, Web
+
+    asked = []
+    web = Web(wait=0, offered={"https://x.org/api/": 0.01})
+    monkeypatch.setattr(web, "_open", lambda url, to=None: asked.append(url) or b"User-agent: *\nDisallow: /")
+    assert web.get("https://x.org/api/query?q=1") and asked == ["https://x.org/api/query?q=1"] and web.slow == {"x.org": 0.01}
+    with pytest.raises(Refused, match="asks us to leave"):
+        web.get("https://x.org/other")

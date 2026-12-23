@@ -22,6 +22,11 @@ XML = """<article><front><p>PLA layers 99 MPa in the front matter</p></front><bo
 <back><ref-list><p>PLA layers printed, J. Mat. 12, 345 MPa</p></ref-list></back></article>"""
 
 
+ATOM = """<feed><title>arXiv Query</title><entry><id>http://arxiv.org/abs/2101.00001v3</id><title>Strength of printed
+  PLA between layers</title><published>2021-01-02T00:00:00Z</published><summary>Again.</summary></entry>
+<entry><id>http://arxiv.org/abs/cond-mat/0102003v1</id><title>PLA gears</title><published>2001-02-03T00:00:00Z</published><summary>Printed &amp; run.</summary></entry></feed>"""
+
+
 class Fake:
     """Answers from here, and remembers what was asked."""
 
@@ -34,6 +39,8 @@ class Fake:
             raise urllib.error.HTTPError(url, 503, "busy", {}, None)
         if "openalex" in url:
             return json.dumps(ALEX).encode()
+        if "export.arxiv" in url:
+            return ATOM.encode()
         if "search?" in url:
             return json.dumps(EPMC).encode()
         if "fullTextXML" in url:
@@ -53,8 +60,10 @@ def test_finds_papers_in_both_places_and_the_fitting_ones_first():
     got = papers.search("printed PLA strength between layers", web := Fake())
     assert [p.title for p in got[:2]] == ["Strength of printed PLA between layers", "PLA parts under load"]
     assert got[0].url == "https://arxiv.org/abs/2101.00001" and got[0].read == "https://arxiv.org/pdf/2101.00001" and "at 22 MPa." in got[0].abstract
-    assert not any(p.title == "Cheese" for p in got) and len(web.asked) == 2  # nothing to open, so it isn't there
-    assert [p.year for p in papers.search("printed PLA layers", Fake(broken=["openalex"]))] == [2020, 2020]
+    assert not any(p.title == "Cheese" for p in got) and len(web.asked) == 3  # nothing to open, so it isn't there
+    gears = next(p for p in got if p.title == "PLA gears")  # arXiv, and what two of them know is there once
+    assert (gears.read, gears.year, gears.abstract) == ("https://arxiv.org/pdf/cond-mat/0102003", 2001, "Printed & run.") and len(got) == 4
+    assert [p.year for p in papers.search("printed PLA layers", Fake(broken=["openalex", "arxiv"]))] == [2020, 2020]
     assert papers.search("what is the", Fake()) == []
 
 

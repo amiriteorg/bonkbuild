@@ -1,7 +1,8 @@
 """Looks a question up in research papers: finds open ones, reads them, and picks the passages with numbers that belong to the question.
 
-No language model is needed for that, so models that can't search the web get papers too. OpenAlex knows papers from everywhere, arXiv among them.
-Europe PMC has fewer, but the whole text of each, also of journals such as Materials and Polymers. Both are free and need no key.
+No language model is needed for that, so models that can't search the web get papers too. OpenAlex knows papers from everywhere. arXiv has the newest on
+robots, control and flight. Europe PMC has the whole text of each, also of journals such as Materials and Polymers. All are free and need no key.
+Thank you to arXiv for use of its open access interoperability.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from .library.scout import _flat, public, text_of
 from .library.web import Refused, Web
 
 OPENALEX = "https://api.openalex.org/works"
+ARXIV = "https://export.arxiv.org/api/query"  # for programs, one call every 3 seconds: https://info.arxiv.org/help/api/tou.html
 EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest/"
 LONG = 700  # letters in a passage
 SECONDS = 150  # what looking up papers for one design may take
@@ -97,6 +99,20 @@ def _epmc(about: list[str], web: Web) -> list[Paper]:
     return []
 
 
+def _arxiv(about: list[str], web: Web) -> list[Paper]:
+    for n in dict.fromkeys((min(4, len(about)), min(3, len(about)))):
+        ask = {"search_query": " AND ".join(f'all:"{w}"' for w in about[:n]), "max_results": 6, "sortBy": "relevance"}
+        out = []
+        for x in re.findall(r"<entry>(.*?)</entry>", web.get(f"{ARXIV}?{urlencode(ask)}").decode("utf-8", "replace"), re.S):
+            get = {t: _plain(m[1]) for t in ("id", "title", "summary", "published") if (m := re.search(rf"<{t}[^>]*>(.*?)</{t}>", x, re.S))}
+            if (m := re.search(r"/abs/([\w./-]+?)(?:v\d+)?$", get.get("id", ""))) and get.get("title"):
+                at = f"https://arxiv.org/{{}}/{m[1]}"
+                out.append(Paper(get["title"], int(get.get("published", "0")[:4] or 0), at.format("abs"), at.format("pdf"), get.get("summary", "")))
+        if len(out) > 1:
+            break
+    return out
+
+
 def _plain(s: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"</?[a-zA-Z][^<>]*>", "", html.unescape(s)))).strip()
 
@@ -106,7 +122,7 @@ def search(question: str, web: Web | None = None) -> list[Paper]:
     web, about, found = web or browser(), words(question), {}
     if not about:
         return []
-    for ask in (_epmc, _openalex):  # the first has clean text, so it wins when both know a paper
+    for ask in (_epmc, _openalex, _arxiv):  # the first has clean text, so it wins when both know a paper
         try:
             for p in ask(about, web):
                 found.setdefault(re.sub(r"\W", "", p.title.lower())[:60], p)
@@ -124,7 +140,7 @@ def search(question: str, web: Web | None = None) -> list[Paper]:
 def browser() -> Web:
     from .library.find import mine
 
-    return Web(wait=1.0, keep=mine().parent / "papers", ok=public, again=(15,), days=60)
+    return Web(wait=1.0, keep=mine().parent / "papers", ok=public, again=(15,), days=60, offered={ARXIV: 3.0})
 
 
 def load(p: Paper, web: Web) -> str:

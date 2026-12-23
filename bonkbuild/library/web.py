@@ -34,7 +34,8 @@ class _Moved(urllib.request.HTTPRedirectHandler):
 
 class Web:
     def __init__(self, wait: float = 1.5, keep: Path | None = None, ok: Callable[[str], bool] = lambda url: url.startswith("https://"),
-                 again: tuple[int, ...] = (30, 120), days: float = 1e9):  # fmt: skip
+                 again: tuple[int, ...] = (30, 120), days: float = 1e9, offered: dict[str, float] | None = None):  # fmt: skip
+        self.offered = offered or {}  # addresses that a site offers to programs in its terms, and the seconds between two calls. robots.txt is for the rest
         self.days = days  # what is kept for longer is read again
         self.again = again  # seconds before each new try, when a site is busy
         self.wait, self.keep, self.last, self.rules = wait, keep, {}, {}  # type: ignore[var-annotated]
@@ -62,6 +63,9 @@ class Web:
 
     def may(self, url: str) -> bool:
         p = urlsplit(url)
+        if wait := next((w for start, w in self.offered.items() if url.startswith(start)), None):
+            self.slow[p.netloc] = wait
+            return True
         if p.netloc not in self.rules:
             rules = RobotFileParser()
             try:

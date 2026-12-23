@@ -186,7 +186,7 @@ def _library(a: argparse.Namespace) -> int:
 def _papers(a: argparse.Namespace) -> int:
     from .papers import look_up
 
-    print("Searching OpenAlex and Europe PMC, and reading what is open.", file=sys.stderr)
+    print("Searching OpenAlex, arXiv and Europe PMC, and reading what is open.", file=sys.stderr)
     got = look_up([a.words], read=4, most=a.n)[0]
     for p in got:
         print(f"{p.paper.title} ({p.paper.year})\n{p.paper.url}\n  {p.text}\n")
