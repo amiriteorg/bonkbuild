@@ -106,10 +106,10 @@ def search(question: str, web: Web | None = None) -> list[Paper]:
     web, about, found = web or browser(), words(question), {}
     if not about:
         return []
-    for ask in (_openalex, _epmc):
+    for ask in (_epmc, _openalex):  # the first has clean text, so it wins when both know a paper
         try:
             for p in ask(about, web):
-                found.setdefault(_flat(p.title), p)
+                found.setdefault(re.sub(r"\W", "", p.title.lower())[:60], p)
         except TROUBLE:
             continue
     want = [_stem(w) for w in about]
@@ -124,7 +124,7 @@ def search(question: str, web: Web | None = None) -> list[Paper]:
 def browser() -> Web:
     from .library.find import mine
 
-    return Web(wait=1.0, keep=mine().parent / "papers", ok=public, again=(15,))
+    return Web(wait=1.0, keep=mine().parent / "papers", ok=public, again=(15,), days=60)
 
 
 def load(p: Paper, web: Web) -> str:

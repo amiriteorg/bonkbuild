@@ -113,3 +113,26 @@ def test_a_broken_pdf_is_a_page_that_cant_be_read():
 
     with pytest.raises(Refused, match="can't be read"):
         text_of("https://example.org/a.pdf", type("W", (), {"get": lambda self, url: b"%PDF-1.4\n1 0 obj <</Type /Catalog /Pages 9 0 R>> endobj\ntrailer <</Root 1 0 R>>"})())
+
+
+def test_two_long_addresses_are_kept_apart_and_searches_grow_old(tmp_path):
+    import os
+
+    web = Web(wait=0, keep=tmp_path, days=30)
+    web.may = lambda url: True
+    web._open = lambda url: url.encode()
+    urls = [f"https://api.openalex.org/works?search={w}&{'x' * 190}" for w in ("glue", "wood")]
+    assert [web.get(u) for u in [*urls, *urls]] == [u.encode() for u in [*urls, *urls]]
+    web._open = lambda url: b"new"
+    assert web.get(urls[0]) == urls[0].encode()
+    for f in tmp_path.iterdir():
+        os.utime(f, (0, 0))
+    assert web.get(urls[0]) == b"new"
+
+
+def test_one_paper_in_both_places_counts_once(monkeypatch):
+    twin = json.loads(json.dumps(ALEX))
+    twin["results"][0]["title"] = "PLA Parts under Load"
+    monkeypatch.setitem(globals(), "ALEX", twin)
+    got = [p for p in papers.search("PLA load", Fake()) if "load" in p.title.lower()]
+    assert len(got) == 1 and got[0].read.endswith("PMC1/fullTextXML")  # the one with the whole text, clean

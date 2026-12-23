@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import hashlib
 import time
 import urllib.error
 import urllib.request
@@ -33,7 +34,8 @@ class _Moved(urllib.request.HTTPRedirectHandler):
 
 class Web:
     def __init__(self, wait: float = 1.5, keep: Path | None = None, ok: Callable[[str], bool] = lambda url: url.startswith("https://"),
-                 again: tuple[int, ...] = (30, 120)):  # fmt: skip
+                 again: tuple[int, ...] = (30, 120), days: float = 1e9):  # fmt: skip
+        self.days = days  # what is kept for longer is read again
         self.again = again  # seconds before each new try, when a site is busy
         self.wait, self.keep, self.last, self.rules = wait, keep, {}, {}  # type: ignore[var-annotated]
         self.slow: dict[str, float] = {}  # sites that ask for a longer wait
@@ -75,8 +77,11 @@ class Web:
         return self.get(url).decode("utf-8", "replace")
 
     def get(self, url: str) -> bytes:
-        kept = self.keep / "".join(c if c.isalnum() else "_" for c in url.split("://", 1)[1])[-180:] if self.keep else None
-        if kept and kept.exists():
+        name = "".join(c if c.isalnum() else "_" for c in url.split("://", 1)[1])
+        if len(name) > 180:  # too long for some disks, and two addresses can end the same
+            name = f"{hashlib.sha256(url.encode()).hexdigest()[:16]}_{name[-160:]}"
+        kept = self.keep / name if self.keep else None
+        if kept and kept.exists() and time.time() - kept.stat().st_mtime < self.days * 86400:
             return kept.read_bytes()
         if not self.may(url):
             raise Refused(f"robots.txt of {urlsplit(url).netloc} asks us to leave {urlsplit(url).path} alone")
