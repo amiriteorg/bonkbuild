@@ -62,6 +62,20 @@ class Beam:
 
 
 @dataclass
+class Clash:
+    """Two pieces in the same place: which copy of which, the box they share, and where each has its middle."""
+
+    mm3: float
+    a: str
+    copy_a: int
+    b: str
+    copy_b: int
+    box: tuple[float, ...]
+    middle_a: tuple[float, ...]
+    middle_b: tuple[float, ...]
+
+
+@dataclass
 class Work:
     """Everything worked out, in plain Python, so the geometry engine can let go of it."""
 
@@ -74,6 +88,7 @@ class Work:
     views: dict[str, list[tuple[str, list[Poly]]]] = field(default_factory=dict)  # front, side, top: outline of each piece
     flats: dict[str, list[Poly]] = field(default_factory=dict)  # outline of each board
     placed: list[tuple[str, str, Tri]] = field(default_factory=list)  # piece, label, mesh in place
+    clashes: list[Clash] = field(default_factory=list)
 
 
 def _check(out: list[Check], id: str, group: str, label: str, status: Status, detail: str, **kw: Any) -> None:
@@ -142,7 +157,7 @@ def _judge(d: Draw, wish: Wish) -> Work:
     _whole(checks, k, made)
     _printer(checks, k, made, wish)
     _boards(checks, made)
-    _together(checks, k, placed)
+    clashes = _together(checks, k, placed)
     beams = []
     for i, q in enumerate(thing.loads):
         if beam := _beam(d, q, made):
@@ -153,7 +168,7 @@ def _judge(d: Draw, wish: Wish) -> Work:
     for i, c in enumerate(thing.care):
         _check(checks, f"care_{i}", "mission", "Safety", "WARN", c)
 
-    out = Work(thing, known, made, checks, totals, beams)
+    out = Work(thing, known, made, checks, totals, beams, clashes=clashes)
     out.placed = [(m.piece.id, m.piece.label + (f" {i + 1}" if len(m.placed) > 1 else ""), t) for m, i, _, t in placed]
     for name, turn in (("front", (-90, 0, 0)), ("side", (-90, -90, 0)), ("top", (0, 0, 0))):
         out.views[name] = [(m.piece.id, k.shadow(k.put(s, turn, (0, 0, 0)) if any(turn) else s)) for m, _, s, _ in placed if not m.piece.apart]
@@ -303,14 +318,15 @@ def sheets(cuts: list[tuple[str, str, tuple[float, float, float], int]]) -> list
     return out
 
 
-def _together(out: list[Check], k: Any, placed: list) -> None:
+def _together(out: list[Check], k: Any, placed: list) -> list[Clash]:
     if len(placed) < 2:
-        return
+        return []
     clash, box = [], [k.bounds(s) for _, _, s, _ in placed]
     near = {i: {i} for i in range(len(placed))}
     pairs = list(combinations(range(len(placed)), 2))
     if len(pairs) > 1500:
-        return _check(out, "clash", "mechanical", "Pieces fit together", "UNKNOWN", "It has too many pieces for us to compare all of them.")
+        _check(out, "clash", "mechanical", "Pieces fit together", "UNKNOWN", "It has too many pieces for us to compare all of them.")
+        return []
     for i, j in pairs:
         a, b = box[i], box[j]
         if any(a[q] > b[q + 3] + 0.6 or b[q] > a[q + 3] + 0.6 for q in range(3)):
@@ -318,14 +334,14 @@ def _together(out: list[Check], k: Any, placed: list) -> None:
         both = k.both(placed[i][2], placed[j][2])
         v = 0.0 if k.empty(both) else kernel.volume(k.tris(both))[0]
         if v > 2:
-            clash.append((v, placed[i][0].piece, placed[j][0].piece, k.bounds(both)))
+            clash.append((v, placed[i][0].piece, placed[j][0].piece, k.bounds(both), i, j))
         if v > 0 or k.gap(placed[i][2], placed[j][2], 1.0) < 0.6:
             for x in near[i] | near[j]:
                 near[x] = near[i] = near[i] | near[j]
     if clash:
         clash.sort(key=lambda c: -c[0])
         says = []
-        for _, a, b, q in clash[:3]:
+        for _, a, b, q, *_ in clash[:3]:
             wide = [q[r + 3] - q[r] for r in range(3)]
             r = min(range(3), key=lambda r: wide[r])  # the shortest way out
             says.append(f"{a.label} and {b.label.lower()} overlap by {max(0.01, wide[r]):.2g} mm in {'xyz'[r]}, around x {(q[0] + q[3]) / 2:.0f}, "
@@ -346,6 +362,8 @@ def _together(out: list[Check], k: Any, placed: list) -> None:
             if far > 0.05:
                 _check(out, f"inside_{m.piece.id}", "mechanical", f"{m.piece.label} fits inside", "FAIL",
                        f"It sticks out by {far:.1f} mm towards {side}.", value=round(far, 1), limit=0, unit="mm")
+    mid = [tuple((q[r] + q[r + 3]) / 2 for r in range(3)) for q in box]
+    return [Clash(v, a.id, placed[i][1], b.id, placed[j][1], q, mid[i], mid[j]) for v, a, b, q, i, j in clash]
 
 
 # ------------------------------------------------------------------------------------------- strength

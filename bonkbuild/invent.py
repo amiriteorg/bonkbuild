@@ -493,8 +493,11 @@ nothing new breaks. When two pieces want the same room, move or shorten one by t
 
 
 def repaired(thing: Thing, wish: Wish, spec: RequirementsSpec | None = None) -> Thing:
+    """What code can put right by itself: parts that overlap by a hair, and sizes that only engineering decides."""
+    from .things.nudge import nudged
     from .things.tune import tune
 
+    thing = nudged(thing, wish)
     now = {"vehicle_type": "object", "object": wish.model_copy(update={"drawn": thing, "ready": None, "own": {}})}
     spec = (spec or RequirementsSpec(vehicle_type="object")).model_copy(update=now)
     then = tune(spec, 15, repair=True)
