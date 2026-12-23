@@ -170,8 +170,8 @@ def _v(lo: float, hi: float) -> str:
 def _supply(c: Circuit, out: Look) -> None:
     rails = _rails(c, out.nets)
     grounds = [r for r in rails if any(n.ground for n in r)]
-    if len(grounds) > 1 and (grounds := _joined(c, grounds)):
-        names = " and ".join(f"`{next(n for n in r if n.ground).wire.id}`" for r in grounds[:3])
+    if apart := _joined(c, grounds):
+        names = " and ".join(f"`{next(n for n in r if n.ground).wire.id}`" for r in apart[:3])
         out.say("ground", "One ground", "FAIL", f"{names} aren't connected with each other, so signals and supplies between them have no way back.")
     if not grounds:
         return out.say("ground", "One ground", "FAIL", "Nothing is connected to ground.")

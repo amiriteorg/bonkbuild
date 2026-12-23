@@ -59,7 +59,7 @@ export function drawers(h, goal, go) {
   if (reader()) return [h("p", {}, "Say more about what it should do, how big it is and what it may cost, and build it again.")];
   if (!select) return [h("p", {}, "Your Claude or ChatGPT plan can draw it, from real parts, and Bonkbuild checks the sums. That runs on your own computer:"), h("pre", {}, RUN), h("p", { className: "quiet" }, "Then ", there(h, goal), ". Your goal comes along.")];
   if (!can.length) return [h("p", {}, "A language model can draw it. Choose one under “Who reads it”.")];
-  return [h("p", {}, "A language model can draw it, from real parts, and Bonkbuild checks the sums. That takes 5 to 15 minutes:"),
+  return [h("p", {}, "A language model can draw it, from real parts, and Bonkbuild checks the sums. That takes 10 to 30 minutes:"),
     ...can.slice(0, 3).map((m) => h("button", { type: "button", onclick: () => { select.value = m.id; select.dispatchEvent(new Event("change")); go(); } }, `Draw it with ${m.label.split(",")[0]}`))];
 }
 

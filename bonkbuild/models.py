@@ -29,7 +29,7 @@ from typing import Any
 
 from .doing import running
 
-WAIT = 600  # seconds for one answer. A whole drawing takes minutes
+WAIT = 1500  # seconds for one answer. A whole drawing can take more than 10 minutes
 
 
 @dataclass(frozen=True)

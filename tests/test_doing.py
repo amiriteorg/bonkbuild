@@ -28,6 +28,7 @@ def test_a_job_says_what_it_is_doing_and_is_gone_afterwards():
 def test_stopping_a_job_ends_the_program_that_answers_for_it():
     pytest.importorskip("pydantic_ai")
     from bonkbuild import models
+    from bonkbuild.study import together
 
     out = []
 
@@ -35,13 +36,14 @@ def test_stopping_a_job_ends_the_program_that_answers_for_it():
         with doing.job("slow"):
             doing.say("Waiting")
             try:
-                models._ask([sys.executable, "-c", "import time; time.sleep(60)"], "", ".", "It")
+                wait = lambda: models._ask([sys.executable, "-c", "import time; time.sleep(60)"], "", ".", "It")  # noqa: E731
+                together([wait, wait, wait])  # it looks several things up at the same time
             except doing.Stopped as e:
                 out.append(e)
 
     t, start = threading.Thread(target=work), time.monotonic()
     t.start()
-    while not ((j := doing._jobs.get("slow")) and j.program) and time.monotonic() - start < 10:
+    while not ((j := doing._jobs.get("slow")) and len(j.programs) == 3) and time.monotonic() - start < 10:
         time.sleep(0.02)
     doing.stop("slow")
     t.join(20)

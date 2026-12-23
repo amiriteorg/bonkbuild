@@ -23,7 +23,7 @@ class Job:
     text: str = ""
     since: float = field(default_factory=time.monotonic)
     stopped: bool = False
-    program: subprocess.Popen[str] | None = None  # the model's own program, while it is answering
+    programs: list[subprocess.Popen[str]] = field(default_factory=list)  # the model's own ones, while they are answering
 
 
 _jobs: dict[str, Job] = {}
@@ -57,14 +57,14 @@ def running(p: subprocess.Popen[str]) -> Iterator[None]:
     """`p` answers for the current job: stopping the job ends it too."""
     j = _now.get()
     if j:
-        j.program = p
+        j.programs.append(p)
         if j.stopped:
             p.terminate()
     try:
         yield
     finally:
         if j:
-            j.program = None
+            j.programs.remove(p)
     if j and j.stopped:
         raise Stopped
 
@@ -78,5 +78,5 @@ def look(id: str) -> dict[str, str | int]:
 def stop(id: str) -> None:
     if j := _jobs.get(id):
         j.stopped = True
-        if p := j.program:
+        for p in [*j.programs]:
             p.terminate()

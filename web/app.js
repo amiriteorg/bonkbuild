@@ -329,7 +329,7 @@ async function ask(goal, keep = false) {
   const id = crypto.randomUUID(), look = setInterval(() => call({ op: "doing", id }).then((d) => {
     if (mine !== turn || spec || trouble || !d.text) return;
     const s = d.seconds;
-    if (s > 15) { say(`${d.text}. ${s < 90 ? "" : `${Math.round(s / 60)} minutes so far. `}Something new can take 5 to 15 minutes.`); $("stop").hidden = false; }
+    if (s > 15) { say(`${d.text}. ${s < 90 ? "" : `${Math.round(s / 60)} minutes so far. `}Something new can take 10 to 30 minutes.`); $("stop").hidden = false; }
   }, () => {}), 3000);
   $("stop").onclick = () => { $("stop").hidden = true; say("Stopping"); call({ op: "stop", id }).catch(() => {}); };
   try { ({ spec } = await call({ op: "read", goal, model: model.id, id })); } catch (e) { trouble = e.message; } finally { clearInterval(look); $("stop").hidden = true; }
