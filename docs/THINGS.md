@@ -75,7 +75,9 @@ For a plain box these agree with the sums on paper, which a test compares. Wind,
 
 `report.md`, `drawing.svg` with all sizes, `shopping.csv`, one `.stl` for each printed piece, one `.dxf` for each sawn one with a cutting plan, `.kicad_pcb` with the outline of each circuit board, and `thing.json`, which is the drawing itself. With electronics also `circuit.svg`, `circuit.kicad_sch` for KiCad, `wiring.csv`, and `firmware/`, which PlatformIO opens.
 
-The board files hold only the outline: parts and tracks are for you to place. The schematic has no footprints, because which one fits depends on the part you buy. The firmware was compiled at most. It has never run.
+`hub_board/` is a circuit board for KiCad that joins the parts, with its copper laid. Each part gets a plug (JST XH) with its pin names beside it, and resistors are soldered on. What draws more than a plug carries (3 A) stays a thick wire, and `README.md` in that folder lists those, with the fuses for thin wires. It also says whether the drawing has room for the board. The checks: every contact against the circuit, every net in one piece, and the distances. KiCad's own rules find nothing on the two boards our tests give it. Yours should go through them too. Nobody has made one. It needs `pip install -e ".[design]"`, and the hosted page doesn't make it.
+
+The board files of the drawing itself hold only the outline. The schematic has no footprints, because which one fits depends on the part you buy. The firmware was compiled at most. It has never run.
 
 ## What does the work
 
