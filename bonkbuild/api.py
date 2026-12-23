@@ -25,7 +25,7 @@ def _build(b: VerifiedBuild) -> dict[str, Any]:
 
 
 def handle(req: dict[str, Any]) -> dict[str, Any]:
-    """{"op": "solve", "goal": str | "spec": {...}, "exclude": [ids]}  or  {"op": "files" | "model", "spec", "key"}."""
+    """{"op": "solve", "goal": str | "spec": {...}, "exclude": [ids]}  or  {"op": "files" | "model" | "step", "spec", "key"}."""
     if not isinstance(req, dict):
         raise ValueError("send a JSON object")
     db, op = default_db(), req.get("op")
@@ -47,6 +47,14 @@ def handle(req: dict[str, Any]) -> dict[str, Any]:
         spec = RequirementsSpec.model_validate(req["spec"])
         b = rebuild(spec, list(req["key"]), db)
         return {"model": scene(b, db), "steps": as_data(b, db)}
+    if op == "step":
+        from .things import solids
+
+        spec = RequirementsSpec.model_validate(req["spec"])
+        if not spec.object or rebuild(spec, list(req["key"]), db).status != "FEASIBLE":
+            raise ValueError("A STEP file comes once every check passes.")
+        text, flat, out = solids.step(spec.object)
+        return {"text": text, "flat": flat, "out": out}
     if op == "things":
         return {"things": sorted(({"id": r.id, "name": r.thing.name, "new": r.thing.new} for r in all_ready().values()), key=lambda r: r["name"])}
     if op == "find":

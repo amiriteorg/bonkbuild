@@ -44,6 +44,7 @@ bonkbuild design "Small research drone for an indoor swarm of 5, ESP-NOW" -o my-
 | `ardupilot.param` or `pins.h` | Settings for the flight controller, or pin numbers for a sketch |
 | `robot.urdf`, `robot.mjcf.xml` | Models for ROS, Bonk and MuJoCo. Vehicles and arms only |
 | `verified_build.json` | All of it, for other programs |
+| `thing.step` | Things that are printed, sawn or new: every piece as a CAD solid, for Fusion, FreeCAD, Onshape or a workshop. Needs `pip install -e ".[design]"` |
 | `machine.glb` | The 3D model, for Blender and most viewers. Only from the page |
 
 If nothing meets the request it says why, shows the closest machine and names the smallest changes that would work. For drones one of them can be "Print the frame yourself". Say "I have a 3D printer" and printed frames compete with bought ones from the start: see [docs/FRAME.md](docs/FRAME.md).

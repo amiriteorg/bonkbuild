@@ -56,4 +56,10 @@ def save(r: Result, folder: Path, db: PartsDB | None = None) -> list[Path]:
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_text(text, encoding="utf-8")
         out.append(folder / name)
+    if r.best.thing and r.best.status == "FEASIBLE" and r.best.spec.object:
+        from .things import solids
+
+        if solids.there():
+            (folder / "thing.step").write_text(solids.step(r.best.spec.object)[0], encoding="utf-8")
+            out.append(folder / "thing.step")
     return out

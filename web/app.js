@@ -305,13 +305,26 @@ let drawing = null;
 function renderFiles() {
   const b = state.builds[state.at], f = state.files;
   if (!f) { $("filesBody").replaceChildren(h("p", { className: "quiet" }, "Writing the files")); $("wiringBody").replaceChildren(h("p", { className: "quiet" }, "Drawing the wiring")); return; }
-  $("filesBody").replaceChildren(b.thing && b.status !== "FEASIBLE" ? h("p", { className: "quiet" }, "The files to print, saw or order it come when every check passes.") : "", h("ul", { className: "files" }, Object.keys(f).filter((n) => !n.startsWith("hub_board/") || thing.about(n, true)).map((n) => h("li", {}, h("button", { type: "button", onclick: () => save(n, f[n]) }, n), h("p", {}, (b.thing && thing.about(n)) ?? ABOUT[n] ?? ""))), b.key.length ? h("li", {}, h("button", { type: "button", id: "glb", onclick: async () => { await state.drawn; if (view?.items.length) save("machine.glb", await view.save(), "model/gltf-binary"); } }, "machine.glb"), h("p", {}, "The 3D model, for Blender and most viewers")) : ""), Object.keys(f).length ? h("button", { type: "button", onclick: () => save("bonkbuild.zip", zip(f), "application/zip") }, "Download all") : "");
+  $("filesBody").replaceChildren(b.thing && b.status !== "FEASIBLE" ? h("p", { className: "quiet" }, "The files to print, saw or order it come when every check passes.") : "", h("ul", { className: "files" }, Object.keys(f).filter((n) => !n.startsWith("hub_board/") || thing.about(n, true)).map((n) => h("li", {}, h("button", { type: "button", onclick: () => save(n, f[n]) }, n), h("p", {}, (b.thing && thing.about(n)) ?? ABOUT[n] ?? ""))), b.key.length ? h("li", {}, h("button", { type: "button", id: "glb", onclick: async () => { await state.drawn; if (view?.items.length) save("machine.glb", await view.save(), "model/gltf-binary"); } }, "machine.glb"), h("p", {}, "The 3D model, for Blender and most viewers")) : "", b.thing && b.status === "FEASIBLE" && cad(b)), Object.keys(f).length ? h("button", { type: "button", onclick: () => save("bonkbuild.zip", zip(f), "application/zip") }, "Download all") : "");
   if (b.thing) return sheets(f, b);
   if (drawing) URL.revokeObjectURL(drawing);
   drawing = f["wiring.svg"] ? URL.createObjectURL(new Blob([f["wiring.svg"]], { type: "image/svg+xml" })) : null;
   const names = Object.fromEntries(b.bom.map((x) => [x.part_id, x.name])), name = (id) => names[id] ?? "Drive motors";
   $("wiringBody").replaceChildren(b.firmware ? h("p", {}, `Runs ${FIRMWARE[b.firmware] ?? b.firmware}.`) : "", drawing ? h("button", { type: "button", className: "sheet", "aria-label": "Open the wiring drawing in full size", onclick: () => full(drawing, `Wiring of ${b.name}`) }, h("img", { src: drawing, alt: `Wiring of ${b.name}. The table below lists every wire.` }), h("span", {}, "Open full size")) : "",
     b.nets.length ? h("div", { className: "scroll" }, h("h2", {}, `${b.nets.length} connections`), h("table", {}, h("thead", {}, h("tr", {}, ["From", "To"].map((t) => h("th", {}, t)))), h("tbody", {}, b.nets.map((x) => h("tr", {}, h("td", {}, `${name(x.from_part)}, `, h("b", {}, x.from_pin), h("p", { className: "quiet" }, x.net)), h("td", {}, `${name(x.to_part)}, `, h("b", {}, x.to_pin), x.note && h("p", { className: "quiet" }, x.note))))))) : "");
+}
+
+/** The STEP file is made when somebody asks for it. The program that makes it doesn't run in a tab. */
+function cad(b) {
+  const note = h("p", {}, "Every piece with real curves, for CAD programs and workshops"), go = h("button", { type: "button", id: "cad", onclick: async () => {
+    go.disabled = true; note.textContent = "Drawing it once more";
+    try {
+      const r = await call({ op: "step", spec: state.spec, key: b.key }); save("thing.step", r.text, "model/step");
+      note.textContent = [r.flat.length && `Flat faces instead of curves: ${r.flat.join("; ")}.`, r.out.length && `Left out, because their shape is too fine: ${r.out.join("; ")}.`].filter(Boolean).join(" ") || "Every piece has real curves.";
+    } catch (e) { note.textContent = e.message; } finally { go.disabled = false; }
+  } }, "thing.step");
+  const row = h("li", {}, go, note); warm().then((mode) => { if (mode !== "native") { go.disabled = true; note.textContent = "For CAD programs and workshops. Only when Bonkbuild runs on your own computer"; } });
+  return row;
 }
 
 /** The paper drawings of a thing, in place of the wiring. */
