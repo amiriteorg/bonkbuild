@@ -21,7 +21,7 @@ NAMES = {"Nm": r"torque", "A": r"current|\bamps?\b", "V": r"volt|supply|vin\b|vc
 HEAD = re.compile(r"\b(?:for|to|with|that|which|compatible)\b|,")  # before it: what it is. After it: what it is for
 MORE = {"Nm", "A", "Ah", "Wh", "W", "N", "cpr", "bit"}  # a bare number of these means at least
 # The word for the kind itself. The others say more: a load cell isn't just any sensor, a lead screw not just any screw
-ALIKE = {"sensor": r"sensors?", "board": r"boards?", "screw": r"screws?|bolts?", "profile": r"profiles?"}
+ALIKE = {"sensor": r"sensors?", "board": r"boards?", "screw": r"screws?|bolts?", "profile": r"profiles?", "stepper": r"stepper(?: motors?)?"}
 METALS = {"steel", "aluminium", "aluminum", "carbon", "brass", "copper", "titanium", "plastic", "pvc", "acrylic", "stainless"}
 NOISE = {
     "a",
@@ -157,6 +157,7 @@ def get(id: str) -> Item | None:
 
 def tokens(text: str) -> list[str]:
     text = re.sub(r"\bimu\b", "imu accelerometer", text, flags=re.I)  # the shops only say the second
+    text = re.sub(r"\bnema[ -]?(\d+)", r"nema\1 ", text, flags=re.I)  # 17 and 23 are sizes, not a number of something
     text = re.sub(r"\bm ?(\d+(?:\.\d+)?) ?[x×*] ?(\d+)\b", r" m\1x\2 m\1 ", text.lower().replace("–", "-"))
     return [_stem(t) for t in re.findall(r"[a-zäöü]+[\w.]*\w|\d+(?:\.\d+)?[a-z]*(?:x\d+)?|[a-z]", text)]
 

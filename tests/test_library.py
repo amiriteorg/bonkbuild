@@ -74,6 +74,11 @@ def test_units(text, want):
         ("6 axis IMU", "sensor", "accelerometer"),
         ("ESP32 board with wifi", "board", "ESP32"),
         ("2207 motor 1750kv", "bldc", "2207"),
+        ("Peltier 12V 5A", "cooler", "Peltier"),
+        ("fan 40 mm 5V", "fan", "fan"),
+        ("rotary encoder 2048 PPR", "encoder", "encoder"),
+        ("stepper motor NEMA 17", "stepper", "NEMA17"),
+        ("pressure sensor 10 bar", "sensor", "pressure"),
         ("LiPo 3S 450 mAh", "battery", "450mAh 3S"),
         ("robot joint actuator 20 Nm", "actuator", "AK80-9"),
         ("underwater thruster", "thruster", "thruster"),
@@ -88,7 +93,7 @@ def test_a_price_limit_is_kept():
     assert all(i.usd is None or i.usd <= 30 for i in f.find("servo under $30", limit=20))
 
 
-@pytest.mark.parametrize("q", ["peltier cooler", "smoke detector module", "thermal printer module", "E-ink display 2.9 inch", "time machine core", "load cell 5 kg", "slip ring"])
+@pytest.mark.parametrize("q", ["gas turbine", "smoke detector module", "thermal printer module", "E-ink display 2.9 inch", "time machine core", "load cell 5 kg", "slip ring"])
 def test_what_the_list_doesnt_have_isnt_called_a_match(q):
     assert not any(f.fits(fit, says) for _, fit, says in f.rated(q))
 
