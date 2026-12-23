@@ -86,7 +86,7 @@ bonkbuild build "A bookshelf 80 cm wide and 1.8 m high for heavy books" -o shelf
 bonkbuild build "A walking robot with four legs that I control from my phone" --model claude-code -o walker
 ```
 
-Some things are drawn already and take your sizes. Everything else is drawn by a language model, piece by piece, with parts from the list below. Code builds the shapes, weighs them, looks for collisions, thin walls and what can't be printed, and works out whether it holds and stands. What it finds goes back until it works or fails in the open. You get STL and DXF files, a sheet with all sizes, a cutting plan, the outline of each circuit board for KiCad, and a plan of prototypes. [docs/THINGS.md](docs/THINGS.md) says how, and how far to trust it.
+Some things are drawn already and take your sizes. Everything else is designed by a language model, with code checking each step. It traces every wish in your brief, looks up how such a thing is designed (for a boat: hull, stability, speed), draws the circuit, the pieces and the program, and lets code search for better sizes. Every fact needs a quote that code finds on its page. Code follows each wire, builds the shapes, weighs them, looks for collisions and thin walls, works out whether it holds, stands or floats, and compiles the program. What it finds goes back until it works or fails in the open. You get STL and DXF files, a sheet with all sizes, a cutting plan, a KiCad schematic, firmware, and a plan of prototypes. [docs/THINGS.md](docs/THINGS.md) says how, and how far to trust it.
 
 ## The parts list
 
@@ -130,7 +130,11 @@ None are needed. A rule-based reader turns goals into requirements, and all numb
 | Agent | Reads | May write | Checked by |
 |---|---|---|---|
 | intake | your goal | requirements, in a fixed schema | the solver |
-| shop, draw | your goal and the parts list | a shopping list, then a drawing in a fixed language of shapes | every shape, weight and sum; mistakes go back to it |
+| shop | your goal | every wish in it, questions to look up, parts to find | wishes must be in your words; numbers it forgot are put back |
+| study | web pages it finds | facts for the design | code opens the page itself, and each needs an exact quote with its number |
+| circuit | your goal, the facts and the parts | devices, pins and wires | voltages, currents, signal levels, addresses and pins, wire by wire |
+| draw | all of that | a drawing in a fixed language of shapes | every shape, weight and sum; mistakes go back to it |
+| program | the circuit | firmware | uses every signal, known libraries only, and compiles |
 | scout | web pages it finds | facts about a part | code opens the page itself, and each number needs an exact quote |
 | auditor | a finished build | an explanation | thrown away if it holds a number the build doesn't |
 | designer | words and a picture | one of three shapes, one of four vents | the schema, then every CAD check |

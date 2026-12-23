@@ -148,6 +148,21 @@ def _rails(c: Circuit, nets: list[Net]) -> list[list[Net]]:
     return list(out.values())
 
 
+def _joined(c: Circuit, grounds: list[list[Net]]) -> list[list[Net]]:
+    """Grounds that something other than ground joins, so they should be one. A remote control in the hand has its own, and that is right."""
+    apart = {d.id: {d.id} for d in c.devices}
+    for w in c.wires:
+        some = [apart[p.partition(".")[0]] for p in w.pins]
+        for s in some[1:]:
+            if s is not some[0]:
+                some[0] |= s
+                for k in s:
+                    apart[k] = some[0]
+                some = [apart[p.partition(".")[0]] for p in w.pins]
+    home = [id(apart[next(d.id for n in g for d, _ in n.pins)]) for g in grounds]
+    return [g for g, h in zip(grounds, home, strict=True) if home.count(h) > 1]
+
+
 def _v(lo: float, hi: float) -> str:
     return f"{lo:g} V" if abs(hi - lo) < 0.01 else f"{lo:g} to {hi:g} V"
 
@@ -155,7 +170,7 @@ def _v(lo: float, hi: float) -> str:
 def _supply(c: Circuit, out: Look) -> None:
     rails = _rails(c, out.nets)
     grounds = [r for r in rails if any(n.ground for n in r)]
-    if len(grounds) > 1:
+    if len(grounds) > 1 and (grounds := _joined(c, grounds)):
         names = " and ".join(f"`{next(n for n in r if n.ground).wire.id}`" for r in grounds[:3])
         out.say("ground", "One ground", "FAIL", f"{names} aren't connected with each other, so signals and supplies between them have no way back.")
     if not grounds:

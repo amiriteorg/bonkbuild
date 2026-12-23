@@ -60,6 +60,35 @@ export const open = (h, b) => (b.thing?.open.length ? [h("h2", {}, "Not proven y
 /** The prototypes on the way to something new. */
 export const plan = (h, b) => (b.thing?.plan.length ? [h("h2", {}, "From idea to thing"), h("ol", { className: "plan-steps" }, b.thing.plan.map((s) => h("li", {}, h("b", {}, s.title), h("p", {}, s.text), s.shows && h("p", { className: "quiet" }, "Then you know: ", s.shows[0].toLowerCase() + s.shows.slice(1))))), h("h2", {}, "Building the first one")] : []);
 
-const ENDS = { stl: "For a 3D printer, already the right way up", dxf: "The outline, for a laser, a router or a CAD program", kicad_pcb: "The board’s outline for KiCad. The circuit is still to be drawn" };
-const FILES = { "report.md": "Everything on this page as text", "drawing.svg": "All sides with their sizes, to print", "cutting.svg": "How to saw the boards out of whole sheets", "cutting.csv": "Every board with its size", "shopping.csv": "What to buy", "thing.json": "The drawing itself: every shape and every sum", "verified_build.json": "All data, for other programs" };
+const STATE = { met: ["PASS", "Worked out"], part: ["PASS", "Has a part"], code: ["PASS", "In the code"], open: ["OPEN", "Needs a test"], unmet: ["FAIL", "Not met"] };
+
+/** Whether there is anything to say about why it is like this. */
+export const reasoned = (t) => !!t && !!(t.asks.length || t.concept || t.sources.length || t.tuned);
+
+/** From the brief to the design: what was asked for and what answers it, why it is built like this, and what that rests on. */
+export function reasons(h, b) {
+  const t = b.thing, ask = (a) => { const [c, s] = STATE[a.state]; return h("div", { className: `check ${a.expert && c === "FAIL" ? "WARN" : c}` }, h("span", { className: "mark" }, s), h("b", {}, a.words), h("span", {}, a.how)); };
+  const mine = t.asks.filter((a) => !a.expert), more = t.asks.filter((a) => a.expert), n = (v) => +v.toFixed(Math.abs(v) < 10 ? 2 : 0), c = t.concept, u = t.tuned;
+  const when = (s) => (s.found ? `The quote was found on the page on ${s.found}.` : "Nobody has compared the quote with the page on this computer.");
+  return [mine.length > 0 && h("h2", {}, "What you asked for"), ...mine.map(ask),
+    more.length > 0 && h("h2", {}, "What else decides if it is any good"), ...more.map(ask),
+    c && h("h2", {}, "Why it is built like this"), c && h("p", { className: "lead" }, c.why),
+    c && h("table", { className: "ways" }, h("thead", {}, h("tr", {}, ["Way to build it", "For it", "Against it"].map((x) => h("th", {}, x)))), h("tbody", {}, c.options.map((o) => { const on = o.name.toLowerCase() === c.chosen.toLowerCase(); return h("tr", {}, h("td", {}, h("b", {}, o.name), on && h("p", { className: "quiet" }, "Chosen")), h("td", {}, o.good), h("td", {}, o.bad)); }))),
+    u && u.sizes.length > 0 && h("h2", {}, "Sizes the computer improved"), u && u.sizes.length > 0 && h("p", { className: "lead" }, `${u.label}: ${n(u.after)} ${u.unit} instead of ${n(u.before)} ${u.unit}, after ${u.tries} versions with every check on each. ${u.why}`), u && u.sizes.length > 0 && h("ul", { className: "needs" }, u.sizes.map((s) => h("li", {}, s))),
+    t.sources.length > 0 && h("h2", {}, "What was looked up"), ...t.sources.map((s) => h("div", { className: "fact" }, h("b", {}, s.says), h("p", {}, `“${s.quote}” `, /^https:\/\//.test(s.url) && h("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, new URL(s.url).hostname.replace(/^www\./, ""))), h("p", { className: "quiet" }, s.uses.length ? `Used for: ${s.uses.join(", ")}. ` : "", when(s))))].filter(Boolean);
+}
+
+/** The circuit and its program, under their drawing. */
+export function circuit(h, b, code) {
+  const { circuit: c, program: p } = b.thing, link = (d) => (d.url ? h("a", { href: d.url, target: "_blank", rel: "noopener noreferrer" }, d.label) : h("b", {}, d.label));
+  if (!c) return [];
+  return [c.notes.length > 0 && h("ul", { className: "needs" }, c.notes.map((x) => h("li", {}, x))),
+    h("h2", {}, `${c.wires.length} connections`), h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Name"), h("th", {}, "Connects"))), h("tbody", {}, c.wires.map((w) => h("tr", {}, h("td", {}, h("b", {}, w.id)), h("td", {}, w.pins.map((x) => h("p", {}, x)), w.note && h("p", { className: "quiet" }, w.note)))))),
+    h("h2", {}, "Its parts"), h("table", {}, h("tbody", {}, c.devices.map((d) => h("tr", {}, h("td", {}, link(d), d.value && ` ${d.value}`, d.does && h("p", { className: "quiet" }, d.does)))))),
+    p && h("h2", {}, "Its program"), p && h("p", { className: "lead" }, `${p.lines} lines for the ${p.board}. Plug the board in and run “pio run -t upload” in the firmware folder. That needs PlatformIO, which is free.`),
+    p && p.use.length > 0 && h("ul", { className: "needs" }, p.use.map((x) => h("li", {}, x))), p && code && h("details", {}, h("summary", {}, "Read the program"), h("pre", {}, code))].filter(Boolean);
+}
+
+const ENDS = { stl: "For a 3D printer, already the right way up", dxf: "The outline, for a laser, a router or a CAD program", kicad_pcb: "The board’s outline for KiCad. Its parts and tracks are still to be placed" };
+const FILES = { "circuit.svg": "The circuit, to print", "circuit.kicad_sch": "The circuit for KiCad, to draw a board from", "wiring.csv": "Every connection, pin to pin", "firmware/platformio.ini": "Open this folder in PlatformIO", "firmware/src/pins.h": "Which pin does what, written from the circuit", "firmware/src/main.cpp": "The program", "report.md": "Everything on this page as text", "drawing.svg": "All sides with their sizes, to print", "cutting.svg": "How to saw the boards out of whole sheets", "cutting.csv": "Every board with its size", "shopping.csv": "What to buy", "thing.json": "The drawing itself: every shape and every sum", "verified_build.json": "All data, for other programs" };
 export const about = (n) => FILES[n] ?? ENDS[n.split(".").pop()];

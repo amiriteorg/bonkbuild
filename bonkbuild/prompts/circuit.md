@@ -10,7 +10,7 @@ Devices:
 - `source`: the id of the fact that has its pinout or its recommended circuit, if there is one.
 
 Wires:
-- One entry for everything that is connected with each other. `pins` are written `device.pin`. A pin is on one wire only. All grounds are one wire, `GND`.
+- One entry for everything that is connected with each other. `pins` are written `device.pin`. A pin is on one wire only. All grounds are one wire, `GND`. Only what no wire joins, such as a remote control in the hand and the vehicle, has a ground of its own.
 - `id` is short and telling. For a signal of the controller it becomes the name in the program, so say what it does: `MOTOR_L_PWM`, not `D5`.
 - `note` for what carries more than 2 A: how thick the wire has to be.
 

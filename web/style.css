@@ -191,6 +191,10 @@ tfoot td { font-weight: 700; font-size: 17px; }
 .check > :nth-child(n+3) { grid-column: 2; }
 .mark { font-weight: 700; font-size: 14px; }
 .PASS .mark { color: var(--ok); } .WARN .mark { color: var(--warn); } .FAIL .mark, .UNKNOWN .mark { color: var(--bad); }
+.fact { padding: 12px 0; border-top: 1px solid var(--line); max-width: 72ch; }
+.fact b { font-weight: 650; }
+.fact p { margin-top: 3px; }
+.ways td { padding-right: 18px; }
 .check i { font-style: normal; color: var(--dim); font-size: 14px; }
 .words { max-width: 68ch; margin: 14px 0 6px; }
 .words p, .words li { margin-bottom: 8px; }

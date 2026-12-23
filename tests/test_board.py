@@ -96,6 +96,34 @@ def test_kicad_notices_two_outputs_tied_together(tmp_path):
     assert any("pin_to_pin" in e for e in K.check(K.write(B.route(board), tmp_path), CLI)["errors"])
 
 
+@kicad
+def test_kicad_reads_the_circuit_of_a_new_thing(tmp_path):
+    """The same connections, and nothing that KiCad calls an error. Two sources on one wire do count as one."""
+    import json
+    import subprocess
+
+    from bonkbuild.things import circuit
+    from bonkbuild.things.model import Circuit
+
+    from .test_design import CAR
+
+    def errors(c, name):
+        f = tmp_path / f"{name}.kicad_sch"
+        f.write_text(circuit.schematic(c, "Car"), encoding="utf-8")
+        subprocess.run([CLI, "sch", "erc", "--format", "json", "--severity-error", "-o", str(f.with_suffix(".json")), str(f)], check=True, capture_output=True)
+        return [v["type"] for s in json.loads(f.with_suffix(".json").read_text())["sheets"] for v in s["violations"]], f
+
+    c = Circuit.model_validate(CAR)
+    bad, f = errors(c, "car")
+    assert bad == []
+    subprocess.run([CLI, "sch", "export", "netlist", "-o", str(f.with_suffix(".net")), str(f)], check=True, capture_output=True)
+    text = f.with_suffix(".net").read_text()
+    nets = {m[1].strip("/"): m[2].count("(node") for m in re.finditer(r'\(net\s+\(code "\d+"\)\s+\(name "([^"]+)"\)(.*?)(?=\(net\s|\Z)', text, re.S)}
+    assert {n: k for n, k in nets.items() if not n.startswith("unconnected")} == {w.id: len(w.pins) for w in c.wires}
+    drives = c.model_copy(update={"devices": [d.model_copy(update={"pins": [p.model_copy(update={"does": "out"}) if p.name.startswith("AIN") else p for p in d.pins]}) for d in c.devices]})
+    assert "pin_to_pin" in errors(drives, "short")[0]
+
+
 def _pads(text: str) -> dict:
     out = {}
     for m in re.finditer(r'\(pad\s+"(\w+)"\s+\w+\s+\w+\s+\(at\s+([-\d. ]+)\)\s+\(size\s+([\d.]+)\s+([\d.]+)\)', text):

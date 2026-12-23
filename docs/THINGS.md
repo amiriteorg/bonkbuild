@@ -11,11 +11,14 @@ The first is one of the drawings in [`things/`](../things), with your sizes. The
 
 ## How something new is drawn
 
-1. The model reads your goal and writes a shopping list: what has to be bought, and what it must do.
-2. Code looks for each in the [parts list](LIBRARY.md). What isn't there is searched for on the web, and only numbers that are on the page count.
-3. The model draws every piece in a small language of shapes, with sizes that depend on each other.
-4. Code builds the shapes, weighs them and looks for mistakes. What it finds goes back to the model, up to five times.
-5. What is still wrong is shown as failed. Then there is a drawing, but no file to make it from.
+1. **Brief.** The model lists every single thing you asked for, in your words. Code puts back any number it forgot. Then it adds what somebody who knows such things would look at first: for a boat the hull, stability, speed, the propeller, keeping water out.
+2. **Research.** It looks those questions up on the web. Each fact comes with a quote, and code opens the page: no quote there, no fact. At the same time it finds parts, first in the [parts list](LIBRARY.md), then on the web.
+3. **Circuit**, if it has one. Code follows every wire and checks voltages, currents, grounds, signal levels, addresses and the pins of the controller. Mistakes go back.
+4. **Drawing.** It weighs up at least two ways to build it, picks one, and draws every piece in a small language of shapes with sizes that depend on each other. Code builds the shapes, weighs them and looks for mistakes, up to five times.
+5. **Program**, at the same time, if a controller needs one. Code writes the pin numbers from the circuit and compiles it with [PlatformIO](https://platformio.org) if that is installed.
+6. **Better sizes.** The model marks the sizes that only engineering decides. Code tries many values, runs every check on each, and keeps what is lighter, cheaper or lasts longer, whichever your words ask for.
+
+What is still wrong is shown as failed. Then there is a drawing, but no file to make it from. A wish of yours that the design doesn't meet counts as failed too. On the page, "Why" shows each wish with what answers it, the ways that were weighed up, and every fact with its page.
 
 Claude Sonnet took between 3 and 14 minutes for what we tried: a wheelchair ramp, a game console, a walking robot with four legs, a watch that shows your pulse, a balcony wind turbine, a receipt printer and a remote controlled boat. All seven passed the checks. None has been made. The page says what is happening, and you can stop it. After 12 minutes it takes the best drawing it has instead of asking for another.
 
@@ -34,6 +37,9 @@ If you can't buy it like this, or nobody knows whether it works, the headline is
 | Strength | What carries weight is treated as a beam, held at one end or resting on both |
 | Standing | How far you can tilt it before it falls |
 | Your numbers | Each becomes a sum: hours from capacity and power, thickness from the layers |
+| Circuit | Every input gets a voltage it can take, sources can feed what hangs on them, no two outputs on one wire, one common ground, no address twice, only pins that exist and are free on that board |
+| Program | Uses every signal of the circuit, only libraries from known makers, and compiles for that board |
+| Boats | See below |
 
 The strengths we count on are our own, low on purpose, and not measured on your material:
 
@@ -46,11 +52,22 @@ The strengths we count on are our own, low on purpose, and not measured on your 
 
 A beam is a simple picture. It doesn't see where stress gathers in a corner, how screws pull out, vibration, heat, wind that changes, or years of use. Don't trust it with a person's weight without a careful test.
 
+### Boats
+
+Code puts the drawn hull into water, slice by slice, until it pushes away as much as everything weighs. From that come:
+
+- how deep it sits and how much stays above the water,
+- whether it stays upright: how far its weight is below the point it swings around, and how far it can be tipped before it stops coming back,
+- whether it floats level,
+- the drag at its speed: friction by the ITTC 1957 line, waves by a rough curve of our own, so it can be off by half.
+
+For a plain box these agree with the sums on paper, which a test compares. Wind, waves, planing, the drag of rudder and shaft, and water that gets in through a seal are not in it.
+
 ## Files
 
-`report.md`, `drawing.svg` with all sizes, `shopping.csv`, one `.stl` for each printed piece, one `.dxf` for each sawn one with a cutting plan, `.kicad_pcb` with the outline of each circuit board, and `thing.json`, which is the drawing itself.
+`report.md`, `drawing.svg` with all sizes, `shopping.csv`, one `.stl` for each printed piece, one `.dxf` for each sawn one with a cutting plan, `.kicad_pcb` with the outline of each circuit board, and `thing.json`, which is the drawing itself. With electronics also `circuit.svg`, `circuit.kicad_sch` for KiCad, `wiring.csv`, and `firmware/`, which PlatformIO opens.
 
-The board files hold only the outline. The circuit isn't drawn yet, and there is no firmware for things that are drawn new.
+The board files hold only the outline: parts and tracks are for you to place. The schematic has no footprints, because which one fits depends on the part you buy. The firmware was compiled at most. It has never run.
 
 ## What does the work
 

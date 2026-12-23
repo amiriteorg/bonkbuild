@@ -80,8 +80,14 @@ def report(b: VerifiedBuild) -> str:
             f"| Material and bought parts | about ${p['cost_usd']:.2f}, without screws, glue and shipping |"]  # fmt: skip
     if p.get("print_h"):
         out.append(f"| Printing | about {p['print_h']:g} hours |")
-    if t.asks:
-        out += ["", "## What you asked for", ""] + [f"- “{a['words']}”: {STATE[a['state']]}. {a['how']}".rstrip() for a in t.asks]
+    for title, expert in (("What you asked for", False), ("What else decides if it is any good", True)):
+        if some := [a for a in t.asks if a["expert"] == expert]:
+            out += ["", f"## {title}", ""] + [f"- {a['words']}: {STATE[a['state']]}. {a['how']}".rstrip() for a in some]
+    if c := t.concept:
+        out += ["", "## Why it is built like this", "", c["why"], "", "| Way to build it | For it | Against it |", "|---|---|---|"]
+        for o in c["options"]:
+            took = " (chosen)" if o["name"].lower() == c["chosen"].lower() else ""
+            out.append(f"| {_cell(o['name'])}{took} | {_cell(o['good'])} | {_cell(o['bad'])} |")
     if t.tuned and t.tuned["sizes"]:
         u = t.tuned
         out += ["", "## Better sizes", "", f"Code tried {u['tries']} versions. {u['label']}: {u['before']:g} → {u['after']:g} {u['unit']}. {u['why']}", ""]

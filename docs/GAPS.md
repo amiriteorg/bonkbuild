@@ -36,8 +36,12 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 - None of them has been made. The sums are simple ones, with strengths we chose ([THINGS.md](THINGS.md)).
 - For what a model draws new, only what can be calculated is checked: shapes, weight, printing, simple strength, standing, and the sums the model wrote for your numbers. Whether those are the right sums isn't. Read the "why" under each.
 - "Touch nothing" is a warning, not a mistake, so look at what holds each piece.
-- Circuit boards are outlines. There is no circuit, no wiring plan and no firmware for a thing that is drawn new.
-- Nothing is checked for heat, vibration, water, wear, loose screws, or moving parts that hit each other halfway.
+- The circuit of something new is checked wire by wire, but only against what the model wrote about each pin. Where code didn't find the pin names on the maker's page, the page says so. Noise, heat, inrush current and antennas aren't checked.
+- Its firmware was compiled at most, never run. Its circuit boards are outlines without parts or tracks.
+- A fact counts when its quote is on its page. That doesn't make the page right, or the fact the one that matters.
+- "Better sizes" only looks at sizes the model marked, for a minute and a half, and finds a good spot, not the best one. It is as good as the checks are.
+- For boats the drag is a rough sum, and wind, waves and planing aren't in it.
+- Nothing is checked for heat, vibration, wear, loose screws, or moving parts that hit each other halfway.
 - Drawn live with Claude Sonnet: a ramp, a game console, a walking robot, a watch, a wind turbine and a receipt printer. No other model has drawn one here.
 - It turns down some goals. Which ones is the model's decision, by a rule in its prompt.
 

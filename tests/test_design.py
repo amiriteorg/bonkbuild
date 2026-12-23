@@ -320,3 +320,13 @@ def test_why_it_is_built_like_this_has_to_be_said():
     assert "names no fact" in about()[0]
     assert "none of its" in about(sources=["f1"], chosen="Cast")[0]
     assert "don't exist: f9" in about(sources=["f9"])[0]
+
+
+def test_only_what_no_wire_joins_has_its_own_ground():
+    cell = {"id": "cell", "label": "Battery of the remote", "pins": [pin("+", "power_out", 3, 4.2, 500), pin("-", "ground")]}
+    radio = {"id": "radio", "label": "Remote", "pins": [pin("VCC", "power_in", 3, 5, 100), GND, pin("TX", "out", high=3.3)]}
+    apart = [{"id": "R_VCC", "pins": ["cell.+", "radio.VCC"]}, {"id": "R_GND", "pins": ["cell.-", "radio.GND"]}]
+    says = lambda wires: " ".join(circuit.look(Circuit.model_validate({**CAR, "devices": [*CAR["devices"], cell, radio], "wires": wires})).wrong)  # noqa: E731
+    assert "way back" not in says([*CAR["wires"], *apart])
+    joined = [w | {"pins": [*w["pins"], "radio.TX"]} if w["id"] == "SCL" else w for w in CAR["wires"]]
+    assert "`GND` and `R_GND` aren't connected with each other" in says([*joined, *apart])
