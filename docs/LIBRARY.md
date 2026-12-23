@@ -1,6 +1,6 @@
 # The parts list
 
-Motors, servos, ESCs, motor controllers, encoders, batteries, chargers, sensors, displays, chips, connectors, screws, nuts, inserts, bearings, propellers, wheels and gears: what they do, how big and heavy they are, what they cost and which page says so.
+Motors, servos, ESCs, motor controllers, actuators, thrusters, controller boards, encoders, fans, batteries, chargers, sensors, displays, chips, connectors, screws, nuts, inserts, bearings, propellers, wheels and gears: what they do, how big and heavy they are, what they cost and which page says so.
 
 ```sh
 bonkbuild library find "gearmotor 12V 100 rpm under $40"
@@ -22,13 +22,19 @@ On the page it is behind "Parts". The step that draws new things picks from it, 
 | `apc` | Every APC propeller, from the [data file](https://www.apcprop.com/technical-information/file-downloads/) on their page | every week |
 | `pololu` | Gearmotors, steppers, drivers, encoders, regulators, sensors and wheels, from the specification tables of [Pololu](https://www.pololu.com) | every month |
 | `gobilda` | Gearmotors, servos, controllers, batteries, bearings, gears, belts, hubs and wheels, from the specification tables of [goBILDA](https://www.gobilda.com) | every month |
-| `tmotor` | Brushless motors, ESCs and propellers for larger drones, from the specification tables of [T-Motor](https://store.tmotor.com) | every month |
+| `tmotor` | Brushless motors, ESCs and propellers for larger drones, from the specification tables of [T-Motor](https://store.tmotor.com). Over a hundred motors come with the thrust and the power that T-Motor measured with real propellers | every month |
+| `iflight` | Motors, ESCs, flight controllers and propellers for small drones, and gimbal motors, from [iFlight](https://shop.iflight.com) | every month |
+| `gensace` | LiPo batteries from 180 mAh to 30 Ah and chargers, with size, weight, plug and most current, from [Gens ace and Tattu](https://genstattu.com) | every month |
+| `cubemars` | Actuators for robot joints, frameless and gimbal motors, and underwater thrusters, from [CubeMars](https://www.cubemars.com) | every month |
+| `servocity` | Gearmotors, servos, linear actuators, motor controllers, bearings, couplers, sprockets and wheels, many in inches, from [ServoCity](https://www.servocity.com) | every month |
+| `samesky` | Rotary encoders, fans, blowers, Peltier modules, speakers, steppers and ultrasonic sensors, from [Same Sky](https://www.sameskydevices.com), formerly CUI Devices. Of its fans, which differ only a little, every few get a place | every month |
+| `boards` | Controller boards with their chip, memory and radio, from the files [PlatformIO](https://github.com/platformio) compiles for them with (Apache-2.0). No sizes and no prices | every week |
 | `bonkbuild` | The parts in [`parts_db`](../parts_db). Each number has a quote | when we change it |
 | `yours` | What was found on the web for you. It stays on your computer, in `~/.bonkbuild/library` | when you ask |
 
 We take facts: a number, its unit, its name and the link. Not descriptions and not pictures.
 
-Every reader follows a site's `robots.txt`, waits between pages, says what it is, and stops when a site tells it to. That is why some shops are missing. Adafruit's rules exclude its product list, and Holybro, BetaFPV, mjbots, ServoDatabase, RobotShop and HobbyKing turned our reader away. Parts from there can still come in one at a time, see below.
+Every reader follows a site's `robots.txt`, waits between pages, says what it is, and stops when a site tells it to. That is why some shops are missing. Adafruit's rules exclude its product list, and Holybro, BetaFPV, mjbots, ServoDatabase, RobotShop, HobbyKing, StepperOnline and GetFPV turned our reader away. Parts from there can still come in one at a time, see below.
 
 ## How it stays new
 
@@ -36,7 +42,7 @@ A job on GitHub ([`library.yml`](../.github/workflows/library.yml)) runs every M
 
 bonk.codes reads the lists from that branch. `bonkbuild serve` fetches them when yours are older than a week. `BONKBUILD_OFFLINE=1` turns that off, and `bonkbuild library update` does it by hand.
 
-To read the sources yourself: `bonkbuild library update --read apc dynamixel`. All of them take hours.
+To read the sources yourself: `bonkbuild library update --read apc dynamixel`. The shops are read side by side, each at its own slow pace, and the slowest takes over an hour.
 
 ## What isn't in the list
 
@@ -54,4 +60,5 @@ That proves that the page says it. It doesn't prove that the page is right, or t
 - Sources leave things out. When a part has no size, weight or price, the list says so instead of guessing.
 - A search looks at words and numbers. "12 V" finds what runs on 12 V, "2 A" what gives at least 2 A. Look at the data sheet before you order.
 - JLCPCB's parts are for boards that get soldered. Many are a few millimeters wide.
-- Good lists of small batteries, small brushless motors, small ESCs and industrial encoders are still missing.
+- Boards, and what Same Sky makes, have no weight and no price here. ServoCity and CubeMars often leave out the size.
+- Good lists of round lithium cells, small ESCs, pumps, valves, relays for large currents, solar panels and pneumatic parts are still missing.

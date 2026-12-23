@@ -3,7 +3,7 @@ import Manifold from "./vendor/manifold/manifold.js";
 import { loadPyodide } from "./vendor/pyodide/pyodide.mjs";
 
 const WHEELS = ["typing-extensions", "annotated-types", "typing-inspection", "pydantic-core", "pydantic", "pyyaml"];
-const LISTS = ["standards", "jlc", "pololu", "gobilda", "tmotor", "dynamixel", "apc"];
+const LISTS = ["standards", "jlc", "pololu", "gobilda", "tmotor", "dynamixel", "apc", "boards", "gensace", "iflight", "cubemars", "samesky", "servocity"];
 let handle, py, lists;
 
 async function start() {
@@ -20,7 +20,7 @@ async function start() {
   postMessage({ ready: true });
 }
 
-/** The big list of parts, about 2 MB. Only fetched when somebody searches it. */
+/** The big list of parts, about 1.5 MB. Only fetched when somebody searches it. */
 async function library() {
   postMessage({ stage: "Loading the list of parts" });
   py.FS.mkdirTree("/engine/bonkbuild/_data/library");
