@@ -33,7 +33,7 @@ class Stuff:
     color: str
 
 
-PLA_KG, STEEL_KG, ALU_KG = 20.0, 4.0, 12.0  # dollars, roughly, for small amounts
+PLA_KG, STEEL_KG, ALU_KG, CARBON_KG = 20.0, 4.0, 12.0, 250.0  # dollars, roughly, for small amounts
 STUFF = {
     "pla": Stuff("PLA", 1.24e-3, 15, 8, 1400, 1.24e-6 * PLA_KG, "pla_white"),
     "petg": Stuff("PETG", 1.27e-3, 13, 7, 1000, 1.27e-6 * PLA_KG, "pla_white"),
@@ -41,6 +41,7 @@ STUFF = {
     "pine": Stuff("Pine", 0.5e-3, 8, 8, 8000, 1.0e-6, "pine"),
     "steel": Stuff("Steel", 7.85e-3, 120, 120, 210000, 7.85e-6 * STEEL_KG, "steel"),  # S235 gives way at 235 MPa
     "aluminium": Stuff("Aluminium", 2.7e-3, 60, 60, 70000, 2.7e-6 * ALU_KG, "alu"),  # 6060 T5 gives way at 120 MPa
+    "carbon": Stuff("Carbon fibre", 1.6e-3, 100, 100, 30000, 1.6e-6 * CARBON_KG, "carbon"),  # sellers say 400 to 650 MPa and 28 to 64 GPa, along the tube
 }
 METAL = {"steel", "aluminium"}
 WALL, FILL, FLOW = 1.2, 0.25, 8.0  # printed walls in mm, how full the inside is, mm³ per second
@@ -49,7 +50,7 @@ THIN = 0.8  # mm: two lines of a usual nozzle
 BRIDGE = 12.0  # mm that a printer spans in the air
 SHEET = (2440.0, 1220.0)
 KERF = 4.0
-BAR = 6000.0  # mm, the length tubes and sections are sold in
+BAR, SHORT = 6000.0, 2000.0  # mm, the lengths that metal and carbon are sold in
 Line2 = tuple[float, float]
 
 
@@ -121,6 +122,8 @@ def used(m: Made) -> float:
 def usd(m: Made, known: dict[str, float]) -> float:
     if m.piece.make in ("buy", "board"):
         return value(m.piece.usd, known) if m.piece.usd is not None else 0.0
+    if m.piece.make == "saw" and m.piece.usd is not None:
+        return value(m.piece.usd, known) * max(m.size) / 1000
     return used(m) * STUFF[m.piece.material].usd
 
 
@@ -317,13 +320,19 @@ def _bars(out: list[Check], made: list[Made]) -> None:
     sawn = [m for m in made if m.piece.make == "saw"]
     if not sawn:
         return
-    if (m := max(sawn, key=lambda m: max(m.size))) and max(m.size) > BAR:
+    if m := next((m for m in sawn if max(m.size) > whole(m.piece.material)), None):
+        stuff, most = STUFF[m.piece.material].name, whole(m.piece.material) / 1000
         return _check(out, "bar", "mechanical", "Comes out of a bar", "FAIL",
-                      f"{m.piece.label} is {max(m.size):.0f} mm long. Tubes and sections are sold in {BAR / 1000:.0f} m, so join it from two.")
+                      f"{m.piece.label} is {max(m.size):.0f} mm long. {stuff} is sold in {most:.0f} m, so join it from two.")
     plan = bars([(m.piece.id, _bar(m), max(m.size), len(m.placed)) for m in sawn])
     each = {k: sum(k == q for q, _ in plan) for k, _ in plan}
     _check(out, "bar", "mechanical", "Comes out of a bar", "PASS",
-           f"It takes {' and '.join(f'{n} × {BAR / 1000:.0f} m of {k}' for k, n in each.items())}, with {KERF:.0f} mm for every saw cut.")
+           f"It takes {' and '.join(f'{n} × {whole(k) / 1000:.0f} m of {k}' for k, n in each.items())}, with {KERF:.0f} mm for every saw cut.")
+
+
+def whole(kind: str) -> float:
+    """How long a bar is in the shop."""
+    return SHORT if kind.startswith("carbon") else BAR
 
 
 def _bar(m: Made) -> str:
@@ -339,7 +348,7 @@ def bars(cuts: list[tuple[str, str, float, int]]) -> list[tuple[str, list[tuple[
     every = [(kind, id, long) for id, kind, long, n in cuts for _ in range(n)]
     for kind, id, long in sorted(every, key=lambda c: (c[0], -c[2], c[1])):
         for q, on in out:
-            if q == kind and sum(v + KERF for _, v in on) + long <= BAR:
+            if q == kind and sum(v + KERF for _, v in on) + long <= whole(kind):
                 on.append((id, long))
                 break
         else:

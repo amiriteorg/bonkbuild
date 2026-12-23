@@ -1,6 +1,6 @@
 # Things, and things that don't exist yet
 
-A bookshelf, a wall hook, a wind turbine, a phone. Whatever isn't a drone, a robot we know or a small electronic system is a *thing*: pieces that are printed, sawn from wood or metal, cut by a laser, bought or made as a circuit board, put together.
+A bookshelf, a wall hook, a wind turbine, a phone. Whatever isn't a drone, a robot we know or a small electronic system is a *thing*: pieces that are printed, sawn from wood, metal or carbon tube, cut by a laser, bought or made as a circuit board, put together.
 
 ```sh
 bonkbuild build "A bookshelf 80 cm wide and 1.8 m high for heavy books" -o shelf
@@ -73,8 +73,9 @@ The strengths we count on are our own, low on purpose, and not measured on your 
 | Pine | 0.5 g/cm³ | 8 MPa | 8 MPa | 8000 MPa |
 | Steel | 7.85 g/cm³ | 120 MPa | | 210 000 MPa |
 | Aluminium | 2.7 g/cm³ | 60 MPa | | 70 000 MPa |
+| Carbon fibre | 1.6 g/cm³ | 100 MPa | | 30 000 MPa |
 
-Plain steel (S235) starts to stay bent at 235 MPa and soft aluminium (6060 T5) at 120 MPa, so half of that is left as reserve. The heat of a weld makes aluminium weaker than that. No check covers how pieces are joined: welds, bolts and rivets carry the load too, and the walls of a very thin tube can dent before the tube bends. Legs that lean aren't checked for folding.
+Plain steel (S235) starts to stay bent at 235 MPa and soft aluminium (6060 T5) at 120 MPa, so half of that is left as reserve. The heat of a weld makes aluminium weaker than that. For its carbon tubes [Easy Composites](https://www.easycomposites.eu) gives 400 to 650 MPa and 28 to 64 GPa along the tube. We count on much less, because such tubes crack where they are squeezed or drilled, and no check sees that. Of 32 tubes, rods and strips in their list, ours come out between right and 12 % too heavy, but for one thin strip whose listed weight can't be true. No check covers how pieces are joined: welds, bolts and rivets carry the load too, and the walls of a very thin tube can dent before the tube bends. Legs that lean aren't checked for folding.
 
 Samples in open papers broke at much more:
 

@@ -92,12 +92,12 @@ class Piece(Strict):
     label: Word
     make: Literal["print", "cut", "saw", "buy", "board"] = Field(
         "print",
-        description="cut: a flat board of wood or plate of metal, its thickness along z. saw: a length of metal tube, bar or section. "
+        description="cut: a flat board of wood or plate of metal or carbon, its thickness along z. saw: a length of metal or carbon tube, bar or section. "
         "buy: something from a shop, drawn as the room it takes. board: a circuit board",
     )
-    material: Literal["pla", "petg", "plywood", "pine", "steel", "aluminium"] = Field("pla", description="for print, cut and saw")
+    material: Literal["pla", "petg", "plywood", "pine", "steel", "aluminium", "carbon"] = Field("pla", description="for print, cut and saw")
     grams: Num | None = Field(None, description="buy, board: what one weighs")
-    usd: Num | None = Field(None, description="buy, board: what one costs, roughly")
+    usd: Num | None = Field(None, description="buy, board: what one costs, roughly. The program fills in what a meter of a sawn piece costs")
     wet_grams: Num | None = Field(None, description="buy, outside the hull of what dives: what one weighs under water. Below 0: it floats")
     look: Literal["white", "black", "gray", "metal", "glass", "green", "blue", "orange", "red"] | None = None
     shapes: Annotated[list[Shape], Field(min_length=1, max_length=60)]

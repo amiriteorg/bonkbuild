@@ -23,7 +23,7 @@ from .study import numbers, pins, study, together
 from .things import kernel, ready
 from .things.build import _limits
 from .things.circuit import BOARDS, look, pins_h
-from .things.judge import work
+from .things.judge import STUFF, work
 from .things.model import Aim, Air, Ask, Buy, Circuit, Concept, Goal, Ground, Heat, Load, Move, Open, Piece, Program, Size, Source, Stage, Thing, Water, Wish
 from .things.sums import names, value
 
@@ -99,12 +99,13 @@ def fill(thing: Thing) -> tuple[Thing, list[str]]:
     for p in thing.pieces:
         if p.make == "saw" and (i := get(p.part) if p.part else None) and i.kind == "profile":
             url = i.url if i.url.startswith("https://") else None
-            out.append(p.model_copy(update={"url": url, "note": _join(f"{i.name.removesuffix(', 1 m')}.", p.note)}))
+            meter = round(i.usd * 1000 / i.size_mm[0], 2) if i.usd is not None and i.size_mm else None
+            out.append(p.model_copy(update={"url": url, "usd": meter, "note": _join(f"{re.sub(r', [0-9.]+ m$', '', i.name)}.", p.note)}))
             continue
         if p.make not in ("buy", "board"):
             if p.make == "saw" and p.part:
                 bad.append(f"`{p.part}` isn't a tube, bar or section in the parts list. Copy an id exactly, or leave `part` out.")
-            out.append(p.model_copy(update={"part": None, "url": None}))
+            out.append(p.model_copy(update={"part": None, "url": None} | ({"usd": None} if p.make == "saw" else {})))
             continue
         i = get(p.part) if p.part else None
         if p.part and not i:
@@ -183,6 +184,20 @@ def _join(*text: str) -> str:
     return " ".join(dict.fromkeys(t.strip() for t in text if t.strip()))[:400]
 
 
+def _metal(i: Item, material: str) -> float:
+    """mm² that the section of a listed tube or bar is made of, when the list knows it. Otherwise 0."""
+    if said := re.search(r"^(\d+) mm²", i.specs.get("Steel in the section", "")):
+        return float(said[1])
+    return i.grams / i.size_mm[0] / STUFF[material].density if i.grams and i.size_mm else 0.0
+
+
+def _made_of(i: Item, material: str) -> str:
+    """The other material that the list says it is made of."""
+    says = f"{i.name} {i.specs.get('Material', '')}".lower()
+    has = [k for k, rx in (("steel", r"steel"), ("aluminium", r"alumini?um|en aw"), ("carbon", r"carbon fib")) if re.search(rx, says)]
+    return has[0] if has and material not in has else ""
+
+
 def wrong(thing: Thing, wish: Wish, first: bool = True, spec: RequirementsSpec | None = None) -> list[str]:
     """What has to be better, in words that help to redraw it."""
     try:
@@ -192,12 +207,14 @@ def wrong(thing: Thing, wish: Wish, first: bool = True, spec: RequirementsSpec |
     out = []
     for m in w.made:
         i = get(m.piece.part) if m.piece.part else None
-        if i and m.piece.make == "saw":
-            drawn, real = (kernel.volume(m.mesh)[0] / max(m.size), next((x for x in re.findall(r"^(\d+) mm²", i.specs.get("Steel in the section", ""))), 0))
-            if not _fits(sorted(m.size)[:2], sorted(i.size_mm)[:2]) or real and not 0.6 < drawn / float(real) < 1.15:
+        if i and m.piece.make == "saw" and (other := _made_of(i, m.piece.material)):
+            out.append(f"`{m.piece.id}` is drawn of {m.piece.material}, but {i.name} is made of {other}.")
+        elif i and m.piece.make == "saw" and i.size_mm:
+            drawn, real = kernel.volume(m.mesh)[0] / max(m.size), _metal(i, m.piece.material)
+            if not _fits(sorted(m.size)[:2], sorted(i.size_mm)[:2]) or real and not 0.6 < drawn / real < 1.15:
                 have, want = (" × ".join(f"{v:.0f}" for v in sorted(s)[:2]) for s in (m.size, i.size_mm))
-                out.append(f"`{m.piece.id}` is drawn {have} mm with {drawn:.0f} mm² of metal in its section, but {i.name} is {want} mm"
-                           + (f" with {real} mm². Draw it hollow, with its wall." if real else "."))
+                out.append(f"`{m.piece.id}` is drawn {have} mm with {drawn:.0f} mm² of material in its section, but {i.name} is {want} mm"
+                           + (f" with {real:.0f} mm². Draw it hollow, with its wall." if real else "."))
         elif i and i.size_mm and not _fits(sorted(m.size), sorted(i.size_mm)):
             have, want = (" × ".join(f"{v:.0f}" for v in s) for s in (m.size, i.size_mm))
             out.append(f"`{m.piece.id}` is drawn {have} mm, but {i.name} is {want} mm.")

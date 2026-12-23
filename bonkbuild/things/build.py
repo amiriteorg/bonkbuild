@@ -441,14 +441,20 @@ def steps(b: VerifiedBuild) -> list[dict[str, Any]]:
             out.append((f"Have the {p.label.lower()} made", f"{each}{size} mm. {p.note}", [p.id]))
         elif p.make == "buy":
             out.append((f"Get the {p.label.lower()}", f"{each}{p.note}", [p.id]))
+    black = {STUFF["carbon"].name}
     if sawn := [p for p in b.thing.pieces if p.make == "saw"]:
         text = "The saw list is in the files. " + " ".join(f"{p.label}: {p.n} × {max(p.size):g} mm." for p in sawn)
-        text += " Take the burr off with a file. Metal shops saw it for you if you bring the list."
-        out.append(("Saw the metal to length", text + "".join(f" {p.label}: {p.note}" for p in sawn if p.note), [p.id for p in sawn]))
-    metal = {STUFF[k].name for k in METAL}
+        text += " Take the burr off with a file. Metal shops saw it for you if you bring the list." if {p.material for p in sawn} - black else ""
+        text += " Carbon dust is bad for your lungs: saw it wet with a fine blade, and wear a mask." if black & {p.material for p in sawn} else ""
+        out.append(("Saw the tubes and bars to length", text + "".join(f" {p.label}: {p.note}" for p in sawn if p.note), [p.id for p in sawn]))
+    metal = {STUFF[k].name for k in METAL} | black
     if plates := [p for p in b.thing.pieces if p.make == "cut" and p.material in metal]:
-        text = "Send the .dxf files to a laser cutter. " + " ".join(f"{p.label}: {p.n} × {p.size[2]:g} mm {p.material.lower()}." for p in plates)
-        out.append(("Have the metal plates cut", text + "".join(f" {p.label}: {p.note}" for p in plates if p.note), [p.id for p in plates]))
+        of = {p.material for p in plates}
+        text = "Send the .dxf files to a laser cutter. " if of - black else ""
+        text += "Send those of carbon to somebody who mills them. " if of & black else ""
+        text += " ".join(f"{p.label}: {p.n} × {p.size[2]:g} mm {p.material.lower()}." for p in plates)
+        title = "Have the plates cut" if of & black else "Have the metal plates cut"
+        out.append((title, text + "".join(f" {p.label}: {p.note}" for p in plates if p.note), [p.id for p in plates]))
     if cut := [p for p in b.thing.pieces if p.make == "cut" and p.material not in metal]:
         text = "The cutting plan is in the files. " + " ".join(f"{p.label}: {p.n} × {p.size[0]:g} × {p.size[1]:g} mm." for p in cut)
         out.append(("Cut the boards", text + "".join(f" {p.label}: {p.note}" for p in cut if p.note), [p.id for p in cut]))

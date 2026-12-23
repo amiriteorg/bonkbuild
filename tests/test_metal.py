@@ -7,10 +7,11 @@ import pytest
 
 from bonkbuild import invent
 from bonkbuild.library.find import get
+from bonkbuild.library.item import Item
 from bonkbuild.schemas import RequirementsSpec
 from bonkbuild.things import paper
 from bonkbuild.things.build import judge, steps
-from bonkbuild.things.judge import bars, grams, work
+from bonkbuild.things.judge import bars, grams, usd, work
 from bonkbuild.things.model import Thing, Wish
 
 
@@ -78,3 +79,35 @@ def test_plates_go_to_a_laser_cutter():
     s = steps(b)
     assert s[0]["title"] == "Have the metal plates cut" and "3 mm steel" in s[0]["text"]
     assert "plate.dxf" in paper.files(b)
+
+
+def tube(out=16, inside=14, long=600, material="carbon", part=None, **more):
+    piece = {"id": "tube", "label": "Tube", "make": "saw", "material": material, "part": part, "shapes": [
+        {"kind": "cylinder", "d": out, "h": long}, {"do": "cut", "kind": "cylinder", "d": inside, "h": long + 2, "at": [0, 0, -1]}]}  # fmt: skip
+    return beam(pieces=[piece], loads=[], **more)
+
+
+def test_carbon_tubes_weigh_what_the_shop_says():
+    for out, inside, a_meter in ((16, 14, 74.2), (20, 17, 139), (25, 22, 178), (20, 18, 86.5)):  # g, from Easy Composites
+        m = work(Wish(drawn=tube(out, inside, 1000))).made[0]
+        assert a_meter * 0.98 < grams(m, {}) < a_meter * 1.12  # a little on the heavy side
+
+
+def test_carbon_comes_in_short_lengths():
+    assert check(work(Wish(drawn=tube(long=2100))), "bar").status == "FAIL"
+    assert "2 m of carbon" in check(work(Wish(drawn=tube())), "bar").detail
+    b = judge(RequirementsSpec(vehicle_type="object", object=Wish(drawn=tube())))
+    assert "mask" in steps(b)[0]["text"] and "Metal shops" not in steps(b)[0]["text"]
+
+
+def test_a_listed_tube_brings_its_price(monkeypatch):
+    item = Item(id="t", name="20mm Carbon Fibre Tube, 2 m", kind="profile", size_mm=[2000, 16, 16], grams=148.4, usd=60, url="https://example.com/t")
+    monkeypatch.setattr(invent, "get", lambda id: item if id == "t" else None)
+    thing, bad = invent.fill(tube(part="t"))
+    assert not bad and thing.pieces[0].usd == 30 and thing.pieces[0].note == "20mm Carbon Fibre Tube."
+    w = work(Wish(drawn=thing))
+    assert usd(w.made[0], {}) == pytest.approx(18) and not invent.wrong(thing, Wish(drawn=thing), first=False)
+    solid = invent.fill(tube(inside=0.5, part="t"))[0]
+    assert any("Draw it hollow" in t for t in invent.wrong(solid, Wish(drawn=solid), first=False))
+    steel = invent.fill(tube(material="steel", part="t"))[0]
+    assert any("made of carbon" in t for t in invent.wrong(steel, Wish(drawn=steel), first=False))
