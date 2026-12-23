@@ -326,9 +326,15 @@ async function ask(goal, keep = false) {
   if (!model) return solve({ goal }, keep);
   let spec, trouble;
   busy(true); view?.think(); say(`${model.label.split(",")[0]} is reading your goal`);
-  const later = setTimeout(() => { if (mine === turn) say(`${model.label.split(",")[0]} is drawing it. Something new takes a few minutes, because it corrects what the checks find.`); }, 40000);
-  try { ({ spec } = await call({ op: "read", goal, model: model.id })); } catch (e) { trouble = e.message; } finally { clearTimeout(later); }
+  const id = crypto.randomUUID(), look = setInterval(() => call({ op: "doing", id }).then((d) => {
+    if (mine !== turn || spec || trouble || !d.text) return;
+    const s = d.seconds;
+    if (s > 15) { say(`${d.text}. ${s < 90 ? "" : `${Math.round(s / 60)} minutes so far. `}Something new can take 5 to 15 minutes.`); $("stop").hidden = false; }
+  }, () => {}), 3000);
+  $("stop").onclick = () => { $("stop").hidden = true; say("Stopping"); call({ op: "stop", id }).catch(() => {}); };
+  try { ({ spec } = await call({ op: "read", goal, model: model.id, id })); } catch (e) { trouble = e.message; } finally { clearInterval(look); $("stop").hidden = true; }
   if (mine !== turn) return true;
+  if (trouble === "Stopped.") { busy(false); view?.relax(); $("go").focus(); say(trouble); return false; }
   state.edited = !!spec; // the address then holds what the model understood, so the link shows the same machine without asking it again
   const ok = await solve(spec ? { spec } : { goal });
   if (trouble) say(`${trouble.replace(/[.\s]*$/, "")}. So Bonkbuild’s own reader read it.`, true);

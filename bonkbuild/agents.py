@@ -19,7 +19,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from . import models
+from . import doing, models
 from .db import default_db
 from .schemas import SPEC_MODELS, Constraints, RequirementsSpec, Rule, VerifiedBuild
 
@@ -56,7 +56,7 @@ def _agent(name: str, output: Any, model: Any, extra: str = "", retries: int = 2
 
 # --------------------------------------------------------------------------- the page
 
-OPS = {"models", "key", "read", "explain", "look"}
+OPS = {"models", "key", "read", "explain", "look", "doing", "stop"}
 
 
 def handle(req: dict[str, Any]) -> dict[str, Any]:
@@ -66,6 +66,11 @@ def handle(req: dict[str, Any]) -> dict[str, Any]:
         models.remember(name, str(req.get("key", "")).strip())
     if op in ("models", "key"):
         return {"models": models.here()}
+    id = str(req.get("id", ""))[:40]
+    if op == "stop":
+        doing.stop(id)
+    if op in ("doing", "stop"):
+        return doing.look(id)
     if not models.known(name):
         raise ValueError("Choose one of the models on the list.")
     from .api import MAX_GOAL
@@ -75,7 +80,9 @@ def handle(req: dict[str, Any]) -> dict[str, Any]:
             goal = str(req.get("goal", "")).strip()
             if not goal:
                 raise ValueError("Say what the machine should do.")
-            return {"spec": intake(goal[:MAX_GOAL], name).model_dump(mode="json")}
+            with doing.job(id):
+                doing.say("Reading your goal")
+                return {"spec": intake(goal[:MAX_GOAL], name).model_dump(mode="json")}
         if op == "look":
             from .library.find import shown
             from .library.scout import scout

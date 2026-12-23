@@ -7,10 +7,12 @@ the shapes, and what is wrong goes back to it. If it still fails after that, the
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
 
+from . import doing
 from .library import Item, get
 from .library.find import fits, kinds, rated
 from .library.scout import scout
@@ -19,6 +21,7 @@ from .things.judge import work
 from .things.model import Thing, Wish
 
 TRIES = 5
+ENOUGH = 720  # seconds. After that a drawing that isn't perfect is better than another try
 
 
 class Need(BaseModel):
@@ -139,11 +142,15 @@ def draw(goal: str, wish: Wish, model: Any = None) -> Wish:
     from .agents import Unusable, _agent
 
     best: list[tuple[int, Thing]] = []
+    start = time.monotonic()
     try:
+        doing.say("Listing the parts it needs")
         list_ = shop(goal, model)
         if list_.cant:
             raise Refused(list_.cant)
         missing = lacking(list_.parts)
+        if missing:
+            doing.say(f"Searching the web for {len(missing)} part{'s' * (len(missing) > 1)} our list doesn't have")
         found = scout(missing, model) if missing else []
         agent = _agent("draw", Thing, model, examples(), retries=TRIES)
 
@@ -153,7 +160,8 @@ def draw(goal: str, wish: Wish, model: Any = None) -> Wish:
             bad += wrong(thing, wish.model_copy(update={"drawn": thing, "ready": None}), first=ctx.retry == 0)
             if not any(b.startswith("It can't be drawn") for b in bad):
                 best.append((len(bad), thing))
-            if bad and ctx.retry < ctx.max_retries:
+            if bad and ctx.retry < ctx.max_retries and not (best and time.monotonic() - start > ENOUGH):
+                doing.say(f"Drawing it again, because the checks found {len(bad)} mistake{'s' * (len(bad) > 1)}. Try {ctx.retry + 2} of {ctx.max_retries + 1}")
                 raise ModelRetry("The checks found this. Correct it and send the whole drawing again:\n" + "\n".join(f"- {b}" for b in bad[:12]))
             if not best:
                 raise Unusable("It couldn't draw this so that the shapes work out. Say more about its size and what it must do, and try again.")
@@ -161,6 +169,7 @@ def draw(goal: str, wish: Wish, model: Any = None) -> Wish:
 
         bed = " × ".join(f"{v:g}" for v in wish.printer_mm)
         parts = offer(list_.parts, found) or "Nothing has to be bought."
+        doing.say("Drawing it, piece by piece")
         thing = agent.run_sync(f"The goal:\n{goal}\n\nThe user's printer: {bed} mm.\n\nParts from the list:\n\n{parts}").output
     except UnexpectedModelBehavior as e:
         if not best:

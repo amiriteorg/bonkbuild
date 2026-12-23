@@ -27,6 +27,8 @@ from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 
+from .doing import running
+
 WAIT = 600  # seconds for one answer. A whole drawing takes minutes
 
 
@@ -200,10 +202,14 @@ def _find(id: str) -> str:
 
 
 def _ask(args: list[str], text: str, cwd: str, who: str) -> subprocess.CompletedProcess[str]:
-    try:
-        return _run(args, text, WAIT, cwd)
-    except subprocess.TimeoutExpired as e:
-        raise RuntimeError(f"{who} gave no answer in {WAIT // 60} minutes.") from e
+    pipe = subprocess.PIPE
+    with subprocess.Popen(args, stdin=pipe, stdout=pipe, stderr=pipe, encoding="utf-8", errors="replace", env=_env(), cwd=cwd) as p, running(p):
+        try:
+            out, err = p.communicate(text, WAIT)
+        except subprocess.TimeoutExpired as e:
+            p.kill()
+            raise RuntimeError(f"{who} gave no answer in {WAIT // 60} minutes.") from e
+    return subprocess.CompletedProcess(args, p.returncode, out, err)
 
 
 def _claude(text: str, rules: str, pictures: list[tuple[bytes, str]], model: str) -> str:

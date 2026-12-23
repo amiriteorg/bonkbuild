@@ -98,3 +98,13 @@ def test_what_the_list_lacks_is_looked_for_but_not_screws():
     assert [s.split(".")[0] for s in invent.lacking(needs)] == ["time machine core"]
     text = invent.offer(needs[1:])
     assert "`iso" in text and "Nothing in the list." in text
+
+
+def test_after_a_while_the_best_drawing_is_taken(monkeypatch):
+    """Trying five times can take a quarter of an hour. Then a drawing that isn't perfect is shown, with what fails."""
+    monkeypatch.setattr(invent, "ENOUGH", -1)
+    wide = BOX | {"sizes": [BOX["sizes"][0] | {"value": 100}]}
+    m = model(wide, BOX)
+    assert invent.draw("a box", Wish(), m).drawn.sizes[0].value == 100
+    monkeypatch.setattr(invent, "ENOUGH", 720)
+    assert invent.draw("a box", Wish(), model(wide, BOX)).drawn.sizes[0].value == 60
