@@ -172,7 +172,7 @@ def _shown(w: Work, wish: Wish) -> Shown:
 
 def _asks(w: Work) -> list[dict[str, Any]]:
     t = w.thing
-    goals = {g.label.lower(): c for i, g in enumerate(t.goals) for c in w.checks if c.id == f"goal_{i}"}
+    goals = {g.label.lower(): c for what, gs in (("move", t.moves), ("goal", t.goals)) for i, g in enumerate(gs) for c in w.checks if c.id == f"{what}_{i}"}
 
     def state(a: Any) -> str:
         if a.unmet or (g := goals.get(a.by.lower())) and g.status == "FAIL":

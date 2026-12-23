@@ -49,6 +49,12 @@ def run(goal: str, db: PartsDB | None = None, *, llm: bool = False, model: Any =
     return Result(spec, builds, report, notes)
 
 
+def done(spec: RequirementsSpec) -> Result:
+    """For a request that is read already."""
+    builds = solve(spec, default_db())
+    return Result(spec, builds, markdown(builds[0]), [])
+
+
 def save(r: Result, folder: Path, db: PartsDB | None = None) -> list[Path]:
     folder.mkdir(parents=True, exist_ok=True)
     out = []

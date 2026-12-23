@@ -143,6 +143,7 @@ canvas:focus-visible { outline-offset: -3px; }
 .tools input[type="range"] { flex: 0 1 130px; min-width: 60px; height: 34px; accent-color: var(--ink); }
 .tools button { min-height: 34px; padding: 4px 11px; }
 .tools[hidden], .tools > [hidden] { display: none; } .tools select { flex: 0 1 auto; width: auto; max-width: 210px; min-height: 34px; padding-block: 4px; pointer-events: auto; }
+#changeForm { margin: 6px 0 18px; } #changeForm button { margin-top: 8px; }
 #fold, .none .foot { display: none; }
 .busy .top, .busy .numbers { opacity: .45; }
 .top, .numbers { transition: opacity .15s; }

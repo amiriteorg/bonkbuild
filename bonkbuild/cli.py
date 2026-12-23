@@ -23,6 +23,11 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--llm", action="store_true", help="read the goal and explain the result with a language model")
     b.add_argument("--model", metavar="NAME", help="which one, see: bonkbuild models. Turns --llm on")
     b.add_argument("--without", action="append", default=[], metavar="PART", help="leave out a part, for example one that is sold out")
+    c = sub.add_parser("change", help="something different in a thing that was built before, in your own words, with a language model")
+    c.add_argument("folder", type=Path, help="what build -o wrote")
+    c.add_argument("words", help='for example "10 cm longer, and with a light"')
+    c.add_argument("-o", "--out", type=Path, required=True, help="a new folder for the changed one")
+    c.add_argument("--model", metavar="NAME", help="which one, see: bonkbuild models")
     d = sub.add_parser("design", help="then draw the board, the printed part and the firmware, and check them")
     d.add_argument("goal")
     d.add_argument("-o", "--out", type=Path, required=True, help="a new folder for everything")
@@ -77,7 +82,8 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--keep", type=Path, metavar="FOLDER", help="with --read: keep the pages here, so a second run is quick")
     a = ap.parse_args(argv)
     try:
-        return {"build": _build, "design": _design, "qa": _qa, "serve": _serve, "fly": _fly, "parts": _parts, "models": _models, "library": _library}[a.cmd](a)
+        jobs = {"build": _build, "change": _change, "design": _design, "qa": _qa, "serve": _serve, "fly": _fly, "parts": _parts, "models": _models}
+        return (jobs | {"library": _library})[a.cmd](a)
     except (RuntimeError, FileNotFoundError, FileExistsError, ValueError) as e:
         print(f"bonkbuild: {e}", file=sys.stderr)
         return 2
@@ -117,6 +123,21 @@ def _build(a: argparse.Namespace) -> int:
     if a.out:
         for path in pipeline.save(r, a.out, db):
             print(path, file=sys.stderr)
+    return 0 if r.best.status == "FEASIBLE" else 1
+
+
+def _change(a: argparse.Namespace) -> int:
+    from .agents import change
+    from .schemas import VerifiedBuild
+
+    was = VerifiedBuild.model_validate_json((a.folder / "verified_build.json").read_text(encoding="utf-8"))
+    if a.out.exists() and any(a.out.iterdir()):
+        raise ValueError(f"{a.out} isn't empty. Name a new folder.")
+    a.llm = True
+    r = pipeline.done(change(was.name, a.words, was.spec, _llm(a)["model"]))
+    print(r.report)
+    for path in pipeline.save(r, a.out):
+        print(path, file=sys.stderr)
     return 0 if r.best.status == "FEASIBLE" else 1
 
 

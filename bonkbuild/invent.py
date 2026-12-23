@@ -23,7 +23,7 @@ from .things import ready
 from .things.build import _limits
 from .things.circuit import BOARDS, look, pins_h
 from .things.judge import work
-from .things.model import Aim, Ask, Buy, Circuit, Concept, Goal, Load, Open, Piece, Program, Size, Source, Stage, Thing, Water, Wish
+from .things.model import Aim, Ask, Buy, Circuit, Concept, Goal, Load, Move, Open, Piece, Program, Size, Source, Stage, Thing, Water, Wish
 from .things.sums import names
 
 TRIES = 5
@@ -369,6 +369,71 @@ def draw(goal: str, wish: Wish, model: Any = None, spec: RequirementsSpec | None
     return wish.model_copy(update={"drawn": thing, "ready": None, "own": {}})
 
 
+class Change(BaseModel):
+    """What the user wants different in a drawing that is finished."""
+
+    asks: list[Ask] = Field([], max_length=12, description="only id, words and means")
+    replaced: list[str] = Field([], max_length=24)
+    parts: list[Need] = Field([], max_length=8)
+    questions: list[str] = Field([], max_length=5)
+    circuit: bool = False
+    program: bool = False
+    cant: str = Field("", max_length=300)
+
+
+def settled(wish: Wish) -> Thing:
+    """The drawing with the sizes the user set in it. Those were chosen, so no search for better ones touches them."""
+    t = ready.thing_of(wish)
+    return t.model_copy(update={"tuned": None, "sizes": [s.model_copy(update={"value": wish.own[s.id], "tune": False}) if s.id in wish.own and not s.result
+                                                         else s for s in t.sizes]})  # fmt: skip
+
+
+def named(letter: str, new: list[Any], there: list[Any]) -> list[Any]:
+    """New entries, with ids that nothing has yet, also not after several changes."""
+    n = max([len(there), *(int(x.id[1:]) for x in there if re.fullmatch(letter + r"\d+", x.id))])
+    return [x.model_copy(update={"id": f"{letter}{n + i}"}) for i, x in enumerate(new, 1)]
+
+
+def change(goal: str, words: str, wish: Wish, model: Any = None, spec: RequirementsSpec | None = None) -> Wish:
+    """The same thing, with what the user wants different in it. What they didn't mention stays."""
+    from pydantic_ai.exceptions import UnexpectedModelBehavior
+
+    from .agents import Unusable, _agent
+
+    was = settled(wish)
+    doing.say("Reading what should change")
+    now = was.model_dump_json(exclude_defaults=True, exclude={"sources", "program"})
+    try:
+        plan = _agent("change", Change, model).run_sync(f"The goal:\n{goal}\n\nThe drawing:\n{now}\n\nWhat the user wants changed:\n{words}").output
+    except UnexpectedModelBehavior as e:
+        raise Unusable("It didn't send a plan we can use. Try again, or say it in other words.") from e
+    if plan.cant:
+        raise Refused(plan.cant)
+    kept = [a for a in was.asks if a.id not in plan.replaced]
+    new = named("c", asked(words, plan.asks), was.asks)
+    asks, missing = [*kept, *new][-32:], lacking(plan.parts)
+    if missing or plan.questions:
+        doing.say("Looking up on the web what the change needs")
+    found, facts = together([lambda: scout(missing, model) if missing else [], lambda: study(f"{goal}\n{words}", plan.questions, model)])
+    have = {(f.quote, f.url) for f in was.sources}
+    fresh = named("n", [f for f in facts if (f.quote, f.url) not in have], was.sources)
+    facts = [*was.sources[: 40 - len(fresh)], *fresh]  # the first ones are those something rests on
+    told, parts = _told(f"{goal}\n\nWhat the user wants changed now:\n{words}", asks, facts), offer(plan.parts, found) or "Nothing new has to be bought."
+    circuit, sketch = was.circuit, was.program
+    if plan.circuit:
+        doing.say("Changing the circuit")
+        before = f"\n\nThe circuit it has now. Keep what the change doesn't touch:\n{circuit.model_dump_json(exclude_defaults=True)}" if circuit else ""
+        circuit = wire(told + before, parts, facts, model, plan.program or sketch is not None) or circuit
+    jobs = [lambda: _draw(told, wish, parts, asks, facts, circuit, Shopping(floats=was.water is not None), model, spec, (was, words))]
+    if circuit and circuit.controller and circuit.board in BOARDS and not look(circuit).wrong and (plan.program or sketch and circuit != was.circuit):
+        before = f"\n\nThe program it has now. Keep what the change doesn't touch:\n{sketch.model_dump_json(exclude_defaults=True)}" if sketch else ""
+        jobs.append(lambda: code(told + before, circuit, model) or sketch)
+    doing.say("Changing the drawing" + (" and the program" if len(jobs) > 1 else ""))
+    thing, *more = together(jobs)
+    thing = thing.model_copy(update={"circuit": circuit, "program": more[0] if more else sketch, "sources": _used(thing, circuit, facts), "tuned": None})
+    return wish.model_copy(update={"drawn": thing, "ready": None, "own": {}})
+
+
 def _used(thing: Thing, c: Circuit | None, facts: list[Source]) -> list[Source]:
     """The facts that something rests on come first. The others stay too: they were read, and the reader may want them."""
     use = {s.source for s in [*thing.sizes, *thing.goals, *(c.devices if c else [])]} | set(thing.concept.sources if thing.concept else [])
@@ -388,6 +453,7 @@ class Fix(BaseModel):
     water: Water | None = None
     aim: Aim | None = None
     loads: list[Load] | None = Field(None, description="all of them")
+    moves: list[Move] | None = Field(None, description="all of them")
     open: list[Open] | None = Field(None, description="all of them")
     plan: list[Stage] | None = Field(None, description="all of them")
     buy: list[Buy] | None = Field(None, description="all of them")
@@ -396,7 +462,7 @@ class Fix(BaseModel):
     stands: bool | None = None
 
 
-WHOLE = ("about", "concept", "water", "aim", "loads", "open", "plan", "buy", "steps", "care", "stands")
+WHOLE = ("about", "concept", "water", "aim", "loads", "moves", "open", "plan", "buy", "steps", "care", "stands")
 
 
 def fixed(thing: Thing, f: Fix) -> Thing:
@@ -421,7 +487,8 @@ def _hub(c: Circuit) -> list[str]:
 
 
 def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source], circuit: Circuit | None, brief: Shopping, model: Any,
-          spec: RequirementsSpec | None) -> Thing:  # fmt: skip
+          spec: RequirementsSpec | None, was: tuple[Thing, str] | None = None) -> Thing:  # fmt: skip
+    """`was` is a drawing that is there already, and what should be different in it."""
     from pydantic_ai import ModelRetry, RunContext
     from pydantic_ai.exceptions import UnexpectedModelBehavior
 
@@ -431,7 +498,7 @@ def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source
     start = time.monotonic()
 
     def judged(thing: Thing) -> tuple[Thing, list[str]]:
-        first = not best
+        first = not best and not was
         thing, bad = fill(thing.model_copy(update={"circuit": None, "program": None, "tuned": None}))
         thing, more = answered(thing, asks, circuit, first)
         thing, also = cited(thing, facts)
@@ -459,8 +526,26 @@ def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source
     if circuit:
         ask.append(f"The circuit:\n{circuit.model_dump_json(exclude_defaults=True)}")
         ask += _hub(circuit)
+
+    def mended(old: Thing, rules: str, says: str) -> Thing:
+        agent = _agent("draw", Fix, model, rules, retries=2)
+
+        @agent.output_validator
+        def fits_in(ctx: RunContext[None], f: Fix) -> Fix:
+            try:
+                fixed(old, f)
+            except ValidationError as e:
+                raise ModelRetry(f"With that the drawing isn't valid any more: {e}") from e
+            return f
+
+        drawing = old.model_dump_json(exclude_defaults=True, exclude={"sources", "circuit", "program"})
+        return fixed(old, agent.run_sync("\n\n".join([*ask, f"Your drawing:\n{drawing}", says])).output)
+
     try:
-        now, bad = judged(_agent("draw", Thing, model, examples(), retries=3).run_sync("\n\n".join(ask)).output)
+        if was:
+            now, bad = judged(mended(was[0], CHANGE, f"What the user wants changed:\n{was[1]}"))
+        else:
+            now, bad = judged(_agent("draw", Thing, model, examples(), retries=3).run_sync("\n\n".join(ask)).output)
     except UnexpectedModelBehavior as e:
         raise Unusable("It didn't send a drawing we can use. Try again, or say it in other words.") from e
 
@@ -468,27 +553,15 @@ def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source
         if not bad or best and time.monotonic() - start > ENOUGH:
             break
         doing.say(f"Correcting the drawing, because the checks found {len(bad)} mistake{'s' * (len(bad) > 1)}. Try {n} of {TRIES + 1}")
-        agent = _agent("draw", Fix, model, CORRECT, retries=2)
-
-        @agent.output_validator
-        def fits_in(ctx: RunContext[None], f: Fix, was: Thing = now) -> Fix:
-            try:
-                fixed(was, f)
-            except ValidationError as e:
-                raise ModelRetry(f"With that the drawing isn't valid any more: {e}") from e
-            return f
-
-        says = "\n".join(f"- {b}" for b in bad[:14])
-        drawing = now.model_dump_json(exclude_defaults=True, exclude={"sources"})
         try:
-            f = agent.run_sync("\n\n".join([*ask, f"Your drawing:\n{drawing}", f"The checks found this. Correct it:\n{says}"])).output
+            then = mended(now, CORRECT, "The checks found this. Correct it:\n" + "\n".join(f"- {b}" for b in bad[:14]))
         except doing.Stopped:
             raise
         except RuntimeError as e:  # a plan's limit, a broken line or a useless answer. What is drawn already is worth more than nothing
             if spec and not isinstance(e, UnexpectedModelBehavior):
                 spec.assumptions_made.append(f"The corrections ended early, so what still fails may have an easy answer. {e}")
             break
-        now, bad = judged(fixed(now, f))
+        now, bad = judged(then)
     if not best:
         raise Unusable("It couldn't draw this so that the shapes work out. Say more about its size and what it must do, and try again.")
     return min(best, key=lambda x: x[0])[1]
@@ -498,6 +571,14 @@ CORRECT = """
 This time you get your own drawing back, with what the checks found. Answer with a `Fix`: only what changes, everything else stays as it is.
 Work out each correction with the numbers in the message before you write it. Look at what else hangs on a size before you change it, so that
 nothing new breaks. When two pieces want the same room, move or shorten one by the overlap and 0.3 mm more.
+"""
+
+
+CHANGE = """
+This time you get a drawing that is finished, and what the user wants changed in it. Answer with a `Fix`: only what changes, everything else stays as
+it is. Do all of what the user asks and nothing they didn't ask: parts, looks and sizes they don't mention stay. Look at what hangs on what you
+change. Sizes, goals, loads, moves, steps and texts that wouldn't be true any more have to change too. Every request in the list needs an answer in
+`asks`, so send the answers to the new ones. A size the user names now is theirs: set it, and leave `tune` out.
 """
 
 

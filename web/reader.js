@@ -27,7 +27,7 @@ export async function readers(root, h, goal, changed) {
     const m = models.find((x) => x.id === picked) ?? OWN, line = (t, wrong) => h("p", { className: wrong ? "bad" : "", role: wrong ? "alert" : null }, t);
     changed();
     if (!m.id) return hint.replaceChildren(line("Looks for words it knows. A language model understands more."));
-    if (!m.lacks && !other) return hint.replaceChildren(line(m.to ? `When you press Build it, your words go to ${m.to}.` : "Your words stay on this computer."),
+    if (!m.lacks && !other) return hint.replaceChildren(line(m.to ? `When you press Build it or Change it, your words go to ${m.to}.` : "Your words stay on this computer."),
       ...(m.key ? [h("button", { type: "button", className: "link", onclick: () => { tell("", true); $key()?.focus(); } }, "Use another key")] : []));
     const again = async (req) => { try { await load(req); fill(); tell(); select.focus(); } catch (e) { tell(e.message, other); } };
     if (!other && (!m.key || !/key/.test(m.lacks))) return hint.replaceChildren(line(m.lacks), h("button", { type: "button", onclick: () => again({ op: "models" }) }, "Check again"));

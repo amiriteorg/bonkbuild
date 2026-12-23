@@ -56,7 +56,7 @@ def _agent(name: str, output: Any, model: Any, extra: str = "", retries: int = 2
 
 # --------------------------------------------------------------------------- the page
 
-OPS = {"models", "key", "read", "explain", "look", "doing", "stop"}
+OPS = {"models", "key", "read", "change", "explain", "look", "doing", "stop"}
 
 
 def handle(req: dict[str, Any]) -> dict[str, Any]:
@@ -83,6 +83,13 @@ def handle(req: dict[str, Any]) -> dict[str, Any]:
             with doing.job(id):
                 doing.say("Reading your goal")
                 return {"spec": intake(goal[:MAX_GOAL], name).model_dump(mode="json")}
+        if op == "change":
+            words = str(req.get("words", "")).strip()
+            if not words:
+                raise ValueError("Say what should be different.")
+            with doing.job(id):
+                goal, spec = str(req.get("goal", ""))[:MAX_GOAL], RequirementsSpec.model_validate(req["spec"])
+                return {"spec": change(goal, words[:MAX_GOAL], spec, name).model_dump(mode="json")}
         if op == "look":
             from .library.find import shown
             from .library.scout import scout
@@ -278,6 +285,21 @@ def intake(goal: str, model: Any = None) -> RequirementsSpec:
         doing.say("Looking for better sizes")
         spec = tune(spec, say=doing.say)
     return spec
+
+
+def change(goal: str, words: str, spec: RequirementsSpec, model: Any = None) -> RequirementsSpec:
+    """A thing that is there already, with what the user wants different. A new limit for its price, weight or size counts from now on."""
+    from .intake import parse_goal
+    from .invent import change as redraw
+    from .things.tune import tune
+
+    if not spec.object:
+        raise ValueError("Only things that are printed, sawn or new can be changed like this. Change the goal instead.")
+    now = {k: v for k in ("max_budget_usd", "max_footprint_mm", "max_mass_g") if (v := getattr(parse_goal(words).constraints, k)) is not None}
+    spec = spec.model_copy(update={"assumptions_made": [], "constraints": spec.constraints.model_copy(update=now)})
+    spec.object = redraw(goal, words, spec.object, model, spec)
+    doing.say("Looking for better sizes")
+    return tune(spec, say=doing.say)
 
 
 # ------------------------------------------------------------------------ 2. auditor

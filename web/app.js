@@ -139,7 +139,7 @@ const span = (v) => (v >= 2880 ? `${Math.round(v / 1440)} days` : v > 180 ? `${(
 
 function render() {
   const b = state.builds[state.at], p = b.physics;
-  renderSpec();
+  renderSpec(); changeable();
   const bad = b.checks.filter((x) => x.requirement && (x.status === "FAIL" || x.status === "UNKNOWN"));
   const watch = b.checks.filter((x) => x.status === "WARN").length;
   const { beyond, unread = [] } = state.spec, t = b.thing, some = b.bom.length || t;
@@ -354,6 +354,32 @@ function zip(files) {
 
 // ---------------------------------------------------------------------------------- start
 
+/** Asks a language model for something that takes long, says what it is doing meanwhile, and lets it be stopped. */
+async function job(req, mine, patience = "") {
+  let done = false;
+  const id = crypto.randomUUID(), look = setInterval(() => call({ op: "doing", id }).then((d) => {
+    if (mine !== turn || done || !d.text) return;
+    const s = d.seconds;
+    if (s > 15) { say(`${d.text}. ${s < 90 ? "" : `${Math.round(s / 60)} minutes so far. `}${patience}`.trim()); $("stop").hidden = false; }
+  }, () => {}), 3000);
+  $("stop").onclick = () => { $("stop").hidden = true; say("Stopping"); call({ op: "stop", id }).catch(() => {}); };
+  try { return await call({ ...req, id }); } finally { done = true; clearInterval(look); $("stop").hidden = true; }
+}
+
+/** The thing in view, with something different. The rest of it stays. */
+async function alter(words) {
+  const model = reader(), mine = ++turn;
+  busy(true); view?.think(); say(`${model.label.split(",")[0]} is reading what you want changed`);
+  try {
+    const { spec } = await job({ op: "change", goal: state.goal, words, spec: state.spec, model: model.id }, mine);
+    if (mine !== turn) return;
+    Object.assign(state, { goal: `${state.goal}\nThen: ${words}`.slice(0, 2000), edited: true }); $("goal").value = state.goal; $("change").value = "";
+    await solve({ spec });
+  } catch (e) { if (mine === turn) { busy(false); view?.relax(); say(e.message, e.message !== "Stopped."); } }
+}
+/** Only a language model understands a change, and only a thing can be changed piece by piece. */
+function changeable() { $("changeForm").hidden = !(reader() && state.builds[state.at]?.thing); }
+
 /** A link (`keep`) is always read by the built-in reader: opening one shouldn't use up anybody's plan. */
 async function ask(goal, keep = false) {
   Object.assign(state, { goal, out: [], edited: false }); $("goal").value = goal;
@@ -361,13 +387,7 @@ async function ask(goal, keep = false) {
   if (!model) return solve({ goal }, keep);
   let spec, trouble;
   busy(true); view?.think(); say(`${model.label.split(",")[0]} is reading your goal`);
-  const id = crypto.randomUUID(), look = setInterval(() => call({ op: "doing", id }).then((d) => {
-    if (mine !== turn || spec || trouble || !d.text) return;
-    const s = d.seconds;
-    if (s > 15) { say(`${d.text}. ${s < 90 ? "" : `${Math.round(s / 60)} minutes so far. `}Something new can take 10 to 30 minutes.`); $("stop").hidden = false; }
-  }, () => {}), 3000);
-  $("stop").onclick = () => { $("stop").hidden = true; say("Stopping"); call({ op: "stop", id }).catch(() => {}); };
-  try { ({ spec } = await call({ op: "read", goal, model: model.id, id })); } catch (e) { trouble = e.message; } finally { clearInterval(look); $("stop").hidden = true; }
+  try { ({ spec } = await job({ op: "read", goal, model: model.id }, mine, "Something new can take 10 to 30 minutes.")); } catch (e) { trouble = e.message; }
   if (mine !== turn) return true;
   if (trouble === "Stopped.") { busy(false); view?.relax(); $("go").focus(); say(trouble); return false; }
   state.edited = !!spec; // the address then holds what the model understood, so the link shows the same machine without asking it again
@@ -375,8 +395,9 @@ async function ask(goal, keep = false) {
   if (trouble) say(`${trouble.replace(/[.\s]*$/, "")}. So Bonkbuild’s own reader read it.`, true);
   return ok;
 }
-readers($("readers"), h, () => $("goal").value.trim(), () => { if (state.builds.length) renderChecks(state.builds[state.at]); }).catch((e) => console.error(e));
+readers($("readers"), h, () => $("goal").value.trim(), () => { changeable(); if (state.builds.length) renderChecks(state.builds[state.at]); }).catch((e) => console.error(e));
 $("goalForm").addEventListener("submit", (e) => { e.preventDefault(); const g = $("goal").value.trim(); if (g) ask(g).then(() => { if (innerWidth < 861) $("result").scrollIntoView(); }); });
+$("changeForm").addEventListener("submit", (e) => { e.preventDefault(); const w = $("change").value.trim(); if (w && !$("go").disabled) alter(w); });
 $("goal").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("goalForm").requestSubmit(); });
 $("explode").addEventListener("input", (e) => view?.explode(e.target.value / 100));
 $("measure").addEventListener("change", (e) => { if (!view) return; view.measure = e.target.checked; if (view.still) view.fit(); else view.wake(); });

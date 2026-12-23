@@ -28,6 +28,12 @@ The page says what is happening, and you can stop it. After 20 minutes it takes 
 
 The model never decides whether something works. Weights, prices and links of bought parts come from the list. When the list doesn't have them, the page says "estimate".
 
+## Changing it in your own words
+
+With a thing in view and a language model chosen, the page asks "What should be different?". Say "20 cm longer, and with a light". The model gets the finished drawing and sends back only what changes. Pieces, looks and sizes you didn't mention stay, and so do sizes you set by hand. If the change needs other parts or facts, it looks for those. The circuit and the program are only written again when they have to be. Then everything is checked as before. From the command line: `bonkbuild change FOLDER "20 cm longer" -o NEW`, where `FOLDER` is what `build -o` wrote.
+
+It works for everything on this page, the ready things too. For drones, rovers and modules in a box, change the goal instead.
+
 ## What is new says so
 
 If you can't buy it like this, or nobody knows whether it works, the headline is "New. The sums work out, but nobody has built it". It then lists every open question with the cheapest test that settles it, and a plan of prototypes, the riskiest first. It also says what only a factory can make, and what needs approval, such as anything with a radio in it.
