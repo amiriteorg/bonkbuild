@@ -1,4 +1,5 @@
 // Runs the Python package unchanged. Everything it loads comes from this site; nothing you type leaves the tab.
+import Manifold from "./vendor/manifold/manifold.js";
 import { loadPyodide } from "./vendor/pyodide/pyodide.mjs";
 
 const WHEELS = ["typing-extensions", "annotated-types", "typing-inspection", "pydantic-core", "pydantic", "pyyaml"];
@@ -9,6 +10,8 @@ async function start() {
   const py = await loadPyodide({ indexURL: new URL("./vendor/pyodide/", import.meta.url).href });
   await py.loadPackage(WHEELS, { messageCallback: () => {} });
   postMessage({ stage: "Loading the parts" });
+  globalThis.manifold = await Manifold(); // what draws and measures shapes. bonkbuild/things/kernel.py looks for it here
+  globalThis.manifold.setup();
   const zip = await fetch(new URL("./engine.zip", import.meta.url));
   if (!zip.ok) throw new Error("engine.zip is missing. Run scripts/build_web.py.");
   py.unpackArchive(await zip.arrayBuffer(), "zip", { extractDir: "/engine" });

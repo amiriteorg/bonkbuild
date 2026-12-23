@@ -23,6 +23,8 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/"
 THREE = "https://registry.npmjs.org/three/-/three-0.187.0.tgz"
+MANIFOLD = "https://registry.npmjs.org/manifold-3d/-/manifold-3d-4.0.0.tgz"
+MANIFOLD_FILES = ("manifold.js", "manifold.wasm", "LICENSE")
 PINS: dict[str, str] = json.loads((ROOT / "scripts" / "web_pins.json").read_text(encoding="utf-8"))
 THREE_FILES = {
     "package/build/three.module.js": "three.module.js",
@@ -61,17 +63,32 @@ def pyodide() -> None:
     out = WEB / "vendor" / "pyodide"
     out.mkdir(parents=True, exist_ok=True)
     for name in PINS:
-        if name.startswith("three-"):
+        if name.endswith(".tgz"):
             continue
         path = out / name
         if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != PINS[name]:
             path.write_bytes(fetch(PYODIDE + name))
 
 
+def manifold() -> None:
+    """The geometry engine. Python gets it from pip, the browser gets the same version as WebAssembly."""
+    out = WEB / "vendor" / "manifold"
+    out.mkdir(parents=True, exist_ok=True)
+    if all((out / f).exists() for f in MANIFOLD_FILES) and (out / "version").exists() and (out / "version").read_text(encoding="utf-8") == MANIFOLD:
+        return
+    with tarfile.open(fileobj=io.BytesIO(fetch(MANIFOLD))) as t:
+        for f in MANIFOLD_FILES:
+            member = t.extractfile(f"package/{f}")
+            assert member
+            (out / f).write_bytes(member.read())
+    (out / "version").write_text(MANIFOLD, encoding="utf-8")
+
+
 def engine() -> None:
-    """The package and the parts database as one zip, with fixed timestamps so equal input gives equal bytes."""
+    """The package, the parts database and the ready things as one zip, with fixed timestamps so equal input gives equal bytes."""
     files = {p.relative_to(ROOT).as_posix(): p for p in sorted((ROOT / "bonkbuild").rglob("*.py"))}
     files |= {f"bonkbuild/_data/{p.relative_to(ROOT).as_posix()}": p for p in sorted((ROOT / "parts_db").rglob("*.yaml"))}
+    files |= {f"bonkbuild/_data/things/{p.name}": p for p in sorted((ROOT / "things").glob("*.yaml"))}
     with zipfile.ZipFile(WEB / "engine.zip", "w", zipfile.ZIP_DEFLATED) as z:
         for name, p in files.items():
             z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), p.read_bytes(), zipfile.ZIP_DEFLATED)
@@ -95,6 +112,7 @@ if __name__ == "__main__":
         three()
     else:
         pyodide()
+        manifold()
         engine()
         example()
         size = sum(p.stat().st_size for p in WEB.rglob("*") if p.is_file())

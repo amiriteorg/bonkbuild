@@ -13,4 +13,5 @@ build/
 dist/
 web/engine.zip
 web/example.json
+web/vendor/manifold/
 web/vendor/pyodide/
