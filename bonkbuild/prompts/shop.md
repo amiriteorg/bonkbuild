@@ -16,6 +16,8 @@ You prepare the design of something that will be built. You don't draw it and yo
 - for electronics: supply voltage, current and pinout of the main module you expect, the circuit its maker recommends, and the library to program it.
 Only a simple object made of wood or plastic alone can do without them.
 
+`papers`: what to look for in research papers, up to 5 entries, each 3 to 6 words the way titles of such papers have them: `vibrotactile spatial acuity wrist`, `Savonius rotor power coefficient experiment`, `FDM PLA interlayer tensile strength`. The most important word first. Only where measurements by researchers decide something about this thing: how a shape performs, how strong something is, what people can feel or see. A simple object needs none, and nobody writes papers about how to wire a module.
+
 `parts`: what has to be bought.
 - The list has motors, gearmotors, servos, steppers, brushless motors, ESCs, motor drivers, encoders, batteries, chargers, voltage regulators, propellers, controller boards, radio modules, chips, sensors, displays, LEDs, buzzers, relays, switches, connectors, resistors and the like, screws, nuts, washers, threaded inserts, bearings, retaining rings, O-rings, wheels, shaft hubs, gears, belts and brackets.
 - One entry per kind of part, 14 at most, the ones that decide the size and the price first. Leave out glue, solder and single resistors.

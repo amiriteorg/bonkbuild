@@ -12,7 +12,7 @@ The first is one of the drawings in [`things/`](../things), with your sizes. The
 ## How something new is drawn
 
 1. **Brief.** The model lists every single thing you asked for, in your words. Code puts back any number it forgot. Then it adds what somebody who knows such things would look at first: for a boat the hull, stability, speed, the propeller, keeping water out.
-2. **Research.** It looks those questions up on the web. Each fact comes with a quote, and code opens the page: no quote there, no fact. At the same time it finds parts, first in the [parts list](LIBRARY.md), then on the web.
+2. **Research.** It looks those questions up on the web. Each fact comes with a quote, and code opens the page: no quote there, no fact. Where measurements decide something, such as how a rotor performs or what people can feel, code also searches open research papers and gives the model the passages with numbers ([more](#research-papers)). At the same time it finds parts, first in the [parts list](LIBRARY.md), then on the web.
 3. **Circuit**, if it has one. Code follows every wire and checks voltages, currents, grounds, signal levels, addresses and the pins of the controller. Mistakes go back.
 4. **Drawing.** It weighs up at least two ways to build it, picks one, and draws every piece in a small language of shapes with sizes that depend on each other. Code builds the shapes, weighs them and looks for mistakes. Bought parts that overlap by a millimetre or two it moves itself. The model then sends corrections, only for what changes, up to five times.
 5. **Program**, at the same time, if a controller needs one. Code writes the pin numbers from the circuit and compiles it with [PlatformIO](https://platformio.org) if that is installed.
@@ -27,6 +27,14 @@ A 60 cm lake boat took 28 minutes and failed, mostly because of a mistake in our
 The page says what is happening, and you can stop it. After 20 minutes it takes the best drawing it has instead of asking for another correction. The same happens when your plan's limit is reached halfway, and the page says so. A drawing like that uses a noticeable part of a plan's limit.
 
 The model never decides whether something works. Weights, prices and links of bought parts come from the list. When the list doesn't have them, the page says "estimate".
+
+## Research papers
+
+`bonkbuild papers "vibrotactile spatial acuity wrist"` shows what open papers say, with the passages that have numbers. It needs no language model. Use the words a researcher would put in a title.
+
+It searches [OpenAlex](https://openalex.org), which knows papers from everywhere, arXiv among them, and [Europe PMC](https://europepmc.org), which has the whole text of open ones. Both are free and need no key, and OpenAlex stops after about 100 searches a day. Code opens the papers whose publishers let programs read them, waits as long as each site asks, and keeps what it read in `~/.bonkbuild/papers`. Of the others it only has the abstract.
+
+When something new is drawn, the model says which words to look for, and gets the passages for up to two and a half minutes of reading. This also works with models that can't search the web. A quote that isn't in the passage is thrown away, but a paper can be about something bigger or faster than your thing. Read it before you rely on it.
 
 ## Changing it in your own words
 

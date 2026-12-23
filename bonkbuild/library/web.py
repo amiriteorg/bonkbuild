@@ -32,13 +32,16 @@ class _Moved(urllib.request.HTTPRedirectHandler):
 
 
 class Web:
-    def __init__(self, wait: float = 1.5, keep: Path | None = None, ok: Callable[[str], bool] = lambda url: url.startswith("https://")):
+    def __init__(self, wait: float = 1.5, keep: Path | None = None, ok: Callable[[str], bool] = lambda url: url.startswith("https://"),
+                 again: tuple[int, ...] = (30, 120)):  # fmt: skip
+        self.again = again  # seconds before each new try, when a site is busy
         self.wait, self.keep, self.last, self.rules = wait, keep, {}, {}  # type: ignore[var-annotated]
+        self.slow: dict[str, float] = {}  # sites that ask for a longer wait
         self.opener = urllib.request.build_opener(_Moved(ok))
 
     def _open(self, url: str, to: Path | None = None) -> bytes:
         host = urlsplit(url).netloc
-        time.sleep(max(0.0, self.last.get(host, 0) + self.wait - time.monotonic()))
+        time.sleep(max(0.0, self.last.get(host, 0) + self.slow.get(host, self.wait) - time.monotonic()))
         try:
             with self.opener.open(urllib.request.Request(url, headers={"User-Agent": NAME, "Accept-Encoding": "gzip"}), timeout=60) as r:
                 if to:
@@ -64,6 +67,8 @@ class Web:
             except urllib.error.HTTPError as e:
                 rules.parse([] if e.code == 404 else ["User-agent: *", "Disallow: /"])
             self.rules[p.netloc] = rules
+            if asked := rules.crawl_delay(NAME):
+                self.slow[p.netloc] = max(self.wait, min(60.0, float(asked)))
         return self.rules[p.netloc].can_fetch(NAME, url)
 
     def text(self, url: str) -> str:
@@ -75,7 +80,7 @@ class Web:
             return kept.read_bytes()
         if not self.may(url):
             raise Refused(f"robots.txt of {urlsplit(url).netloc} asks us to leave {urlsplit(url).path} alone")
-        for again in (30, 120, None):
+        for again in (*self.again, None):
             try:
                 data = self._open(url)
                 break

@@ -1,0 +1,107 @@
+"""Research papers: found, read and quoted, with canned answers instead of the internet."""
+
+import json
+import urllib.error
+
+import pytest
+
+from bonkbuild import cli, papers
+from bonkbuild.library.web import Refused, Web
+
+ALEX = {"results": [
+    {"title": "Strength of printed <i>PLA</i> between layers", "publication_year": 2021, "doi": "https://doi.org/10.1/a", "cited_by_count": 9,
+     "best_oa_location": {"landing_page_url": "https://arxiv.org/abs/2101.00001v2", "pdf_url": None},
+     "locations": [], "abstract_inverted_index": {"We": [0], "pulled": [1], "printed": [2], "PLA": [3], "layers": [4], "apart": [5], "at": [6], "22": [7], "MPa.": [8]}},
+    {"title": "Cheese", "publication_year": 1999, "doi": None, "cited_by_count": 900, "best_oa_location": None, "locations": [], "abstract_inverted_index": None},
+]}  # fmt: skip
+EPMC = {"resultList": {"result": [{"title": "PLA parts under load", "pubYear": "2020", "pmcid": "PMC1", "abstractText": "<h4>Aim</h4>We load PLA layers.", "citedByCount": 1},
+                                  {"title": "Other", "pubYear": "2020", "pmcid": "PMC2", "abstractText": "", "citedByCount": 0}]}}  # fmt: skip
+XML = """<article><front><p>PLA layers 99 MPa in the front matter</p></front><body><sec><title>Results</title>
+<p>Across the layers the printed PLA broke at 28.4&#160;MPa, and along them at 51.2 MPa <xref>[12]</xref>, for five samples each.</p>
+<table><tr><th>Sample</th><th>Strength</th><th>Stiffness</th></tr><tr><td>PLA layers, printed upright</td><td>28.4 MPa</td><td>1.8 GPa</td></tr></table></sec></body>
+<back><ref-list><p>PLA layers printed, J. Mat. 12, 345 MPa</p></ref-list></back></article>"""
+
+
+class Fake:
+    """Answers from here, and remembers what was asked."""
+
+    def __init__(self, broken=()):
+        self.asked, self.broken = [], broken
+
+    def get(self, url):
+        self.asked.append(url)
+        if any(b in url for b in self.broken):
+            raise urllib.error.HTTPError(url, 503, "busy", {}, None)
+        if "openalex" in url:
+            return json.dumps(ALEX).encode()
+        if "search?" in url:
+            return json.dumps(EPMC).encode()
+        if "fullTextXML" in url:
+            return XML.encode()
+        raise Refused("no")
+
+    def text(self, url):
+        return self.get(url).decode()
+
+
+@pytest.fixture(autouse=True)
+def anywhere(monkeypatch):
+    monkeypatch.setattr(papers, "public", lambda url: url.startswith("https://"))
+
+
+def test_finds_papers_in_both_places_and_the_fitting_ones_first():
+    got = papers.search("printed PLA strength between layers", web := Fake())
+    assert [p.title for p in got[:2]] == ["Strength of printed PLA between layers", "PLA parts under load"]
+    assert got[0].url == "https://arxiv.org/abs/2101.00001" and got[0].read == "https://arxiv.org/pdf/2101.00001" and "at 22 MPa." in got[0].abstract
+    assert not any(p.title == "Cheese" for p in got) and len(web.asked) == 2  # nothing to open, so it isn't there
+    assert [p.year for p in papers.search("printed PLA layers", Fake(broken=["openalex"]))] == [2020, 2020]
+    assert papers.search("what is the", Fake()) == []
+
+
+def test_picks_the_passages_with_numbers_and_leaves_out_the_references():
+    (found,) = papers.look_up(["printed PLA strength between layers"], Fake())
+    said = " ".join(p.text for p in found)
+    assert "28.4 MPa, and along them at 51.2 MPa" in said and "pulled printed PLA layers apart at 22 MPa." in said
+    assert "Sample Strength Stiffness; PLA layers, printed upright 28.4 MPa 1.8 GPa" in said
+    assert "345" not in said and "99 MPa" not in said
+    assert papers.look_up(["printed PLA layers"], Fake(), seconds=0) == [[]]
+
+
+def test_a_pdf_reads_like_text():
+    page = "The lay-\ners broke at\n22 MPa.\nNext\nReferences\n[1] PLA 1999"
+    assert papers._pages(page).startswith("The layers broke at 22 MPa.\nNext") and "1999" not in papers._pages(page)
+
+
+def test_a_site_that_asks_for_time_gets_it():
+    web = Web(wait=1.0)
+    web._open = lambda url: b"User-agent: *\nCrawl-delay: 15\nDisallow: /api"
+    assert web.may("https://arxiv.org/pdf/1") and not web.may("https://arxiv.org/api/x") and web.slow == {"arxiv.org": 15.0}
+
+
+def test_a_model_only_quotes_what_is_in_the_passages(monkeypatch, tmp_path):
+    pytest.importorskip("pydantic_ai")
+    from pydantic_ai.messages import ModelResponse, ToolCallPart
+    from pydantic_ai.models.function import FunctionModel
+
+    from bonkbuild import models, study
+
+    monkeypatch.setenv("BONKBUILD_HOME", str(tmp_path))
+    monkeypatch.setattr(study.proof, "put", lambda *a, **k: None)
+    monkeypatch.setattr(models, "online", lambda name: None)  # it can't search the web, and gets papers all the same
+    url, seen = "https://europepmc.org/article/PMC/PMC1", []
+    good = {"n": 1, "says": "Across the layers it broke at 28.4 MPa.", "quote": "Across the layers the printed PLA broke at 28.4 MPa", "url": url}
+    bad = [good | {"quote": "Across the layers the printed PLA broke at 82.4 MPa"}, good | {"says": "At 30 MPa."}, good | {"url": "https://arxiv.org/abs/2101.00001"}]
+
+    def reply(messages, info):
+        seen.append(str(messages[-1]))
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"facts": [good, *bad]})])
+
+    facts = study.study("a hook", ["How strong is it?"], FunctionModel(reply), Fake(), ["printed PLA strength between layers"])
+    assert [(f.id, f.quote, f.url) for f in facts] == [("f1", good["quote"], url)] and "1. How strong is it?" in seen[0]
+    assert study.study("a hook", ["How strong is it?"], FunctionModel(reply), Fake()) == [] and len(seen) == 1
+
+
+def test_from_the_command_line(monkeypatch, capsys):
+    monkeypatch.setattr(papers, "browser", Fake)
+    assert cli.main(["papers", "printed PLA strength between layers"]) == 0
+    assert "https://europepmc.org/article/PMC/PMC1" in capsys.readouterr().out

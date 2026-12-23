@@ -1,4 +1,5 @@
-"""Looks up how a thing like this is designed, before anything is drawn. A language model searches and reads, code opens the same page.
+"""Looks up how a thing like this is designed, before anything is drawn. A language model searches and reads, code opens the same page. Research
+papers are found and read by code (papers.py), so that works with every model.
 
 A fact counts when its quote is on the page, word for word, and every number in it is in the quote.
 """
@@ -14,7 +15,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from . import proof
+from . import doing, papers, proof
 from .library import get
 from .library.scout import _flat, public, text_of
 from .library.web import Refused, Web
@@ -47,14 +48,21 @@ def numbers(s: str) -> set[str]:
     return {n.rstrip("0").rstrip(".") if "." in n else n for n in re.findall(r"\d+(?:\.\d+)?", re.sub(r"(?<=\d),(?=\d{3})", "", s))}
 
 
-def problem(f: Finding, web: Web) -> str:
-    """Why it doesn't count. Empty when it does."""
-    if not public(f.url):
-        return "it isn't a public https page"
+def loose(f: Finding) -> str:
+    """What is wrong with it before anybody looks at the page."""
     if len(_flat(f.quote)) < 12:
         return "the quote is too short"
     if extra := numbers(f.says) - numbers(f.quote):
         return f"the quote doesn't have the number {sorted(extra)[0]}"
+    return ""
+
+
+def problem(f: Finding, web: Web) -> str:
+    """Why it doesn't count. Empty when it does."""
+    if not public(f.url):
+        return "it isn't a public https page"
+    if bad := loose(f):
+        return bad
     try:
         page = _flat(text_of(f.url, web))
     except (Refused, urllib.error.URLError, ValueError, OSError):
@@ -62,14 +70,32 @@ def problem(f: Finding, web: Web) -> str:
     return "" if _flat(f.quote) in page else "the quote isn't on it word for word"
 
 
-def study(goal: str, questions: list[str], model: Any = None, web: Web | None = None) -> list[Source]:
-    """Facts with their source. Empty when this model can't search the web."""
+def from_papers(goal: str, questions: list[str], about: list[str], model: Any = None, web: Web | None = None) -> list[Finding]:
+    """What research papers say to the questions. `about` are the words to look for. The model only gets passages, and quotes them."""
+    from .agents import _agent
+
+    got = [p for ps in papers.look_up(about, web) for p in ps]
+    if not got:
+        return []
+    shown = "\n\n".join(f"{i}. {p.paper.title} ({p.paper.year}) {p.paper.url}\n{p.text}" for i, p in enumerate(got, 1))
+    asked = "\n".join(f"{n}. {q}" for n, q in enumerate(questions, 1))
+    try:
+        facts = _agent("read", Findings, model).run_sync(f"What will be built:\n{goal}\n\nThe questions:\n{asked}\n\nThe passages:\n{shown}").output.facts
+    except doing.Stopped:
+        raise
+    except RuntimeError:  # the other facts are still worth something
+        return []
+    return [f for f in facts if not loose(f) and any(p.paper.url == f.url and _flat(f.quote) in _flat(p.text) for p in got)]
+
+
+def study(goal: str, questions: list[str], model: Any = None, web: Web | None = None, about: list[str] | None = None) -> list[Source]:
+    """Facts with their source, from the web when this model can search it, and from papers when there are words to look for (`about`)."""
     from .agents import _agent
     from .models import online
 
-    if not questions or not (searching := online(model)):
+    questions, searching = questions[:MOST], online(model)
+    if not questions or not (searching or about):
         return []
-    questions = questions[:MOST]
 
     def some(part: list[tuple[int, str]]) -> list[Finding]:
         agent, own, good, todo = _agent("study", Findings, searching), web or Web(wait=1.0, ok=public), [], dict(part)
@@ -89,7 +115,10 @@ def study(goal: str, questions: list[str], model: Any = None, web: Web | None = 
         return good
 
     numbered = list(enumerate(questions, 1))
-    found = [f for part in together([lambda p=numbered[i : i + EACH]: some(p) for i in range(0, len(numbered), EACH)]) for f in part]
+    jobs: list[Callable[[], Any]] = [lambda p=numbered[i : i + EACH]: some(p) for i in range(0, len(numbered), EACH)] if searching else []
+    if about:
+        jobs.append(lambda: from_papers(goal, questions, about, model, web))
+    found = [f for part in together(jobs) for f in part]
     out, seen = [], set()
     for f in found:
         if (key := (_flat(f.quote), f.url)) in seen:

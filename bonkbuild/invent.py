@@ -47,6 +47,7 @@ class Shopping(BaseModel):
     asks: list[Ask] = Field([], max_length=24, description="only id, words and means")
     topics: list[Topic] = Field([], max_length=8)
     questions: list[str] = Field([], max_length=9)
+    papers: list[str] = Field([], max_length=5)
     parts: list[Need] = Field([], max_length=14)
     circuit: bool = False
     program: bool = False
@@ -353,8 +354,8 @@ def draw(goal: str, wish: Wish, model: Any = None, spec: RequirementsSpec | None
     questions = [*(t.question for t in brief.topics), *brief.questions]
     what = [f"{len(questions)} questions"] * bool(questions) + [f"{len(missing)} parts our list doesn't have"] * bool(missing)
     if what:
-        doing.say(f"Looking up {' and '.join(what)} on the web")
-    found, facts = together([lambda: scout(missing, model) if missing else [], lambda: study(goal, questions, model)])
+        doing.say(f"Looking up {' and '.join(what)} on the web{' and in research papers' if brief.papers else ''}")
+    found, facts = together([lambda: scout(missing, model) if missing else [], lambda: study(goal, questions, model, None, brief.papers)])
     told, parts = _told(goal, asks, facts), offer(brief.parts, found) or "Nothing has to be bought."
     circuit = None
     if brief.circuit:
@@ -376,6 +377,7 @@ class Change(BaseModel):
     replaced: list[str] = Field([], max_length=24)
     parts: list[Need] = Field([], max_length=8)
     questions: list[str] = Field([], max_length=5)
+    papers: list[str] = Field([], max_length=3)
     circuit: bool = False
     program: bool = False
     cant: str = Field("", max_length=300)
@@ -414,7 +416,7 @@ def change(goal: str, words: str, wish: Wish, model: Any = None, spec: Requireme
     asks, missing = [*kept, *new][-32:], lacking(plan.parts)
     if missing or plan.questions:
         doing.say("Looking up on the web what the change needs")
-    found, facts = together([lambda: scout(missing, model) if missing else [], lambda: study(f"{goal}\n{words}", plan.questions, model)])
+    found, facts = together([lambda: scout(missing, model) if missing else [], lambda: study(f"{goal}\n{words}", plan.questions, model, None, plan.papers)])
     have = {(f.quote, f.url) for f in was.sources}
     fresh = named("n", [f for f in facts if (f.quote, f.url) not in have], was.sources)
     facts = [*was.sources[: 40 - len(fresh)], *fresh]  # the first ones are those something rests on

@@ -80,10 +80,13 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--read", nargs="*", metavar="SOURCE", help="read the sources themselves instead, which can take hours")
     x.add_argument("--due", action="store_true", help="with --read: only what hasn't been read for a while")
     x.add_argument("--keep", type=Path, metavar="FOLDER", help="with --read: keep the pages here, so a second run is quick")
+    r = sub.add_parser("papers", help="what open research papers say about something, with the numbers in them. No language model needed")
+    r.add_argument("words", help='as their titles would have it, for example "FDM PLA interlayer tensile strength"')
+    r.add_argument("-n", type=int, default=6, help="how many passages")
     a = ap.parse_args(argv)
     try:
         jobs = {"build": _build, "change": _change, "design": _design, "qa": _qa, "serve": _serve, "fly": _fly, "parts": _parts, "models": _models}
-        return (jobs | {"library": _library})[a.cmd](a)
+        return (jobs | {"library": _library, "papers": _papers})[a.cmd](a)
     except (RuntimeError, FileNotFoundError, FileExistsError, ValueError) as e:
         print(f"bonkbuild: {e}", file=sys.stderr)
         return 2
@@ -178,6 +181,18 @@ def _library(a: argparse.Namespace) -> int:
         price = "" if i.usd is None else f"${i.usd:g}"
         print(f"{i.id:26}{price:>9}  {i.name}  " + "; ".join(f"{k}: {v}" for k, v in list(i.specs.items())[:3]))
     return 0 if found else 1
+
+
+def _papers(a: argparse.Namespace) -> int:
+    from .papers import look_up
+
+    print("Searching OpenAlex and Europe PMC, and reading what is open.", file=sys.stderr)
+    got = look_up([a.words], read=4, most=a.n)[0]
+    for p in got:
+        print(f"{p.paper.title} ({p.paper.year})\n{p.paper.url}\n  {p.text}\n")
+    if not got:
+        print("Nothing found. Fewer words, or the ones a researcher would use, may help.", file=sys.stderr)
+    return 0 if got else 1
 
 
 def _design(a: argparse.Namespace) -> int:

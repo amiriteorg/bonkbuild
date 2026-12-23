@@ -1,0 +1,200 @@
+"""Looks a question up in research papers: finds open ones, reads them, and picks the passages with numbers that belong to the question.
+
+No language model is needed for that, so models that can't search the web get papers too. OpenAlex knows papers from everywhere, arXiv among them.
+Europe PMC has fewer, but the whole text of each, also of journals such as Materials and Polymers. Both are free and need no key.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import re
+import time
+import urllib.error
+from collections import Counter
+from dataclasses import dataclass, field
+from math import log
+from urllib.parse import quote, urlencode
+
+from .library.scout import _flat, public, text_of
+from .library.web import Refused, Web
+
+OPENALEX = "https://api.openalex.org/works"
+EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest/"
+LONG = 700  # letters in a passage
+SECONDS = 150  # what looking up papers for one design may take
+NO = set("""a about above after all also an and any are as at be been being below between by can could did do does down each else enough ever few for from get
+gets give gives good had has have high how i if in into is it its just keep know large least less like long low made make makes many may more most much
+must need needed needs no not of off often on one only or other our out over own per real same should show size small so some such take takes than that the
+their them then there these they thing this those through to too typical typically under until up use used uses using usual very want was we well were what
+when where which while who whole why will with within without would you your number value values rule common normal best better""".split())
+TROUBLE = (Refused, urllib.error.URLError, ValueError, OSError, KeyError, TypeError)
+
+
+@dataclass
+class Paper:
+    title: str
+    year: int
+    url: str  # where a person reads it
+    read: str = ""  # where a program reads it. Empty: only the abstract
+    abstract: str = ""
+    cited: int = 0
+    text: str = field(default="", repr=False)  # what was read
+
+
+@dataclass
+class Passage:
+    paper: Paper
+    text: str
+    score: float
+
+
+def words(question: str) -> list[str]:
+    """What the question is about, in its own order."""
+    out = [w for w in re.findall(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*", question.lower()) if len(w) > 1 and w not in NO]
+    return list(dict.fromkeys(out))
+
+
+def _stem(w: str) -> str:
+    return re.sub(r"(?:ies|es|s|ed|ing)$", "", w) if len(w) > 4 else w
+
+
+def _openalex(about: list[str], web: Web) -> list[Paper]:
+    ask = {"search": " ".join(about[:7]), "filter": "open_access.is_oa:true", "per-page": 8,
+           "select": "title,publication_year,doi,cited_by_count,best_oa_location,locations,abstract_inverted_index"}  # fmt: skip
+    out = []
+    for w in json.loads(web.get(f"{OPENALEX}?{urlencode(ask)}"))["results"]:
+        spots = [x for x in [w.get("best_oa_location"), *(w.get("locations") or [])] if x]
+        page = w.get("doi") or next((x["landing_page_url"] for x in spots if x.get("landing_page_url")), "")
+        arxiv = next((m[1] for x in spots if (m := re.search(r"arxiv\.org/(?:abs|pdf)/([\w./-]+?)(?:v\d+)?(?:\.pdf)?$", x.get("landing_page_url") or ""))), "")
+        read = f"https://arxiv.org/pdf/{arxiv}" if arxiv else next((x["pdf_url"] for x in spots if (x.get("pdf_url") or "").startswith("https://")), "")
+        said = sorted((n, k) for k, at in (w.get("abstract_inverted_index") or {}).items() for n in at)
+        if page.startswith("https://") and w.get("title"):
+            out.append(Paper(_plain(w["title"]), w.get("publication_year") or 0, f"https://arxiv.org/abs/{arxiv}" if arxiv else page, read,
+                             _plain(" ".join(k for _, k in said)), w.get("cited_by_count") or 0))  # fmt: skip
+    return out
+
+
+def _epmc(about: list[str], web: Web) -> list[Paper]:
+    """It wants all words in one paper, so the last ones go until there are enough papers."""
+    for n in range(min(5, len(about)), 1, -1):
+        what = " AND ".join([f'TITLE_ABS:"{w}"' for w in about[:2]] + [f'"{w}"' for w in about[2:n]])
+        ask = {"query": f"{what} AND OPEN_ACCESS:y AND IN_EPMC:y", "format": "json", "pageSize": 6, "resultType": "core"}
+        got = json.loads(web.get(f"{EPMC}search?{urlencode(ask)}"))["resultList"]["result"]
+        if len(got) >= 2 or n == 2:
+            return [
+                Paper(
+                    title=_plain(r["title"]),
+                    year=int(r.get("pubYear") or 0),
+                    url=f"https://europepmc.org/article/PMC/{quote(r['pmcid'])}",
+                    read=f"{EPMC}{quote(r['pmcid'])}/fullTextXML",
+                    abstract=_plain(r.get("abstractText", "")),
+                    cited=r.get("citedByCount") or 0,
+                )
+                for r in got
+                if r.get("pmcid")
+            ]
+    return []
+
+
+def _plain(s: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"</?[a-zA-Z][^<>]*>", "", html.unescape(s)))).strip()
+
+
+def search(question: str, web: Web | None = None) -> list[Paper]:
+    """Open papers about it, those first whose title and abstract have the most of its words. One index that fails doesn't stop the other."""
+    web, about, found = web or browser(), words(question), {}
+    if not about:
+        return []
+    for ask in (_openalex, _epmc):
+        try:
+            for p in ask(about, web):
+                found.setdefault(_flat(p.title), p)
+        except TROUBLE:
+            continue
+    want = [_stem(w) for w in about]
+
+    def fits(p: Paper) -> float:
+        head, body = p.title.lower(), p.abstract.lower()
+        return sum(2 * (w in head) + (w in body) for w in want) + 0.3 * log(1 + p.cited)
+
+    return sorted(found.values(), key=fits, reverse=True)
+
+
+def browser() -> Web:
+    from .library.find import mine
+
+    return Web(wait=1.0, keep=mine().parent / "papers", ok=public, again=(15,))
+
+
+def load(p: Paper, web: Web) -> str:
+    """The whole text where it is open to programs, otherwise the abstract."""
+    if not p.text:
+        p.text = p.abstract
+        try:
+            if p.read and public(p.read):
+                p.text = f"{p.abstract}\n\n{_jats(web.text(p.read)) if p.read.startswith(EPMC) else _pages(text_of(p.read, web))}"
+        except TROUBLE:
+            pass
+    return p.text
+
+
+def _jats(x: str) -> str:
+    """Paragraphs and tables, one per block. A row alone doesn't say what its numbers are. References and formulas in LaTeX aren't text."""
+    x = re.sub(r"<(ref-list|tex-math|back|front)\b.*?</\1>", " ", x, flags=re.S)
+    out = []
+    for m in re.finditer(r"<(table|p|title)\b[^>]*>(.*?)</\1>", x, re.S):
+        if m[1] == "table":
+            rows = [_plain(re.sub(r"</t[dh]>", " ", r)) for r in re.findall(r"<tr\b[^>]*>(.*?)</tr>", m[2], re.S)]
+            out.append("; ".join(r for r in rows if r))
+        elif s := _plain(m[2]):
+            out.append(s)
+    return "\n\n".join(out)
+
+
+def _pages(s: str) -> str:
+    """The text of a PDF has a break at every line. A sentence goes on over it."""
+    ends = [m.start() for m in re.finditer(r"\n\s*(?:\d+\.?\s*)?(?:references|bibliography|literature cited)\s*\n", s, re.I) if m.start() > len(s) * 0.4]
+    s = re.sub(r"(\w)-\n(?=[a-z])", r"\1", s[: ends[-1]] if ends else s)
+    return re.sub(r"(?<![.:])\n(?=\S)", " ", s)
+
+
+def passages(question: str, papers: list[Paper], most: int = 4) -> list[Passage]:
+    """The places that have most of its words, and a number. Rare words count more. No paper gives more than two."""
+    want, blocks = [_stem(w) for w in words(question)], []
+    for p in papers:
+        for block in re.split(r"\n\s*\n", p.text):
+            says = re.split(r"(?<=[.;])\s+(?=[A-Z(])", block)
+            now = ""
+            for s in [*says, None]:
+                if s is not None and len(now) + len(s) < LONG:
+                    now = f"{now} {s}".strip()
+                    continue
+                if 40 < len(now) <= 2 * LONG and re.search(r"\d", re.sub(r"\[[\d,–\- ]+\]", "", now)):
+                    blocks.append((p, now))
+                now = s or ""
+    has = [{w for w in want if w in b.lower()} for _, b in blocks]
+    often = Counter(w for h in has for w in h)
+    scored = [Passage(p, b, sum(log(1 + len(blocks) / often[w]) for w in h) + min(4, len(re.findall(r"\d(?:\.\d+)?\s*(?:[a-zµ°%Ω]|/)", b))) * 0.4)
+              for (p, b), h in zip(blocks, has, strict=True) if len(h) >= min(2, len(want))]  # fmt: skip
+    out: list[Passage] = []
+    for x in sorted(scored, key=lambda x: -x.score):
+        if sum(o.paper is x.paper for o in out) < 2 and not any(_flat(x.text) in _flat(o.text) for o in out):
+            out.append(x)
+    return out[:most]
+
+
+def look_up(questions: list[str], web: Web | None = None, seconds: float = SECONDS, read: int = 2, most: int = 4) -> list[list[Passage]]:
+    """For each question the best passages. Abstracts for all of them first, then whole papers as long as there is time."""
+    web, end = web or browser(), time.monotonic() + seconds
+    found: list[list[Paper]] = []
+    for q in questions:
+        found.append(search(q, web) if time.monotonic() < end else [])
+    for n in range(read):
+        for papers in found:
+            if n < len(papers) and time.monotonic() < end:
+                load(papers[n], web)
+    for papers in found:
+        for p in papers:
+            p.text = p.text or p.abstract
+    return [passages(q, papers, most) for q, papers in zip(questions, found, strict=True)]

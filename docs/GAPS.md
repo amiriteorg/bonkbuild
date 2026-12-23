@@ -38,6 +38,7 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 - "Touch nothing" is a warning, not a mistake, so look at what holds each piece.
 - The circuit of something new is checked wire by wire, but only against what the model wrote about each pin. Where code didn't find the pin names on the maker's page, the page says so. Noise, heat, inrush current and antennas aren't checked.
 - Its firmware was compiled at most, never run. The board that joins its parts takes ready modules by cable. It isn't one small board with bare chips on it, as a product from a shop has.
+- Papers are found by words, so a good one with other words is missed. No language model has used them for a drawing yet.
 - A fact counts when its quote is on its page. That doesn't make the page right, or the fact the one that matters.
 - "Better sizes" only looks at sizes the model marked, for a minute and a half, and finds a good spot, not the best one. It is as good as the checks are.
 - The drag of a boat is fitted to yacht hulls. Blunt hulls, wind, waves and planing aren't in it. For what dives, walls and seals aren't checked against the pressure, only the pressure itself is given.
