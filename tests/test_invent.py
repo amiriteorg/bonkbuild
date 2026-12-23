@@ -171,3 +171,16 @@ def test_stop_still_stops_a_correction():
 
     with pytest.raises(doing.Stopped):
         invent.draw("a box", Wish(), FunctionModel(reply))
+
+
+def test_a_part_without_a_price_or_weight_is_not_free():
+    from bonkbuild.schemas import Constraints
+    from bonkbuild.things.build import judge
+    from bonkbuild.things.paper import report
+
+    bare = {k: v for k, v in BOX["pieces"][1].items() if k not in ("usd", "grams", "part", "url")}
+    spec = RequirementsSpec(vehicle_type="object", constraints=Constraints(max_budget_usd=50), object=Wish(drawn=Thing.model_validate(BOX | {"pieces": [BOX["pieces"][0], bare]})))
+    b = judge(spec)
+    by = {c.id: c for c in b.checks}
+    assert by["gaps"].status == "WARN" and "price of the Bearing" in by["gaps"].detail and "weight of the Bearing" in by["gaps"].detail
+    assert by["budget"].status == "WARN" and "at least $" in b.summary and "at least $" in report(b)

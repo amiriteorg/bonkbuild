@@ -45,7 +45,7 @@ def judge(spec: RequirementsSpec) -> VerifiedBuild:
     wish = spec.object
     assert wish
     w = work(wish)
-    checks = [*_range(w, wish), *_limits(spec, w), *_unmet(w), *w.checks, *_electric(w)]
+    checks = [*_range(w, wish), *_limits(spec, w), *_unmet(w), *_gaps(w), *w.checks, *_electric(w)]
     ok = not any(c.status == "FAIL" for c in checks)
     t, n = w.totals, spec.fleet_size
     physics = {"cost_usd": round(t["usd"], 2), "fleet_usd": round(t["usd"] * n, 2), "auw_g": round(t["grams"], 1), "long_mm": round(t["long"], 1),
@@ -53,7 +53,7 @@ def judge(spec: RequirementsSpec) -> VerifiedBuild:
     size = " × ".join(f"{t[k]:.0f}" for k in ("long", "wide", "high"))
     return VerifiedBuild(
         status="FEASIBLE" if ok else NEVER, name=w.thing.name, key=key(wish), vehicle_type="object", spec=spec, physics=physics, checks=checks,
-        summary=f"{size} mm, {weight(t['grams'])}, about ${t['usd']:.2f}", thing=_shown(w, wish), made=_made(w), searched=0,
+        summary=f"{size} mm, {weight(t['grams'])}, {about(w)} ${t['usd']:.2f}", thing=_shown(w, wish), made=_made(w), searched=0,
         warnings=[f"{c.label}: {c.detail}" for c in checks if c.status in ("WARN", "UNKNOWN")],
     )  # fmt: skip
 
@@ -115,6 +115,21 @@ def weight(g: float) -> str:
     return f"{g / 1000:.1f} kg" if g >= 1000 else f"{g:.0f} g"
 
 
+def _without(w: Work, what: str) -> list[str]:
+    """Bought parts nobody has a price or a weight for. They count as 0."""
+    return [m.piece.label for m in w.made if m.piece.make in ("buy", "board") and getattr(m.piece, what) is None]
+
+
+def about(w: Work) -> str:
+    return "at least" if _without(w, "usd") else "about"
+
+
+def _gaps(w: Work) -> list[Check]:
+    says = [f"We don't know the {name} of the {', '.join(who)}, so the total leaves {'it' if len(who) == 1 else 'them'} out."
+            for name, what in (("price", "usd"), ("weight", "grams")) if (who := _without(w, what))]  # fmt: skip
+    return [Check(id="gaps", group="mission", label="Missing numbers", status="WARN", detail=" ".join(says))] if says else []
+
+
 def _limits(spec: RequirementsSpec, w: Work) -> list[Check]:
     c, t, out = spec.constraints, w.totals, []
     for id, label, now, most, unit in (
@@ -124,8 +139,10 @@ def _limits(spec: RequirementsSpec, w: Work) -> list[Check]:
         if most:
             say = (lambda v: f"${v:.2f}") if unit == "$" else (lambda v, u=unit: f"{v:.0f} {u}")
             tail = " Without screws, glue and shipping." if unit == "$" else ""
-            out.append(Check(id=id, group="mission", label=label, status="PASS" if now <= most * 1.001 else "FAIL",
-                             detail=f"{say(now)} of the {say(most)} you allow.{tail}", value=round(now, 2), limit=most, unit=unit,
+            gap = _without(w, "usd" if unit == "$" else "grams") if unit != "mm" else []
+            out.append(Check(id=id, group="mission", label=label, status="FAIL" if now > most * 1.001 else "WARN" if gap else "PASS",
+                             detail=f"{say(now)} of the {say(most)} you allow{', and some of it is missing' * bool(gap)}.{tail}",
+                             value=round(now, 2), limit=most, unit=unit,
                              requirement={"budget": "max_budget_usd", "mass": "max_mass_g", "footprint": "max_footprint_mm"}[id]))  # fmt: skip
     return out
 

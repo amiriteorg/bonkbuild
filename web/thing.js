@@ -10,7 +10,7 @@ const KIND = { unproven: "Not shown yet", maker: "Needs a factory", law: "Needs 
 export function why(c) {
   const id = c.id.replace(/_[a-z0-9]+$/, (x) => (/^_\d+$/.test(x) ? "" : x)), low = c.label[0].toLowerCase() + c.label.slice(1);
   if (c.id.startsWith("range_")) return `${c.limit}${c.unit && ` ${c.unit}`} is the ${c.value > c.limit ? "most" : "least"} for “${c.label}”`;
-  return { hold: "it isn’t strong enough", stands: "it tips over", bed: "it is too big for the printer", sheet: "a board is bigger than a sheet", clash: "two pieces are in the same place", budget: "it costs too much", mass: "it is too heavy", footprint: "it is too big", floats: "it sinks", upright: "it tips over in the water", level: "it doesn’t float level", program: "the program has a mistake", goal: `${low} isn’t reached` }[id]
+  return { hold: "it isn’t strong enough", stands: "it tips over", bed: "it is too big for the printer", sheet: "a board is bigger than a sheet", clash: "two pieces are in the same place", budget: "it costs too much", mass: "it is too heavy", footprint: "it is too big", floats: "it sinks", upright: "it tips over in the water", level: "it doesn’t float level", program: "the program has a mistake", goal: c.value > c.limit ? `${low} is too high` : `${low} isn’t reached` }[id]
     ?? (c.id.startsWith("whole_") ? "a piece falls apart" : c.id.startsWith("wire_") ? "the circuit has a mistake" : c.id.startsWith("ask_") ? `“${c.label}” isn’t met` : c.id.startsWith("inside_") ? low.replace("fits inside", "doesn’t fit inside") : low);
 }
 
@@ -23,7 +23,7 @@ export const headline = (b, listed) => {
 };
 
 /** The numbers under the picture. */
-export const numbers = (p) => [["Material and parts", usd(p.cost_usd), "max_budget_usd"], ["Weight", g(p.auw_g), "max_mass_g"], ["Size in mm", by([p.long_mm, p.wide_mm, p.high_mm]), "max_footprint_mm"], p.print_h > 0 && ["Printing", p.print_h < 1.4 ? `${Math.round(p.print_h * 60)} min` : `${p.print_h.toFixed(p.print_h < 10 ? 1 : 0)} h`]].filter(Boolean);
+export const numbers = (p, least) => [[least ? "At least. Prices are missing" : "Material and parts", usd(p.cost_usd), "max_budget_usd"], ["Weight", g(p.auw_g), "max_mass_g"], ["Size in mm", by([p.long_mm, p.wide_mm, p.high_mm]), "max_footprint_mm"], p.print_h > 0 && ["Printing", p.print_h < 1.4 ? `${Math.round(p.print_h * 60)} min` : `${p.print_h.toFixed(p.print_h < 10 ? 1 : 0)} h`]].filter(Boolean);
 
 /** The form: which thing, every size with what it does, the printer. */
 export function editor(h, s, b, change, ready) {
@@ -52,7 +52,7 @@ export function pieces(h, b, light) {
   const t = b.thing, link = (x) => (/^https:\/\//.test(x.url ?? "") ? h("a", { href: x.url, target: "_blank", rel: "noopener noreferrer" }, x.label) : h("b", {}, x.label));
   return [h("p", { className: "lead" }, t.about), h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Piece"), h("th", { className: "n" }, "All of them"))), h("tbody", {}, t.pieces.map((x) => h("tr", { "data-part": x.id, onpointerenter: () => light(x.id), onpointerleave: () => light(null), onfocusin: () => light(x.id), onfocusout: () => light(null) },
     h("td", {}, x.n > 1 && `${x.n} × `, link(x), h("p", { className: "quiet" }, `${x.make === "buy" || x.make === "board" ? HOW[x.make] : `${x.material}, ${HOW[x.make]}`}, ${by(x.size)} mm, ${g(x.grams)}${x.n > 1 ? " each" : ""}${x.apart ? ". Not on board, so its weight doesn’t count" : ""}`), x.note && h("p", { className: "quiet" }, x.note)),
-    h("td", { className: "n" }, x.usd ? usd(x.usd * x.n) : "")))), h("tfoot", {}, h("tr", {}, h("td", {}, "Total"), h("td", { className: "n" }, usd(b.physics.cost_usd))))),
+    h("td", { className: "n" }, x.usd ? usd(x.usd * x.n) : "")))), h("tfoot", {}, h("tr", {}, h("td", {}, b.summary.includes("at least $") ? "Total of what we know" : "Total"), h("td", { className: "n" }, usd(b.physics.cost_usd))))),
   t.buy.length > 0 && h("h2", {}, "Also needed"), t.buy.length > 0 && h("ul", { className: "needs" }, t.buy.map((x) => h("li", {}, `${x.n > 1 ? `${x.n} × ` : ""}${x.name}`, x.why && h("span", { className: "quiet" }, ` ${x.why}`)))),
   h("p", { className: "quiet" }, t.pieces.some((x) => x.make === "buy") ? "Prices are rough and can change. Screws, glue, tools and shipping come on top." : "Counted with $20 for a kilo of filament and usual prices for board. Screws, glue and whole sheets come on top.")].filter(Boolean);
 }

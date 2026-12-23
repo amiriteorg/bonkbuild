@@ -169,7 +169,7 @@ function lost(beyond) {
 
 function numbers(p, miss) {
   const c = state.spec.constraints;
-  if (state.spec.vehicle_type === "object") return $("numbers").replaceChildren(...(p.auw_g ? thing.numbers(p) : []).map(([k, v, r]) => h("div", { className: miss.has(r) ? "miss" : "" }, h("dt", {}, k), h("dd", {}, v))));
+  if (state.spec.vehicle_type === "object") return $("numbers").replaceChildren(...(p.auw_g ? thing.numbers(p, state.builds[state.at]?.summary.includes("at least $")) : []).map(([k, v, r]) => h("div", { className: miss.has(r) ? "miss" : "" }, h("dt", {}, k), h("dd", {}, v))));
   const n = [["cost_usd", "Each", (v) => money(v), "max_budget_usd"], ["time_min", { rover: "Driving", system: "On one charge" }[state.spec.vehicle_type] ?? "In the air", span, "min_flight_time_min"],
     ["auw_g", "Weight", (v) => `${Math.round(v)} g`, "max_mass_g"], ["footprint_mm", "Across", (v) => `${Math.round(v)} mm`, "max_footprint_mm"], ["twr", "Thrust to weight", (v) => `${v.toFixed(1)}×`, "min_thrust_to_weight"],
     ["speed_mps", "Speed", (v) => `${v.toFixed(v < 3 ? 2 : 0)} m/s`, "min_speed_mps"], ["max_slope_deg", "Climbs", (v) => `${v}°`, "max_slope_deg"], ["reach_mm", "Reach", (v) => `${v} mm`, "min_reach_mm"],

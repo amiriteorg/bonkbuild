@@ -78,7 +78,8 @@ def report(b: VerifiedBuild) -> str:
     if b.relaxations:
         out += ["Change one of these and it works:", ""] + [f"- {r.text}" for r in b.relaxations] + [""]
     out += ["| | |", "|---|---|", f"| Size | {p['long_mm']:g} × {p['wide_mm']:g} × {p['high_mm']:g} mm |", f"| Weight | {weight(p['auw_g'] or 0)} |",
-            f"| Material and bought parts | about ${p['cost_usd']:.2f}, without screws, glue and shipping |"]  # fmt: skip
+            f"| Material and bought parts | {'at least' if 'at least $' in b.summary else 'about'} "
+            f"${p['cost_usd']:.2f}, without screws, glue and shipping |"]  # fmt: skip
     if p.get("print_h"):
         out.append(f"| Printing | about {p['print_h']:g} hours |")
     for title, expert in (("What you asked for", False), ("What else decides if it is any good", True)):
