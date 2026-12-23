@@ -14,13 +14,17 @@ The first is one of the drawings in [`things/`](../things), with your sizes. The
 1. **Brief.** The model lists every single thing you asked for, in your words. Code puts back any number it forgot. Then it adds what somebody who knows such things would look at first: for a boat the hull, stability, speed, the propeller, keeping water out.
 2. **Research.** It looks those questions up on the web. Each fact comes with a quote, and code opens the page: no quote there, no fact. At the same time it finds parts, first in the [parts list](LIBRARY.md), then on the web.
 3. **Circuit**, if it has one. Code follows every wire and checks voltages, currents, grounds, signal levels, addresses and the pins of the controller. Mistakes go back.
-4. **Drawing.** It weighs up at least two ways to build it, picks one, and draws every piece in a small language of shapes with sizes that depend on each other. Code builds the shapes, weighs them and looks for mistakes, up to five times.
+4. **Drawing.** It weighs up at least two ways to build it, picks one, and draws every piece in a small language of shapes with sizes that depend on each other. Code builds the shapes, weighs them and looks for mistakes. The model then sends corrections, only for what changes, up to five times.
 5. **Program**, at the same time, if a controller needs one. Code writes the pin numbers from the circuit and compiles it with [PlatformIO](https://platformio.org) if that is installed.
 6. **Better sizes.** The model marks the sizes that only engineering decides. Code tries many values, runs every check on each, and keeps what is lighter, cheaper or lasts longer, whichever your words ask for.
 
 What is still wrong is shown as failed. Then there is a drawing, but no file to make it from. A wish of yours that the design doesn't meet counts as failed too. On the page, "Why" shows each wish with what answers it, the ways that were weighed up, and every fact with its page.
 
-Claude Sonnet took between 3 and 14 minutes for what we tried: a wheelchair ramp, a game console, a walking robot with four legs, a watch that shows your pulse, a balcony wind turbine, a receipt printer and a remote controlled boat. All seven passed the checks. None has been made. The page says what is happening, and you can stop it. After 12 minutes it takes the best drawing it has instead of asking for another.
+Claude Sonnet drew these, and nothing failed in the checks we had at the time: a wheelchair ramp, a game console, a walking robot with four legs, a watch that shows your pulse, a balcony wind turbine, a receipt printer and a metronome for the wrist. The first six took 3 to 14 minutes, before research, circuit and program were steps of their own. The metronome went through all of them in 10 minutes. None has been made.
+
+A 60 cm lake boat hasn't passed yet. The last full drawing took 28 minutes and lay 11° down at one end. Corrections and the search for a better battery position were changed after that, and no whole run has shown yet that it is enough.
+
+The page says what is happening, and you can stop it. After 20 minutes it takes the best drawing it has instead of asking for another correction. The same happens when your plan's limit is reached halfway, and the page says so. A drawing like that uses a noticeable part of a plan's limit.
 
 The model never decides whether something works. Weights, prices and links of bought parts come from the list. When the list doesn't have them, the page says "estimate".
 
