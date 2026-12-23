@@ -54,7 +54,7 @@ export function pieces(h, b, light) {
     h("td", {}, x.n > 1 && `${x.n} × `, link(x), h("p", { className: "quiet" }, `${x.make === "buy" || x.make === "board" ? HOW[x.make] : `${x.material}, ${HOW[x.make]}`}, ${by(x.size)} mm, ${g(x.grams)}${x.n > 1 ? " each" : ""}${x.apart ? ". Not on board, so its weight doesn’t count" : ""}`), x.note && h("p", { className: "quiet" }, x.note)),
     h("td", { className: "n" }, x.usd ? usd(x.usd * x.n) : "")))), h("tfoot", {}, h("tr", {}, h("td", {}, b.summary.includes("at least $") ? "Total of what we know" : "Total"), h("td", { className: "n" }, usd(b.physics.cost_usd))))),
   t.buy.length > 0 && h("h2", {}, "Also needed"), t.buy.length > 0 && h("ul", { className: "needs" }, t.buy.map((x) => h("li", {}, `${x.n > 1 ? `${x.n} × ` : ""}${x.name}`, x.why && h("span", { className: "quiet" }, ` ${x.why}`)))),
-  h("p", { className: "quiet" }, t.pieces.some((x) => x.make === "buy") ? "Prices are rough and can change. Screws, glue, tools and shipping come on top." : "Counted with $20 for a kilo of filament and usual prices for board. Screws, glue and whole sheets come on top.")].filter(Boolean);
+  h("p", { className: "quiet" }, t.pieces.some((x) => x.make === "buy") ? "Prices are rough and can change. Screws, glue, tools and shipping come on top." : t.pieces.some((x) => x.make === "saw") ? "Prices are our own rough figures: $4 for a kilo of steel, $12 for aluminium. You buy whole bars and sheets, and screws and paint come on top." : "Counted with $20 for a kilo of filament and usual prices for board. Screws, glue and whole sheets come on top.")].filter(Boolean);
 }
 
 /** What nobody has shown yet. It comes before the checks, because no check can answer it. */
