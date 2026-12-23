@@ -17,7 +17,7 @@ The first is one of the drawings in [`things/`](../things), with your sizes. The
 4. Code builds the shapes, weighs them and looks for mistakes. What it finds goes back to the model, up to five times.
 5. What is still wrong is shown as failed. Then there is a drawing, but no file to make it from.
 
-Claude Sonnet took between 3 and 8 minutes for what we tried: a wheelchair ramp, a game console, a walking robot with four legs, a watch that shows your pulse, a balcony wind turbine and a receipt printer. All six passed the checks. None has been made.
+Claude Sonnet took between 3 and 14 minutes for what we tried: a wheelchair ramp, a game console, a walking robot with four legs, a watch that shows your pulse, a balcony wind turbine, a receipt printer and a remote controlled boat. All seven passed the checks. None has been made. The page says what is happening, and you can stop it. After 12 minutes it takes the best drawing it has instead of asking for another.
 
 The model never decides whether something works. Weights, prices and links of bought parts come from the list. When the list doesn't have them, the page says "estimate".
 

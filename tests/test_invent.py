@@ -108,3 +108,10 @@ def test_after_a_while_the_best_drawing_is_taken(monkeypatch):
     assert invent.draw("a box", Wish(), m).drawn.sizes[0].value == 100
     monkeypatch.setattr(invent, "ENOUGH", 720)
     assert invent.draw("a box", Wish(), model(wide, BOX)).drawn.sizes[0].value == 60
+
+
+def test_a_total_used_too_early_says_where_it_works():
+    """The boat needed another drawing for this, and "nothing is called" didn't say why."""
+    early = BOX | {"sizes": [BOX["sizes"][0], {"id": "sinks", "label": "Sinks", "value": "all_grams / w"}]}
+    thing = Thing.model_validate(early)
+    assert "in the `value` of a goal" in invent.wrong(thing, Wish(drawn=thing))[0]

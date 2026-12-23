@@ -55,7 +55,8 @@ def _go(n: ast.AST, known: Mapping[str, float]) -> float:
         return n.value
     if isinstance(n, ast.Name):
         if n.id not in known:
-            raise ValueError(f"nothing is called `{n.id}`")
+            late = n.id.startswith("all_")
+            raise ValueError(f"nothing is called `{n.id}`" + (" here: it is only known in the `value` of a goal, after everything is drawn" if late else ""))
         return known[n.id]
     if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.USub):
         return -_go(n.operand, known)
