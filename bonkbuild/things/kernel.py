@@ -68,6 +68,12 @@ class Native:
     def less(self, a: Any, b: Any) -> Any:
         return a - b
 
+    def common(self, a: Any, b: Any) -> Any:
+        return a ^ b
+
+    def flat(self, polys: list[Poly]) -> Any:
+        return self.X(polys)
+
     def tris(self, a: Any) -> Tri:
         m = a.to_mesh()
         return [tuple(map(float, v[:3])) for v in m.vert_properties.tolist()], [tuple(t) for t in m.tri_verts.tolist()]
@@ -139,6 +145,12 @@ class Browser:
 
     def less(self, a: Any, b: Any) -> Any:
         return self._(a.subtract(b))
+
+    def common(self, a: Any, b: Any) -> Any:
+        return self._(a.intersect(b))
+
+    def flat(self, polys: list[Poly]) -> Any:
+        return self._(self.X.new(self.js(polys)))
 
     def tris(self, a: Any) -> Tri:
         m = a.getMesh()

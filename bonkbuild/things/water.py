@@ -1,7 +1,7 @@
 """Does it float, upright and level, and what does it take to push it? Worked out from the drawn hull, not from a rule of thumb.
 
-The hull is cut into level slices from its keel up. What a slice keeps out of the water is the solid itself and every hollow with a floor under
-it. Adding slices until they weigh as much as the whole thing gives the waterline, and from there come the usual figures of a ship: where the
+The hull is cut into level slices from its keel up. What a slice keeps out of the water is the solid itself and every hollow the water can't get
+into. Adding slices until they weigh as much as the whole thing gives the waterline, and from there come the usual figures of a ship: where the
 buoyancy pushes, how it changes when it heels, and how long and wide the waterline is.
 
 Friction follows the ITTC 1957 line. What waves take is a coarse curve over the Froude number, so the drag can be off by half.
@@ -57,20 +57,6 @@ def _area(p: Poly) -> float:
     return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(p, [*p[1:], p[0]], strict=True)) / 2
 
 
-def _dry(k: Any, polys: list[Poly], below: list[Poly] | None) -> list[Poly]:
-    """The outlines that keep water out. A hollow is wet when water comes up into it from the slice below, through more than a hole for a shaft."""
-    out = [p for p in polys if _area(p) > 0]
-    under = below and _flat(k, below)
-    for p in polys:
-        if _area(p) < 0 and (not under or k.polys(k.grown(k.less(_flat(k, [p[::-1]]), under), -SHAFT / 2))):
-            out.append(p)
-    return out
-
-
-def _flat(k: Any, polys: list[Poly]) -> Any:
-    return k.slice(k.pull(polys, 1), 0.5)
-
-
 def _sum(polys: list[Poly]) -> tuple[float, float, float, float, float]:
     """Area, its two first moments and its two second moments, about the origin."""
     a = mx = my = ixx = iyy = 0.0
@@ -90,31 +76,91 @@ class _Sunk:
     z: float
     volume: float
     at: tuple[float, float, float]
-    plane: tuple[float, float, float, float, float]
+    plane: tuple[float, ...]
     polys: list[Poly]
     wet: float
 
 
+@dataclass
+class _Room:
+    """A part of a slice without material: the outside, or a hollow."""
+
+    core: Any  # without the outer SHAFT / 2 all around, so rooms that only a small hole joins are two
+    box: tuple[float, float, float, float]
+    outside: bool
+    sums: tuple[float, ...]
+    edge: float
+    outlines: list[Poly]
+
+
+def _rooms(k: Any, hull: Any, z: float, sea: Poly) -> list[_Room]:
+    polys = k.polys(k.grown(k.less(k.flat([sea]), k.slice(hull, z)), -SHAFT / 2))
+    out = []
+    for p in (p for p in polys if _area(p) > 0):
+        core = [p, *(q for q in polys if _area(q) < 0 and _within(q[0], p) and not any(_area(p) > _area(r) > 0 and _within(q[0], r) for r in polys))]
+        xs, ys = [x for x, _ in p], [y for _, y in p]
+        flat = k.flat(core)
+        all_ = k.polys(k.grown(flat, SHAFT / 2))
+        outside = min(xs) < min(x for x, _ in sea) + SHAFT
+        walls = [q for q in all_ if not outside or _area(q) < 0]
+        out.append(_Room(flat, (min(xs), min(ys), max(xs), max(ys)), outside, _sum(all_), sum(map(_round, walls)), all_))
+    return out
+
+
+def _round(p: Poly) -> float:
+    return sum(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 for a, b in zip(p, [*p[1:], p[0]], strict=True))
+
+
+def _within(at: tuple[float, float], p: Poly) -> bool:
+    x, y, odd = *at, False
+    for (x0, y0), (x1, y1) in zip(p, [*p[1:], p[0]], strict=True):
+        if (y0 > y) != (y1 > y) and x < x0 + (y - y0) / (y1 - y0) * (x1 - x0):
+            odd = not odd
+    return odd
+
+
+def _joined(k: Any, a: _Room, b: _Room) -> bool:
+    """One lies over the other, so water gets from one to the other."""
+    if any(a.box[i] > b.box[i + 2] or b.box[i] > a.box[i + 2] for i in (0, 1)):
+        return False
+    return sum(map(_area, k.polys(k.common(a.core, b.core)))) > 1
+
+
 def _sink(k: Any, hull: Any, volume: float) -> _Sunk | None:
-    """Puts it into the water until it has pushed away `volume`. None when all of it goes under."""
+    """Puts it into the water until it has pushed away `volume`. None when all of it goes under.
+
+    Slice by slice the water rises. It gets into a hollow from the outside or from another wet one, from above, below or the side, through
+    anything wider than SHAFT that is under water. A hollow that fills no longer carries, from its floor up, and it sinks deeper."""
     b = k.bounds(hull)
     dz = (b[5] - b[2]) / SLICES
-    below, v, m, wet, first = None, 0.0, [0.0, 0.0, 0.0], 0.0, 0.0
+    sea = [(b[0] - 50, b[1] - 50), (b[3] + 50, b[1] - 50), (b[3] + 50, b[4] + 50), (b[0] - 50, b[4] + 50)]
+    full, rooms, wet, ways = _sum([sea]), [], [], []  # ways: from a room of one slice to one of the slice above it
     for i in range(SLICES):
-        z = b[2] + dz * (i + 0.5)
-        polys = _dry(k, k.polys(k.slice(hull, z)), below)
-        s = _sum(polys)
-        edge = sum(((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2) ** 0.5 for o in polys for p, q in zip(o, [*o[1:], o[0]], strict=True))
-        wet += max(0.0, s[0] - first)  # the bottom, as far as it faces down
-        first = max(first, s[0])
-        part = min(1.0, (volume - v) / (s[0] * dz)) if s[0] > 0 else 1.0
-        now = s[0] * dz * part
-        v += now
-        m = [m[0] + s[1] * dz * part, m[1] + s[2] * dz * part, m[2] + now * (z - dz / 2 + dz * part / 2)]
-        wet += edge * dz * part
-        if v >= volume * (1 - 1e-9) and s[0] > 0:
-            return _Sunk(z - dz / 2 + dz * part, v, (m[0] / v, m[1] / v, m[2] / v), s, polys, wet)
-        below = polys
+        rooms.append(_rooms(k, hull, b[2] + dz * (i + 0.5), sea))
+        wet.append({n for n, r in enumerate(rooms[i]) if r.outside or i == 0})  # below the first slice there is only water
+        ways.append([(n, m) for n, r in enumerate(rooms[i - 1] if i else []) for m, q in enumerate(rooms[i])
+                     if not (r.outside and q.outside) and _joined(k, r, q)])  # fmt: skip
+        new = True
+        while new:
+            new = False
+            for j in range(1, i + 1):
+                for n, m in ways[j]:
+                    if (n in wet[j - 1]) != (m in wet[j]):
+                        wet[j - 1].add(n)
+                        wet[j].add(m)
+                        new = True
+        sums = [tuple(f - sum(rooms[j][n].sums[q] for n in wet[j]) for q, f in enumerate(full)) for j in range(i + 1)]
+        under = sum(s[0] for s in sums[:i]) * dz
+        if sums[i][0] <= 0 or under + sums[i][0] * dz < volume * (1 - 1e-9):
+            continue
+        part = min(1.0, max(0.0, (volume - under) / (sums[i][0] * dz)))
+        thick = [*[dz] * i, dz * part]
+        v = sum(s[0] * h for s, h in zip(sums, thick, strict=True))
+        m = [sum(s[q] * h for s, h in zip(sums, thick, strict=True)) for q in (1, 2)]
+        up = sum(s[0] * h * (b[2] + dz * j + h / 2) for j, (s, h) in enumerate(zip(sums, thick, strict=True)))
+        skin = sum(sum(rooms[j][n].edge for n in wet[j]) * h for j, h in enumerate(thick)) + max(s[0] for s in sums)  # its sides, and its bottom
+        polys = [p[::-1] for n in wet[i] for p in rooms[i][n].outlines if not (rooms[i][n].outside and _area(p) > 0)]
+        return _Sunk(b[2] + dz * (i + part), v, (m[0] / v, m[1] / v, up / v), sums[i], polys, skin)
     return None
 
 

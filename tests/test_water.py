@@ -6,7 +6,7 @@ import pytest
 
 from bonkbuild.things import water
 from bonkbuild.things.judge import work
-from bonkbuild.things.kernel import engine
+from bonkbuild.things.kernel import circle, engine
 from bonkbuild.things.model import Wish
 
 LONG, WIDE, HIGH = 400, 120, 60
@@ -60,6 +60,33 @@ def test_what_makes_it_unsafe():
     assert water.floats(k, tray(k, hole=20), grams, (0, 0, 10)) is None  # water comes up through the floor and fills it
     assert water.floats(k, tray(k, hole=5), grams, (0, 0, 10)).draft == pytest.approx(20, rel=0.01)  # for a shaft, and sealed
     assert water.floats(k, box(k, LONG, WIDE, HIGH), grams, (0, 0, 20), salt=True).draft < 19.6
+    k.done()
+
+
+def walled(k, hole, high):
+    """The tray with a round hole through its end wall, as for a propeller shaft."""
+    return k.cut(tray(k), [k.put(k.pull([circle(hole)], 20), (0, 90, 0), (LONG / 2 - 10, 0, high))])
+
+
+def test_a_hole_in_the_side_only_floods_when_it_is_open_and_under_water():
+    k = engine()
+    grams = LONG * WIDE * 20 * water.FRESH
+    dry = water.floats(k, tray(k), grams, (10, 0, 20))
+    shaft = water.floats(k, walled(k, 8, 12), grams, (10, 0, 20))  # the tube in it is glued in
+    assert (shaft.draft, shaft.gm, shaft.trim) == pytest.approx((dry.draft, dry.gm, dry.trim), rel=0.02)
+    assert water.floats(k, walled(k, 20, 14), grams, (0, 0, 20)) is None  # an open port under water: it fills and sinks
+    assert water.floats(k, walled(k, 16, 45), grams, (0, 0, 20)).draft == pytest.approx(20, rel=0.01)  # the same well above the water does nothing
+    k.done()
+
+
+def test_one_flooded_room_does_not_flood_the_next():
+    k = engine()
+    two = k.join([walled(k, 20, 14), box(k, 4, WIDE, HIGH)])  # a wall in the middle, and a port in the +x end
+    volume = LONG * WIDE * 20
+    f = water.floats(k, two, volume * water.FRESH, (0, 0, 20))
+    half, walls = LONG / 2 * WIDE, (LONG + WIDE) * 3  # the full half carries only with its floor of 3 mm and its walls
+    assert f.draft == pytest.approx((volume - 3 * half) / (half + walls), rel=0.02)
+    assert f.off[0] > 70  # and what carries it is far from its middle
     k.done()
 
 
