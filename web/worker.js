@@ -3,11 +3,12 @@ import Manifold from "./vendor/manifold/manifold.js";
 import { loadPyodide } from "./vendor/pyodide/pyodide.mjs";
 
 const WHEELS = ["typing-extensions", "annotated-types", "typing-inspection", "pydantic-core", "pydantic", "pyyaml"];
-let handle;
+const LISTS = ["standards", "jlc", "pololu", "gobilda", "tmotor", "dynamixel", "apc"];
+let handle, py, lists;
 
 async function start() {
   postMessage({ stage: "Loading the engine, about 15 MB the first time" });
-  const py = await loadPyodide({ indexURL: new URL("./vendor/pyodide/", import.meta.url).href });
+  py = await loadPyodide({ indexURL: new URL("./vendor/pyodide/", import.meta.url).href });
   await py.loadPackage(WHEELS, { messageCallback: () => {} });
   postMessage({ stage: "Loading the parts" });
   globalThis.manifold = await Manifold(); // what draws and measures shapes. bonkbuild/things/kernel.py looks for it here
@@ -19,8 +20,19 @@ async function start() {
   postMessage({ ready: true });
 }
 
+/** The big list of parts, about 2 MB. Only fetched when somebody searches it. */
+async function library() {
+  postMessage({ stage: "Loading the list of parts" });
+  py.FS.mkdirTree("/engine/bonkbuild/_data/library");
+  await Promise.all(LISTS.map(async (id) => {
+    const r = await fetch(new URL(`./library/${id}.jsonl`, import.meta.url));
+    if (r.ok) py.FS.writeFile(`/engine/bonkbuild/_data/library/${id}.jsonl`, new Uint8Array(await r.arrayBuffer()));
+  }));
+}
+
 const started = start().catch((e) => postMessage({ failed: String(e.message || e) }));
 onmessage = async ({ data }) => {
   await started;
+  if (handle && data.req.startsWith('{"op":"find"')) await (lists ??= library().catch(() => { lists = null; }));
   if (handle) postMessage({ id: data.id, reply: handle(data.req) });
 };

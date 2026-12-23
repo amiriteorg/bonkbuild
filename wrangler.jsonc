@@ -4,7 +4,7 @@
   "account_id": "0f555f1dabb5cf4e16b44d5843d2a8e5",
   "compatibility_date": "2026-12-01",
   "main": "scripts/worker.js",
-  "assets": { "directory": "./web", "not_found_handling": "404-page", "binding": "ASSETS", "run_worker_first": ["/", "/index.html"] },
+  "assets": { "directory": "./web", "not_found_handling": "404-page", "binding": "ASSETS", "run_worker_first": ["/", "/index.html", "/library/*"] },
   "workers_dev": false,
   "preview_urls": false,
   "routes": [

@@ -94,6 +94,14 @@ def engine() -> None:
             z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), p.read_bytes(), zipfile.ZIP_DEFLATED)
 
 
+def library() -> None:
+    """The lists of parts, for when the newest ones can't be fetched."""
+    out = WEB / "library"
+    out.mkdir(exist_ok=True)
+    for p in (ROOT / "library").glob("*.jsonl"):
+        (out / p.name).write_bytes(p.read_bytes())
+
+
 def example() -> None:
     sys.path.insert(0, str(ROOT))
     from bonkbuild.api import handle
@@ -114,6 +122,7 @@ if __name__ == "__main__":
         pyodide()
         manifold()
         engine()
+        library()
         example()
         size = sum(p.stat().st_size for p in WEB.rglob("*") if p.is_file())
         print(f"web/ is ready to host, {size / 1e6:.1f} MB")

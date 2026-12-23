@@ -38,12 +38,29 @@ export async function readers(root, h, goal, changed) {
   }
 }
 
+function there(h, goal) {
+  const a = h("a", { href: "http://127.0.0.1:8787/", onclick: () => { a.href = `http://127.0.0.1:8787/#goal=${encodeURIComponent(goal())}`; } }, "open this page there");
+  return a;
+}
+
 function hosted(h, goal) {
-  const there = h("a", { href: "http://127.0.0.1:8787/", onclick: () => { there.href = `http://127.0.0.1:8787/#goal=${encodeURIComponent(goal())}`; } }, "open this page there");
   return h("details", { className: "plan" }, h("summary", {}, "Use your Claude or ChatGPT plan"),
     h("p", {}, "Your plan works where you are signed in: in Claude Code or Codex on your own computer. Run Bonkbuild there. It needs ", h("a", { href: "https://docs.astral.sh/uv/", target: "_blank", rel: "noopener noreferrer" }, "uv"), "."),
     h("pre", {}, RUN),
-    h("p", {}, "Then ", there, " and choose who reads your goal. An API key, such as one from DeepSeek, and models in Ollama work there too."));
+    h("p", {}, "Then ", there(h, goal), " and choose who reads your goal. An API key, such as one from DeepSeek, and models in Ollama work there too."));
+}
+
+/** The model that can search the web, when there is one here. */
+export const searcher = () => models.find((m) => m.web && !m.lacks);
+
+/** For what nobody has drawn yet: who can draw it. */
+export function drawers(h, goal, go) {
+  const can = models.filter((m) => m.id && !m.lacks), select = document.getElementById("reader");
+  if (reader()) return [h("p", {}, "Say more about what it should do, how big it is and what it may cost, and build it again.")];
+  if (!select) return [h("p", {}, "Your Claude or ChatGPT plan can draw it, from real parts, and Bonkbuild checks the sums. That runs on your own computer:"), h("pre", {}, RUN), h("p", { className: "quiet" }, "Then ", there(h, goal), ". Your goal comes along.")];
+  if (!can.length) return [h("p", {}, "A language model can draw it. Choose one under “Who reads it”.")];
+  return [h("p", {}, "A language model can draw it, from real parts, and Bonkbuild checks the sums. That takes a few minutes:"),
+    ...can.slice(0, 3).map((m) => h("button", { type: "button", onclick: () => { select.value = m.id; select.dispatchEvent(new Event("change")); go(); } }, `Draw it with ${m.label.split(",")[0]}`))];
 }
 
 /** The little Markdown a model writes, as elements. Everything else stays text. */

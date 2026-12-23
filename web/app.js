@@ -1,6 +1,7 @@
 import { design } from "./design.js";
 import { call, warm } from "./engine.js";
-import { prose, reader, readers } from "./reader.js";
+import { library } from "./library.js";
+import { drawers, prose, reader, readers } from "./reader.js";
 import { editor } from "./system.js";
 import * as thing from "./thing.js";
 
@@ -131,7 +132,7 @@ function render() {
   const bad = b.checks.filter((x) => x.requirement && (x.status === "FAIL" || x.status === "UNKNOWN"));
   const watch = b.checks.filter((x) => x.status === "WARN").length;
   const { beyond, unread = [] } = state.spec, t = b.thing, some = b.bom.length || t;
-  $("verdict").textContent = t ? thing.headline(b, listed) : beyond ? `We can’t build ${beyond} yet` : b.status === "FEASIBLE" ? `This can be built${state.spec.missing.length ? `, but without ${listed(state.spec.missing.map(soft))}` : ""}` : b.bom.length ? `Not quite: ${listed(bad.map((x) => WHY[x.id] ?? (x.id.startsWith("need_") ? `${soft(x.label)} isn’t enough` : `no ${soft(x.label)}`)))}` : b.summary;
+  $("verdict").textContent = t ? thing.headline(b, listed) : beyond ? `Nobody has drawn ${beyond} yet` : b.status === "FEASIBLE" ? `This can be built${state.spec.missing.length ? `, but without ${listed(state.spec.missing.map(soft))}` : ""}` : b.bom.length ? `Not quite: ${listed(bad.map((x) => WHY[x.id] ?? (x.id.startsWith("need_") ? `${soft(x.label)} isn’t enough` : `no ${soft(x.label)}`)))}` : b.summary;
   const look = b.status === "FEASIBLE" && watch ? h("button", { type: "button", className: "link", onclick: () => show("checks") }, `${watch} ${watch > 1 ? "things" : "thing"} to ${t ? "look at" : "check while building"}`) : "";
   $("machine").replaceChildren(...(t ? [h("b", {}, b.name), ". ", ...bad.length || b.status !== "FEASIBLE" ? [b.checks.filter((x) => x.status === "FAIL").map((x) => x.detail).join(" "), " "] : [], t.open.length ? h("button", { type: "button", className: "link", onclick: () => show("checks") }, `${t.open.length} open question${t.open.length > 1 ? "s" : ""}`) : "", look, h("button", { type: "button", className: "link", onclick: (e) => copy(e.target) }, "Copy link")].filter(Boolean) : b.bom.length ? [beyond ? "Only this part of it: " : "", h("b", {}, b.name), b.status === "FEASIBLE" ? ". " : ` comes closest. ${bad.map((x) => x.detail).join(" ")} `,
     look,
@@ -139,18 +140,20 @@ function render() {
   $("tab-checks").textContent = b.checks.length && watch + bad.length ? `Checks ${watch + bad.length}` : "Checks"; $("tab-others").hidden = state.builds.length < 2; $("bench").hidden = !b.key.length; $("result").classList.toggle("none", !b.key.length); $("tab-design").hidden = b.vehicle_type === "system" || b.vehicle_type === "object"; $("tab-wiring").textContent = t ? "Drawing" : "Wiring"; $("tab-parts").textContent = t ? "Pieces" : "Parts"; $("tab-build").textContent = t?.plan.length ? "Plan" : "Build";
   if (document.querySelector("[role=tab][aria-selected=true]").hidden) show("parts");
   document.title = some ? `${b.name}. Bonkbuild` : "Bonkbuild"; step = -1; stop();
-  $("fixes").replaceChildren(...(b.relaxations.length ? [h("p", {}, "Change one of these and it works:"), ...b.relaxations.map((r) => h("button", { type: "button", title: r.build_name, onclick: () => change((s) => { for (const [k, v] of Object.entries(r.changes)) (k in s.constraints ? s.constraints : s)[k] = v; }) }, r.text))] : some || beyond || state.spec.functions.length ? [] : lost()));
+  $("fixes").replaceChildren(...(b.relaxations.length ? [h("p", {}, "Change one of these and it works:"), ...b.relaxations.map((r) => h("button", { type: "button", title: r.build_name, onclick: () => change((s) => { for (const [k, v] of Object.entries(r.changes)) (k in s.constraints ? s.constraints : s)[k] = v; }) }, r.text))] : t || !(beyond || !some && !state.spec.functions.length) ? [] : lost(beyond)));
   numbers(p, new Set(bad.map((x) => x.requirement)));
   renderParts(b); renderChecks(b); renderOthers(); renderFiles();
   state.drawn = draw(b);
   design($("designBody"), h, { spec: state.spec, build: b, onDone: (d) => { if (b !== state.builds[state.at]) return; numbers(d?.physics ?? p, new Set()); state.drawn = draw(b, d); } }).catch((e) => $("designBody").replaceChildren(h("p", { className: "quiet" }, e.message)));
 }
 
-/** Nothing came of it: what there is to start from. */
-function lost() {
+/** Nobody has drawn it: a language model can, and there is something to start from. */
+function lost(beyond) {
+  const help = drawers(h, () => $("goal").value.trim(), () => $("goalForm").requestSubmit());
+  if (beyond) return help;
   const some = ["Bookshelf", "Box with a lid", "Phone", "Pair of gears", "Plant pot with a saucer", "Stool", "Wall hook"];
   call({ op: "things" }, () => {}).then(({ things }) => { ready = things; const row = $("fixes").querySelector("span"); row?.replaceChildren(...things.filter((x) => some.includes(x.name)).map((x) => h("button", { type: "button", onclick: () => { state.edited = true; solve({ spec: { vehicle_type: "object", object: { ready: x.id } } }); } }, x.name))); }).catch(() => {});
-  return [h("p", {}, "Start from something that is drawn already, or let your Claude or ChatGPT plan draw it. That works on your own computer, see “Use your Claude or ChatGPT plan”."), h("span", { className: "row" })];
+  return [...help, h("p", {}, "Or start from something that is drawn already:"), h("span", { className: "row" })];
 }
 
 function numbers(p, miss) {
@@ -280,7 +283,7 @@ let drawing = null;
 function renderFiles() {
   const b = state.builds[state.at], f = state.files;
   if (!f) { $("filesBody").replaceChildren(h("p", { className: "quiet" }, "Writing the files")); $("wiringBody").replaceChildren(h("p", { className: "quiet" }, "Drawing the wiring")); return; }
-  $("filesBody").replaceChildren(h("ul", { className: "files" }, Object.keys(f).map((n) => h("li", {}, h("button", { type: "button", onclick: () => save(n, f[n]) }, n), h("p", {}, (b.thing && thing.about(n)) ?? ABOUT[n] ?? ""))), b.key.length ? h("li", {}, h("button", { type: "button", id: "glb", onclick: async () => { await state.drawn; if (view?.items.length) save("machine.glb", await view.save(), "model/gltf-binary"); } }, "machine.glb"), h("p", {}, "The 3D model, for Blender and most viewers")) : ""), Object.keys(f).length ? h("button", { type: "button", onclick: () => save("bonkbuild.zip", zip(f), "application/zip") }, "Download all") : "");
+  $("filesBody").replaceChildren(b.thing && b.status !== "FEASIBLE" ? h("p", { className: "quiet" }, "The files to print, saw or order it come when every check passes.") : "", h("ul", { className: "files" }, Object.keys(f).map((n) => h("li", {}, h("button", { type: "button", onclick: () => save(n, f[n]) }, n), h("p", {}, (b.thing && thing.about(n)) ?? ABOUT[n] ?? ""))), b.key.length ? h("li", {}, h("button", { type: "button", id: "glb", onclick: async () => { await state.drawn; if (view?.items.length) save("machine.glb", await view.save(), "model/gltf-binary"); } }, "machine.glb"), h("p", {}, "The 3D model, for Blender and most viewers")) : ""), Object.keys(f).length ? h("button", { type: "button", onclick: () => save("bonkbuild.zip", zip(f), "application/zip") }, "Download all") : "");
   if (b.thing) return sheets(f, b);
   if (drawing) URL.revokeObjectURL(drawing);
   drawing = f["wiring.svg"] ? URL.createObjectURL(new Blob([f["wiring.svg"]], { type: "image/svg+xml" })) : null;
@@ -323,7 +326,8 @@ async function ask(goal, keep = false) {
   if (!model) return solve({ goal }, keep);
   let spec, trouble;
   busy(true); view?.think(); say(`${model.label.split(",")[0]} is reading your goal`);
-  try { ({ spec } = await call({ op: "read", goal, model: model.id })); } catch (e) { trouble = e.message; }
+  const later = setTimeout(() => { if (mine === turn) say(`${model.label.split(",")[0]} is drawing it. Something new takes a few minutes, because it corrects what the checks find.`); }, 40000);
+  try { ({ spec } = await call({ op: "read", goal, model: model.id })); } catch (e) { trouble = e.message; } finally { clearTimeout(later); }
   if (mine !== turn) return true;
   state.edited = !!spec; // the address then holds what the model understood, so the link shows the same machine without asking it again
   const ok = await solve(spec ? { spec } : { goal });
@@ -344,6 +348,12 @@ function show(id, focus = false) {
   if (!roomy.matches && $("status").textContent) $("bench").scrollIntoView(); // stacked: machine on top, the new tab under it
 }
 tabs.forEach((t) => t.addEventListener("click", () => show(t.id.slice(4))));
+
+let parts = null;
+$("library").addEventListener("click", () => {
+  parts ??= library(h, (x) => { $("goal").value = `${$("goal").value.trim().replace(/[.,]?$/, "")}, with the ${x.name}`.replace(/^, with/, "Something with"); $("goal").focus(); });
+  parts.open();
+});
 
 /** With the details away the machine has the whole window. */
 function fold(away) { $("result").classList.toggle("alone", away); $("fold").textContent = away ? "Show details" : "Hide details"; $("fold").setAttribute("aria-expanded", !away); }

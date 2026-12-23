@@ -16,7 +16,7 @@ export function why(c) {
 
 export const headline = (b, listed) => {
   const bad = [...new Set(b.checks.filter((c) => c.status === "FAIL").map(why))];
-  return bad.length ? `Not quite: ${listed(bad.slice(0, 3))}` : b.thing.new ? "New. The sums work out, but nobody has built it" : "This can be made";
+  return bad.length ? `Not quite: ${listed(bad.slice(0, 3))}` : b.thing.new ? "New. The sums work out, but nobody has built it" : b.thing.drawn ? "The sums work out. Nobody has built this one yet" : "This can be made";
 };
 
 /** The numbers under the picture. */
