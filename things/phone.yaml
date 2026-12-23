@@ -1,0 +1,171 @@
+# Module sizes and prices were read on 2026-12-23: Raspberry Pi CM5 datasheet and product page, Waveshare 6.25inch DSI LCD (B) and EG25-G mPCIe,
+# Electrokit LiPo 5000 mAh, Raspberry Pi Camera Module 3. Everything under `slim` and every "our estimate" is ours. docs/THINGS.md has the links.
+words: '(?:^ |\b(?:want|need|like|build|make|design|invent|create|give)(?: me| us)? )(?:(?:a|an|my|own|the|new|simple|small|thin|slim|cheap|open|linux|better|little|repairable|modular|big|custom|perfect|\d+(?:[.,]\d+)?[ -]?(?:inch(?:es)?|in|mah|"))[ ,]+)*(?:smart|mobile |cell ?)?phone\b(?![- ](?:stand|holder|dock|rest|cradle|case|cover|charger|charging|mount|app|control\w*|lamp|booth|number|call|cable|stick|tripod|speaker))'
+ignore: '\bcameras?\b|\bscreen\b|\bdisplay\b|\btouch ?screen\b|\bbatter(?:y|ies)\b|\bspeakers?\b|\bwi-?fi\b|\bbluetooth\b|\bmicrophones?\b|\bspecs?\b|\blte\b|\b4g\b|\busb(?:-c)?\b|\bcharg\w+\b|\bcalls?\b|\blinux\b|\bopen[- ]source\b|\brepairable\b|\bmodular\b|\bslim\b|\bthin\b'
+tell:
+  - ['\b5g\b', 'The modem here is for 4G. We have not looked at 5G modules yet.']
+  - ['water ?proof|water ?resistant|\bip6\d\b', 'It is not waterproof. A printed body with a glued screen lets water in.']
+  - ['\bandroid\b|\bios\b|\biphone\b', 'It runs Linux. iOS only comes on Apple’s own phones, and we have not checked Android on this computer.']
+  - ['\bfold\w*|\bflip\b', 'It does not fold. We have not found a folding screen that you can buy, and have not checked one.']
+  - ['\b\d+ ?(?:gb|tb)\b|\bram\b|\bstorage\b', 'Memory is chosen with the computer module. It is not checked here.']
+thing:
+  name: Phone
+  new: true
+  stands: false
+  about: A phone is a computer, a radio, a screen and a battery that share one flat space. From modules you can build one at home, but it gets thick. A thin one needs a board of its own.
+  sizes:
+    - {id: inch, label: Screen, value: 6.25, min: 4, max: 8, unit: in, say: 'screen|display|inch|large|big', why: 'The module we took the measures from has 6.25 inches. Other sizes are scaled from it, so you still have to find that screen.'}
+    - {id: mah, label: Battery, value: 5000, min: 1000, max: 12000, unit: mAh, say: 'batter', why: Twice the capacity is twice as thick at the same length and width.}
+    - {id: cams, label: Cameras, value: 1, min: 0, max: 4, unit: '', whole: true, say: 'cameras?|lenses', why: A camera module is the second thickest part after the battery.}
+    - {id: slim, label: Own circuit board, value: 0, min: 0, max: 1, unit: '', whole: true, turn_on: '\bslim\b|(?:own|custom) (?:circuit |main )?(?:board|pcb)|like (?:an? )?(?:iphone|pixel|galaxy)', why: 'Off: bought modules on a simple board, which you can build yourself. On: every chip on one board and a flat battery, which takes a factory. Then all numbers are our estimates.'}
+    - {id: most, label: Thickness at most, value: 18, min: 5, max: 40, say: 'thin|thick|slim|deep', why: 'Phones in shops have 7 to 9 mm.'}
+    - {id: hours, label: Screen on for at least, value: 3, min: 0.5, max: 48, unit: h, say: 'last|run|batter|screen|use', why: 'From one charge, with the screen on and little to compute.'}
+    - {id: watt, label: Uses with the screen on, value: '1.6 if slim else 4.1', unit: W, result: true, why: 'Modules: 2.0 W for the computer at rest, 2.0 W for the screen and 0.1 W for the modem, from their makers. Own board: 1.6 W is our estimate for a chip made for phones.'}
+    - {id: pw, label: Screen width, value: '74.7 * inch / 6.25', result: true, hide: true}
+    - {id: pl, label: Screen length, value: '159.18 * inch / 6.25', result: true, hide: true}
+    - {id: iw, label: Inside width, value: 'pw - 2.6', result: true, hide: true}
+    - {id: il, label: Inside length, value: 'pl - 2.8', result: true, hide: true}
+    - {id: back, label: Back wall, value: '0.9 if slim else 1.6', result: true, hide: true}
+    - {id: st, label: Screen thickness, value: '1.9 if slim else 5.29', result: true, hide: true}
+    - {id: bl, label: Board length, value: '40 if slim else 72', result: true, hide: true}
+    - {id: cz, label: Camera zone, value: '12 if slim else 24', result: true, hide: true}
+    - {id: aw, label: Battery width, value: 'iw - 1 if slim else 67.4', result: true, hide: true}
+    - {id: al, label: Battery length, value: 'max(10, il - bl - cz - 2.4) if slim else 54.6', result: true, hide: true}
+    - {id: at, label: Battery thickness, value: 'mah * 3.85 / 0.65 / (aw * al) if slim else 10.1 * mah / 5000', result: true, why: 'Modules: the measured 5000 mAh cell, scaled. Own board: 0.65 Wh per cm³, our estimate for a flat phone cell.'}
+    - {id: ch, label: Camera depth, value: '5.4 if slim else 11.5', result: true, hide: true}
+    - {id: layer, label: Room behind the screen, value: 'max(at + 0.2, (2.6 if slim else 6.4), (ch + 0.3 - back) if cams > 0 else 0)', result: true, why: 'The thickest of battery, boards and camera.'}
+    - {id: thick, label: Body thickness, value: 'back + layer + 0.4 + st', result: true, hide: true}
+  pieces:
+    - id: body
+      label: Body
+      make: print
+      material: petg
+      look: black
+      shapes:
+        - {kind: box, size: ['pw + 4.2', 'pl + 4.2', thick], round: 9}
+        - {do: cut, kind: box, size: [iw, il, thick], at: [0, 0, back], round: 1.5}
+        - {do: cut, kind: box, size: ['pw + 0.6', 'pl + 0.6', thick], at: [0, 0, 'back + layer + 0.4'], round: 7}
+        - {do: cut, kind: cylinder, d: '7 if slim else 9', h: 'back + 2', at: ['iw / 2 - (6.5 if slim else 13)', 'il / 2 - 0.5 - cz / 2', -1], n: cams, step: ['-12 if slim else -25.5', 0, 0]}
+        - {do: cut, kind: box, size: [9.6, 12, 3.6], round: 1.7, at: ['iw / 2 - 11', '-pl / 2 - 2', 'back + (0.5 if slim else 1.2)'], when: '1 - slim'}
+        - {do: cut, kind: box, size: [9.6, 12, 3.4], round: 1.6, at: [0, '-pl / 2 - 2', 'back + 0.4'], when: slim}
+      note: 'Print it with the screen side up. A thin phone gets a body of milled aluminium instead, this one is to try the size in your hand.'
+    - id: screen
+      label: Screen with touch
+      make: buy
+      look: glass
+      grams: '30 * inch / 6.25 if slim else 95'
+      usd: '45 if slim else 59.99'
+      shapes: [{kind: box, size: [pw, pl, st], round: 6}]
+      at: [[0, 0, 'back + layer + 0.4', 0, 0, 0]]
+      inside: body
+      note: 'Waveshare 6.25inch DSI LCD (B), 720 × 1560. Its weight is our estimate.'
+      url: https://www.waveshare.com/6.25inch-dsi-lcd-b.htm
+    - id: board
+      label: Main board
+      make: board
+      grams: '14 if slim else 16'
+      usd: '140 if slim else 40'
+      shapes:
+        - {kind: box, size: ['iw - 1', bl, 0.8], round: 2}
+        - {kind: box, size: [16, 16, 1.4], at: [-14, 4, 0.8], when: slim}
+        - {kind: box, size: [14, 12, 1.2], at: [8, 6, 0.8], when: slim}
+        - {kind: box, size: [12, 11, 1.1], at: [24, 4, 0.8], when: slim}
+      at: [[0, 'bl / 2 - il / 2 + 0.5', 'back + 0.1', 0, 0, 0]]
+      inside: body
+      note: 'It joins the modules: charger, 5 V converter, sockets for the computer and the modem, SIM card, screen and camera, USB-C. The KiCad file has its outline, the circuit is still to be drawn. Its price is our guess.'
+    - id: computer
+      label: Computer module
+      make: buy
+      look: green
+      n: 1 - slim
+      grams: 12
+      usd: 72.5
+      shapes: [{kind: box, size: [55, 40, 1.24]}, {kind: box, size: [55, 40, 1.6], at: [0, 0, 1.24]}, {kind: box, size: [16, 16, 2.1], at: [-6, 2, 2.84]}, {kind: box, size: [14, 10, 1.4], at: [14, 4, 2.84]}]
+      at: [['28.2 - iw / 2', 'bl - 20.5 - il / 2', 'back + 0.95', 0, 0, 0]]
+      inside: body
+      note: 'Raspberry Pi Compute Module 5 with Wi-Fi and Bluetooth, 55 × 40 mm, 4.94 mm high on its connectors. Its weight is our estimate.'
+      url: https://www.raspberrypi.com/products/compute-module-5/
+    - id: modem
+      label: Modem
+      make: buy
+      look: blue
+      n: 1 - slim
+      grams: 10
+      usd: 79.99
+      shapes: [{kind: box, size: [51, 30, 1], at: [0, 0, 1.5]}, {kind: box, size: [32, 26, 2.4], at: [3, 0, 2.5]}]
+      at: [['26.2 - iw / 2', '16.2 - il / 2', 'back + 0.95', 0, 0, 0]]
+      inside: body
+      note: 'EG25-G on a mini PCIe card, 51 × 30 × 4.9 mm, 4G. Order the variant that can make voice calls. Its weight is our estimate.'
+      url: https://www.waveshare.com/eg25-g-mpcie.htm
+    - id: battery
+      label: Battery
+      make: buy
+      look: gray
+      grams: '19.25 * mah / 5000 / 0.27 if slim else 83 * mah / 5000'
+      usd: '15 if slim else 24 * mah / 5000'
+      shapes: [{kind: box, size: [aw, al, at], round: 2}]
+      at: [[0, 'bl + 1.2 + al / 2 - il / 2', 'back + 0.1', 0, 0, 0]]
+      inside: body
+      note: 'Measures of a 5000 mAh cell with its own protection circuit, 67.4 × 54.6 × 10.1 mm. The price in dollars is our guess.'
+      url: https://www.electrokit.com/en/battery-lipo-3.7v-5000mah-jst-ph
+    - id: camera
+      label: Camera
+      make: buy
+      look: black
+      grams: '1 if slim else 4'
+      usd: '20 if slim else 25'
+      n: cams
+      shapes:
+        - {kind: cylinder, d: '6 if slim else 8', h: ch}
+        - {kind: box, size: ['10 if slim else 25', '10 if slim else 24', 3], at: [0, 0, 'ch - 3']}
+      at: [['iw / 2 - (6.5 if slim else 13)', 'il / 2 - 0.5 - cz / 2', 0.2, 0, 0, 0]]
+      step: ['-12 if slim else -25.5', 0, 0]
+      inside: body
+      note: Raspberry Pi Camera Module 3, 25 × 24 × 11.5 mm.
+      url: https://www.raspberrypi.com/products/camera-module-3/
+    - id: speaker
+      label: Speaker
+      make: buy
+      look: metal
+      grams: 2
+      usd: 2
+      n: 1 - slim
+      shapes: [{kind: box, size: [11, 15, 3.5], round: 1.5}]
+      at: [['iw / 2 - 7', 'bl - 12 - il / 2', 'back + 1', 0, 0, 0]]
+      inside: body
+      note: 'Any small 8 Ω speaker of about 15 × 11 × 3.5 mm. Size and price are typical, not from one maker.'
+  goals:
+    - {label: Thickness, value: all_high, at_most: most, unit: mm, why: 'Back wall, the thickest part inside, some air and the screen on top of each other.'}
+    - {label: Screen on, value: 'mah * (3.85 if slim else 3.7) / 1000 * 0.85 / watt', at_least: hours, unit: h, why: 'Energy in the battery, less 15 % lost in the converters, divided by what it uses. Films, games and bad reception use more.'}
+    - {label: Warm to the touch, value: '25 + watt / (2 * all_long * all_wide / 1000000 * 10)', at_most: 43, unit: °C, why: 'In a room of 25 °C, with the heat leaving through both faces at 10 W per m² and degree. Above about 43 °C it is unpleasant to hold.'}
+  open:
+    - {what: 'Under full load the modules use more than 6 W, and by the same sum the body then gets hotter than 43 °C.', test: 'Run a film and a call for 30 minutes and measure the back. If it is above 43 °C, limit how fast the computer may run.', when: 1 - slim}
+    - {what: 'Whether Linux with a phone interface runs well on this computer with this screen, this camera and this modem.', test: 'Put all of it on the table with ordinary cables before you order any board. Calling, texting, touch and camera must work there.', when: 1 - slim}
+    - {what: 'How long it lasts in your pocket. This computer has no deep sleep like a phone, so expect hours and not days.', test: Leave it on with the screen off and note when it dies.}
+    - {what: 'Whether the antennas work this close to a battery and a hand.', test: 'Ask the modem for its signal strength inside the body and lying free in the same place. More than 6 dB worse means the antenna must move.'}
+    - {kind: danger, what: 'A lithium battery in a body of plastic. A sharp edge, a short circuit or wrong charging can set it on fire.', test: 'Use a cell with its own protection circuit, leave 0.5 mm of air around it, and charge the first times on a stone floor while you watch and measure its temperature.'}
+    - {kind: law, what: 'Transmitting in a mobile network needs approval. The modem has one, but it only counts with a fitting antenna, and the finished phone needs its own before you sell or give away even one: FCC in the USA, CE in Europe.', test: Ask the modem’s maker for its approval papers and what they demand of the antenna. Ask a test lab for a quote before you plan to sell.}
+    - {kind: maker, what: 'An own board with a phone chip, a flat cell and a glued screen. Chip makers and battery factories sell these in thousands, with a contract. The price here is our guess for the parts of one phone out of thousands. The first one costs far more, because somebody has to develop it.', test: 'Write to a design house with these numbers and ask for a quote for 1, 100 and 5000 pieces.', when: slim}
+  plan:
+    - {title: Everything on the table, text: 'Buy the computer module with its developer board, the screen, the modem on a USB adapter and the camera. Connect them with cables and get calls, texts and the camera working.', shows: Whether the software is good enough to go on. This costs little and answers the most.}
+    - {title: Measure the power, text: 'Put a meter between the supply and the computer. Note the watts with the screen on, off, in a call and in a film.', shows: 'The real running time, instead of our sum.'}
+    - {title: The size in your hand, text: 'Print the body, put a glued stack of cardboard and coins of the right weight in it and carry it for a week.', shows: Whether you want a phone this thick at all.}
+    - {title: The main board, text: 'Draw the circuit in KiCad on the outline from the files, let somebody check it and have five made.', shows: Whether charging and all modules work without the developer boards.}
+    - {title: The first real phone, text: 'Put it together, then test signal, heat, sound and a fall from your pocket onto wood.', shows: Which of the open questions are settled.}
+    - {title: The thin one, text: 'Only when people want the thick one. Take the measured numbers to a design house and a test lab.', shows: What it costs to make thousands.}
+  buy:
+    - {name: 'LTE antenna with a U.FL plug', n: '1 + (1 - slim)', why: 'One for sending and receiving, one that helps receiving'}
+    - {name: Small microphone module}
+    - {name: 'Push button, side operated', n: 3, why: 'Power, louder and quieter. The body still needs holes where you want them'}
+    - {name: 'Double-sided tape for screens, 2 mm wide'}
+  steps:
+    - Load the software onto the computer module on its developer board and check that it starts. Afterwards it is hard to reach.
+    - Press the computer module and the modem onto the main board, and plug in both antennas.
+    - Stick the antennas along the edges of the body, as far from the battery as they reach.
+    - Lay the main board, the speaker and the camera into the body and plug in their cables.
+    - Measure the voltage and the polarity of the battery before you plug it in. Swapped wires destroy everything at once.
+    - Plug in the screen, switch it on and try everything before you close it.
+    - Stick the screen onto the ledge with the tape.
+  care:
+    - 'Never bend, pierce or squeeze the battery. If it swells or gets hot, take it outside and leave it there.'
+    - Don't rely on it for emergency calls.

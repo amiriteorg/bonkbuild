@@ -6,6 +6,7 @@ from .db import PartsDB, default_db
 from .functions import known, label, too
 from .schemas import VerifiedBuild
 from .steps import steps
+from .things import paper
 from .vehicles.multirotor import FW_NAMES
 
 MARK = {"PASS": "OK", "WARN": "Check", "FAIL": "Fails", "UNKNOWN": "Not known"}
@@ -26,6 +27,8 @@ def _listed(names: list[str]) -> str:
 
 
 def verdict(b: VerifiedBuild) -> str:
+    if b.thing:
+        return paper.verdict(b)
     fails = [c for c in b.checks if c.status in ("FAIL", "UNKNOWN") and c.requirement]
     if b.status == "FEASIBLE":
         n = sum(c.status == "WARN" for c in b.checks)
@@ -40,6 +43,8 @@ def verdict(b: VerifiedBuild) -> str:
 
 
 def markdown(b: VerifiedBuild, db: PartsDB | None = None) -> str:
+    if b.thing:
+        return paper.report(b)
     p, db = b.physics, known(db or default_db(), b.spec)
     out = [f"# {b.name}", "", verdict(b), ""]
     if b.spec.unread:

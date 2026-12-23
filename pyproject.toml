@@ -9,7 +9,7 @@ description = "Say what the robot must do. Get a machine that fits, wires up and
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = ["pydantic>=2.10,<3", "pyyaml>=6.0,<7"]
+dependencies = ["pydantic>=2.10,<3", "pyyaml>=6.0,<7", "manifold3d>=4.0,<5"]
 
 [project.optional-dependencies]
 agents = ["pydantic-ai-slim[anthropic,google,openai]>=1.0"]
@@ -25,6 +25,7 @@ bonkbuild = "bonkbuild.cli:main"
 packages = ["bonkbuild"]
 [tool.hatch.build.targets.wheel.force-include]
 "parts_db" = "bonkbuild/_data/parts_db"
+"things" = "bonkbuild/_data/things"
 "web" = "bonkbuild/_data/web"
 
 [tool.ruff]

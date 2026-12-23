@@ -1,0 +1,20 @@
+words: '\bdoor ?(?:wedge|stop|stopper)s?\b|\bwedges?\b'
+thing:
+  name: Door wedge
+  about: The harder the door pushes the harder the wedge presses on the floor. That only works up to an angle of about 15°. Steeper ones slide.
+  sizes:
+    - {id: l, label: Length, value: 110, min: 30, max: 300, say: 'long|length'}
+    - {id: h, label: Height, value: 26, min: 8, max: 80, say: 'high|tall|height|gap', why: 'About 10 mm more than the gap under the door.'}
+    - {id: w, label: Width, value: 40, min: 15, max: 150, say: 'wide|width'}
+    - {id: angle, label: Angle, value: 'h / l * 57.3', unit: °, why: 'From the height and the length.'}
+  goals:
+    - {label: Holds instead of sliding, value: angle, at_most: 15, unit: °, why: 'Rubber or plastic on a floor starts to slide at about this slope.'}
+  pieces:
+    - id: wedge
+      label: Wedge
+      shapes:
+        - {kind: outline, h: w, round: 1, points: [[0, 0], [l, 0], [l, h], ['l * 0.93', h], [0, 2]]}
+        - {do: cut, kind: cylinder, d: 'h * 0.45', h: 'w + 2', at: ['l * 0.8', 'h * 0.45', -1]}
+      at: [[0, 'w / 2', 0, 90, 0, 0]]
+  steps:
+    - Glue a strip of rubber, such as from an old bicycle tube, under it.

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 from .db import PartsDB, default_db
 from .schemas import Net, VerifiedBuild
+from .things import build as make
 
 SETTINGS = {
     "ardupilot": "Put ArduPilot on it over USB and load ardupilot.param.",
@@ -52,6 +53,8 @@ def steps(b: VerifiedBuild, db: PartsDB | None = None) -> list[Step]:
 
 def as_data(b: VerifiedBuild, db: PartsDB | None = None) -> list[dict]:
     """For the page."""
+    if b.thing:
+        return make.steps(b)
     return [{"title": s.title, "text": s.text, "parts": s.parts, "wires": [n.model_dump(mode="json") for n in s.wires]} for s in steps(b, db)]
 
 

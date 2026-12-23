@@ -1,0 +1,15 @@
+words: '\bspacers?\b|\bwashers?\b(?! machine)|\bbushings?\b|\bstand-?offs?\b|\bshims?\b'
+thing:
+  name: Spacer
+  about: A ring that keeps two things apart. Printed holes come out a little small, so ours is drawn larger by the usual clearance.
+  sizes:
+    - {id: out, label: Outside, value: 20, min: 4, max: 300, say: 'outside|outer|od\b|outside diameter'}
+    - {id: hole, label: Hole, value: 8, min: 1, max: 280, say: 'inside|inner|id\b|hole|bore', why: 'The size of the bolt. We add the clearance.'}
+    - {id: h, label: Thickness, value: 5, min: 0.4, max: 300, say: 'thick|high|tall|height|long'}
+  pieces:
+    - id: spacer
+      label: Spacer
+      shapes:
+        - {kind: cylinder, d: out, h: h}
+        - {do: cut, kind: cylinder, d: 'hole + gap', h: 'h + 2', at: [0, 0, -1]}
+      note: Print it full, with 100 % infill. A hollow one gets squashed by the bolt.

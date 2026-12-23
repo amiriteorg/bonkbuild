@@ -1,0 +1,497 @@
+"""Does it hold, stand, print and fit? The same questions for a ready thing, for a changed one and for one a language model drew.
+
+Strength: the thing is sliced along the way from where it is held to where the weight is. Every slice has a bending moment (weight times
+distance) and a shape that resists it. The worst slice decides. That is beam theory: it doesn't see sharp corners, screws that tear out or impact.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from functools import lru_cache
+from itertools import combinations
+from math import atan2, cos, degrees, hypot, radians, sin
+from typing import Any
+
+from ..schemas import Check, Status
+from . import kernel, ready
+from .draw import Draw, Made
+from .kernel import Poly, Tri
+from .model import Load, Thing, Wish
+from .sums import value
+
+
+@dataclass(frozen=True)
+class Stuff:
+    """A material. These are our figures, on the careful side, and docs/THINGS.md says why."""
+
+    name: str
+    density: float  # g per mm³
+    along: float  # MPa we load it with, along printed lines or the grain
+    across: float  # MPa where printed layers are pulled apart
+    stiff: float  # MPa
+    usd: float  # per mm³
+    color: str
+
+
+PLA_KG = 20.0
+STUFF = {
+    "pla": Stuff("PLA", 1.24e-3, 15, 8, 1400, 1.24e-6 * PLA_KG, "pla_white"),
+    "petg": Stuff("PETG", 1.27e-3, 13, 7, 1000, 1.27e-6 * PLA_KG, "pla_white"),
+    "plywood": Stuff("Plywood", 0.65e-3, 10, 10, 6000, 2.0e-6, "plywood"),
+    "pine": Stuff("Pine", 0.5e-3, 8, 8, 8000, 1.0e-6, "pine"),
+}
+WALL, FILL, FLOW = 1.2, 0.25, 8.0  # printed walls in mm, how full the inside is, mm³ per second
+THIN = 0.8  # mm: two lines of a usual nozzle
+BRIDGE = 12.0  # mm that a printer spans in the air
+SHEET = (2440.0, 1220.0)
+KERF = 4.0
+Line2 = tuple[float, float]
+
+
+@dataclass
+class Beam:
+    load: Load
+    newton: float
+    arm: float
+    stress: float  # as a share of what we allow
+    mpa: float
+    at: float  # mm from where it is held
+    bend: float  # mm
+    where: str
+    pull: float | None = None  # N per screw
+
+
+@dataclass
+class Work:
+    """Everything worked out, in plain Python, so the geometry engine can let go of it."""
+
+    thing: Thing
+    numbers: dict[str, float]
+    made: list[Made]
+    checks: list[Check]
+    totals: dict[str, float]
+    beams: list[Beam]
+    views: dict[str, list[tuple[str, list[Poly]]]] = field(default_factory=dict)  # front, side, top: outline of each piece
+    flats: dict[str, list[Poly]] = field(default_factory=dict)  # outline of each board
+    placed: list[tuple[str, str, Tri]] = field(default_factory=list)  # piece, label, mesh in place
+
+
+def _check(out: list[Check], id: str, group: str, label: str, status: Status, detail: str, **kw: Any) -> None:
+    out.append(Check(id=id, group=group, label=label, status=status, detail=detail, **kw))  # type: ignore[arg-type]
+
+
+def grams(m: Made, known: dict[str, float]) -> float:
+    if m.piece.make in ("buy", "board"):
+        return value(m.piece.grams, known) if m.piece.grams is not None else 0.0
+    return used(m) * STUFF[m.piece.material].density
+
+
+def used(m: Made) -> float:
+    """mm³ of material that goes in."""
+    v = kernel.volume(m.mesh)[0]
+    if m.piece.make != "print":
+        return v
+    skin = min(v, kernel.area(m.mesh) * WALL)
+    return skin + (v - skin) * FILL
+
+
+def usd(m: Made, known: dict[str, float]) -> float:
+    if m.piece.make in ("buy", "board"):
+        return value(m.piece.usd, known) if m.piece.usd is not None else 0.0
+    return used(m) * STUFF[m.piece.material].usd
+
+
+@lru_cache(maxsize=32)
+def _work(text: str) -> Work:
+    wish = Wish.model_validate_json(text)
+    d = Draw(ready.thing_of(wish), wish.own)
+    try:
+        return _judge(d, wish)
+    finally:
+        d.k.done()
+
+
+def work(wish: Wish) -> Work:
+    return _work(wish.model_dump_json())
+
+
+def _judge(d: Draw, wish: Wish) -> Work:
+    thing, known, k, checks = d.thing, d.known, d.k, []
+    made = d.all()
+    if not made:
+        raise ValueError("nothing is left of it")
+    everything = [s for m in made for s, _ in m.placed]
+    lo, hi = zip(*[(b[:3], b[3:]) for b in map(k.bounds, everything)], strict=True)
+    box = tuple(max(h[i] for h in hi) - min(q[i] for q in lo) for i in range(3))
+    totals = {"grams": sum(grams(m, known) * len(m.placed) for m in made), "usd": sum(usd(m, known) * len(m.placed) for m in made),
+              "long": box[0], "wide": box[1], "high": box[2]}  # fmt: skip
+    hours = sum(used(m) * len(m.placed) for m in made if m.piece.make == "print") / FLOW / 3600
+    totals["hours"] = hours
+
+    for i, g in enumerate(thing.goals):
+        _goal(checks, i, g, known | {f"all_{q}": v for q, v in totals.items()})
+    placed = [(m, i, s, k.tris(s)) for m in made for i, (s, _) in enumerate(m.placed)]
+    _whole(checks, k, made)
+    _printer(checks, k, made, wish)
+    _boards(checks, made)
+    _together(checks, k, placed)
+    beams = []
+    for i, q in enumerate(thing.loads):
+        if beam := _beam(d, q, made):
+            beams.append(beam)
+            _holds(checks, i, beam, q, known)
+    if thing.stands:
+        _stands(checks, placed, thing, d, known)
+    for i, c in enumerate(thing.care):
+        _check(checks, f"care_{i}", "mission", "Safety", "WARN", c)
+
+    out = Work(thing, known, made, checks, totals, beams)
+    out.placed = [(m.piece.id, m.piece.label + (f" {i + 1}" if len(m.placed) > 1 else ""), t) for m, i, _, t in placed]
+    for name, turn in (("front", (-90, 0, 0)), ("side", (-90, -90, 0)), ("top", (0, 0, 0))):
+        out.views[name] = [(m.piece.id, k.shadow(k.put(s, turn, (0, 0, 0)) if any(turn) else s)) for m, _, s, _ in placed]
+    for m in made:
+        if m.piece.make in ("cut", "board"):
+            b = k.bounds(m.solid)
+            out.flats[m.piece.id] = k.polys(k.slice(m.solid, (b[2] + b[5]) / 2))
+        m.solid, m.placed = None, [(None, q) for _, q in m.placed]
+    return out
+
+
+def _goal(out: list[Check], i: int, g: Any, known: dict[str, float]) -> None:
+    v = value(g.value, known)
+    least, most = (None if x is None else value(x, known) for x in (g.at_least, g.at_most))
+    ok = (least is None or v >= least * 0.999) and (most is None or v <= most * 1.001)
+    near = ok and (least is not None and v < least * 1.1 or most is not None and v > most * 0.95)
+    limit = least if least is not None and v < least else most if most is not None else least
+    want = " and ".join(x for x in (least is not None and f"at least {_n(least)}", most is not None and f"at most {_n(most)}") if x)
+    unit = f" {g.unit}" if g.unit else ""
+    _check(out, f"goal_{i}", "mission", g.label, "PASS" if ok and not near else "WARN" if ok else "FAIL",
+           f"{_n(v)}{unit}, and you want {want}{unit}. {g.why}{' That is close, and sums like this one are never exact.' if near else ''}".strip(),
+           value=round(v, 3), limit=round(limit or 0, 3), unit=g.unit, requirement=f"goal:{i}")  # fmt: skip
+
+
+def _n(v: float) -> str:
+    return f"{v:,.0f}" if abs(v) >= 100 else f"{v:.3g}"
+
+
+def _whole(out: list[Check], k: Any, made: list[Made]) -> None:
+    for m in made:
+        if m.piece.make in ("print", "cut") and (n := k.pieces(m.solid)) > 1:
+            _check(out, f"whole_{m.piece.id}", "mechanical", f"{m.piece.label} in one piece", "FAIL",
+                   f"It falls apart into {n} loose parts. Some shape doesn't touch the rest.")
+
+
+def _printer(out: list[Check], k: Any, made: list[Made], wish: Wish) -> None:
+    prints = [m for m in made if m.piece.make == "print"]
+    if not prints:
+        return
+    bed = wish.printer_mm
+    big = [m for m in prints if m.size[2] > bed[2] or max(m.size[:2]) > max(bed[:2]) or min(m.size[:2]) > min(bed[:2])]
+    if big:
+        m = big[0]
+        over = sum(max(0.0, a - b) for a, b in zip((*sorted(m.size[:2]), m.size[2]), (*sorted(bed[:2]), bed[2]), strict=True))
+        _check(out, "bed", "mechanical", "Fits the printer", "FAIL",
+               f"{m.piece.label} is {_mm(m.size)}. We count on a printer for {_mm(bed)}, so make it smaller or set your own printer's size.",
+               value=round(over, 1), limit=0, unit="mm")
+    else:
+        m = max(prints, key=lambda m: max(m.size))
+        _check(out, "bed", "mechanical", "Fits the printer", "PASS", f"The largest piece is {_mm(m.size)}. We count on a printer for {_mm(bed)}.")
+    thin = [(m, at) for m in prints if (at := _thin(k, m)) is not None]
+    if thin:
+        m, at = thin[0]
+        _check(out, "thin", "mechanical", "Walls", "WARN",
+               f"{m.piece.label} is thinner than {THIN} mm somewhere{at}. A usual nozzle leaves that out or prints it weak.")
+    else:
+        _check(out, "thin", "mechanical", "Walls", "PASS", f"Nothing is thinner than {THIN} mm, so a usual 0.4 mm nozzle prints all of it.")
+    over = [(m, a) for m in prints if (a := _over(k, m)) > 10]
+    if over:
+        names = " and ".join(m.piece.label.lower() for m, _ in over[:3])
+        _check(out, "over", "mechanical", "Supports", "WARN", f"Turn supports on for the {names}. Part of it hangs over nothing while it prints.")
+    else:
+        _check(out, "over", "mechanical", "Supports", "PASS", "It prints without supports, lying the way the file has it.")
+    if tall := [m for m in prints if m.size[2] > 5 * max(1.0, min(m.size[:2]))]:
+        _check(out, "tall", "mechanical", "Sticks to the bed", "WARN",
+               f"{tall[0].piece.label} is tall and narrow. Print it with a brim, or it can come loose.")
+
+
+def _mm(s: Any) -> str:
+    return " × ".join(f"{v:.0f}" if v >= 10 else f"{v:.3g}" for v in s) + " mm"
+
+
+def _thin(k: Any, m: Made) -> str | None:
+    """Where something disappears when a slice is shaved by half a wall and grown back. Level slices find thin walls, upright ones thin floors."""
+
+    def shaved(solid: Any, z: float, share: float = 0.004) -> bool:
+        s = k.slice(solid, z)
+        a = _area(k.polys(s))
+        left = _area(k.polys(k.grown(k.grown(s, -THIN / 2 + 0.02), THIN / 2 - 0.02)))
+        return a - left > max(3.0, a * share)
+
+    for i in range(12):
+        z = m.size[2] * (i + 0.5) / 12
+        if shaved(m.solid, z):
+            return f" around {z:.0f} mm up"
+    for turn in ((0, -90, 0), (90, 0, 0)):
+        side = k.put(m.solid, turn, (0, 0, 0))
+        b = k.bounds(side)
+        if all(shaved(side, b[2] + (b[5] - b[2]) * f, 0.03) for f in (0.37, 0.61)):
+            return " in a floor or a ledge"
+    return None
+
+
+def _over(k: Any, m: Made) -> float:
+    """mm² that hang in the air. Every layer may reach out over the one below by its own height, and gaps up to BRIDGE print by themselves."""
+    n = min(70, max(8, int(m.size[2] / 0.6)))
+    dz, below, total = m.size[2] / n, None, 0.0
+    for i in range(n):
+        now = k.slice(m.solid, dz * (i + 0.5))
+        if below is not None:
+            free = k.grown(k.less(now, k.grown(below, dz * 1.15)), -BRIDGE / 2)
+            total += _area(k.polys(free))
+        below = now
+    return total
+
+
+def _boards(out: list[Check], made: list[Made]) -> None:
+    cuts = [m for m in made if m.piece.make == "cut"]
+    if big := [m for m in cuts if max(m.size[:2]) > SHEET[0] or min(m.size[:2]) > SHEET[1]]:
+        _check(out, "sheet", "mechanical", "Fits a sheet", "FAIL",
+               f"{big[0].piece.label} is {_mm(big[0].size)}. A usual sheet is {SHEET[0]:.0f} × {SHEET[1]:.0f} mm.")
+    elif cuts:
+        n = len(sheets([(m.piece.id, m.piece.material, m.size, len(m.placed)) for m in cuts]))
+        kinds = {(m.piece.material, round(m.size[2], 1)) for m in cuts}
+        _check(out, "sheet", "mechanical", "Fits a sheet", "PASS",
+               f"All boards come out of {n} {'sheets' if n > 1 else 'sheet'} of {SHEET[0]:.0f} × {SHEET[1]:.0f} mm, with {KERF:.0f} mm for the saw"
+               + (f". There are {len(kinds)} thicknesses." if len(kinds) > 1 else "."))
+
+
+Cut = tuple[str, float, float, float, float, bool]  # piece, x, y, wide, high on the sheet, and whether it lies turned
+
+
+def sheets(cuts: list[tuple[str, str, tuple[float, float, float], int]]) -> list[tuple[str, float, list[Cut]]]:
+    """Boards (piece, material, size, how many) laid out in rows, the widest first. Simple, so a person can follow it with a saw."""
+    out = []
+    kinds: dict[tuple[str, float], list[tuple[str, tuple[float, float, float]]]] = {}
+    for id, stuff, size, n in cuts:
+        kinds.setdefault((stuff, round(size[2], 1)), []).extend([(id, size)] * n)
+    for (stuff, t), ms in kinds.items():
+        ms = sorted(ms, key=lambda m: (-min(m[1][:2]), -max(m[1][:2])))
+        pages: list[list] = []
+        x = y = row = 0.0
+        for id, size in ms:
+            lay = size[1] > size[0]
+            w, h = (size[1], size[0]) if lay else size[:2]
+            if not pages or x + w > SHEET[0]:
+                x, y, row = 0.0, y + row if pages else 0.0, 0.0
+            if not pages or y + h > SHEET[1]:
+                pages.append([])
+                x = y = row = 0.0
+            pages[-1].append((id, x, y, w, h, lay))
+            x, row = x + w + KERF, max(row, h + KERF)
+        out += [(stuff, t, p) for p in pages]
+    return out
+
+
+def _together(out: list[Check], k: Any, placed: list) -> None:
+    if len(placed) < 2:
+        return
+    clash, box = [], [k.bounds(s) for _, _, s, _ in placed]
+    near = {i: {i} for i in range(len(placed))}
+    pairs = list(combinations(range(len(placed)), 2))
+    if len(pairs) > 1500:
+        return _check(out, "clash", "mechanical", "Pieces fit together", "UNKNOWN", "It has too many pieces for us to compare all of them.")
+    for i, j in pairs:
+        a, b = box[i], box[j]
+        if any(a[q] > b[q + 3] + 0.6 or b[q] > a[q + 3] + 0.6 for q in range(3)):
+            continue
+        both = k.both(placed[i][2], placed[j][2])
+        v = 0.0 if k.empty(both) else kernel.volume(k.tris(both))[0]
+        if v > 2:
+            clash.append((v, placed[i][0].piece, placed[j][0].piece))
+        if v > 0 or k.gap(placed[i][2], placed[j][2], 1.0) < 0.6:
+            for x in near[i] | near[j]:
+                near[x] = near[i] = near[i] | near[j]
+    if clash:
+        v, a, b = max(clash, key=lambda c: c[0])
+        _check(out, "clash", "mechanical", "Pieces fit together", "FAIL",
+               f"{a.label} and {b.label.lower()} want the same {_n(v / 1000)} cm³.", value=round(v), limit=0, unit="mm³")
+    else:
+        _check(out, "clash", "mechanical", "Pieces fit together", "PASS", "No two pieces are in the same place.")
+    loose = [placed[i][0].piece.label for i in range(len(placed)) if i not in near[0] and placed[i][0] is not placed[0][0]]
+    if loose and len(set(map(frozenset, near.values()))) > 1:
+        _check(out, "loose", "mechanical", "Everything is held", "WARN",
+               f"{' and '.join(dict.fromkeys(loose[:3]))} {'touch' if len(set(loose)) > 1 else 'touches'} nothing. Check what holds it.")
+    by = {m.piece.id: s for m, _, s, _ in placed}
+    for m, _, s, _ in placed:
+        if (home := m.piece.inside) and home in by:
+            a, b = k.bounds(s), k.bounds(by[home])
+            far = max(max(b[q] - a[q], a[q + 3] - b[q + 3]) for q in range(3))
+            if far > 0.05:
+                _check(out, f"inside_{m.piece.id}", "mechanical", f"{m.piece.label} fits inside", "FAIL",
+                       f"It sticks out by {far:.1f} mm.", value=round(far, 1), limit=0, unit="mm")
+
+
+# ------------------------------------------------------------------------------------------- strength
+
+
+def _beam(d: Draw, q: Load, made: list[Made]) -> Beam | None:
+    kg = value(q.kg, d.known)
+    a, b = d.spot(q.held), d.spot(q.pulls)
+    long = hypot(b[0] - a[0], b[1] - a[1])
+    who = [m for m in made if q.piece in (None, m.piece.id)]
+    if kg <= 0 or long < 1 or not who:
+        return None
+    k, yaw = d.k, degrees(atan2(b[1] - a[1], b[0] - a[0]))
+    force, worst = kg * 9.81, None
+    parts = []
+    for m in who:
+        for s, _ in m.placed[: 1 if q.piece else None]:  # one of them, when it is named
+            # turned so that the way to the weight becomes z, and up becomes -x
+            parts.append((m, k.put(k.put(s, (0, 0, 0), (-a[0], -a[1], 0)), (0, 0, -yaw), (0, 0, 0))))
+    parts = [(m, k.put(s, (0, -90, 0), (0, 0, 0))) for m, s in parts]
+    ways = {id(m): _layers(m, yaw) for m, _ in parts}
+    n, bend = 24, 0.0
+    for i in range(n):
+        x = long * (i + 0.5) / n
+        if q.how == "arm":
+            moment, lever = force * (long - x), long - x
+        else:
+            moment = force * x * (long - x) / (2 * long) if q.spread else force * min(x, long - x) / 2
+            lever = min(x, long - x) / 2
+        cut = []
+        for m, s in parts:
+            polys = k.polys(k.slice(s, x))
+            if polys:
+                stuff = STUFF.get(m.piece.material, STUFF["pla"])
+                cut.append((m, polys, stuff))
+        if not cut:
+            if q.how == "arm" and x > long * 0.9:
+                continue
+            return Beam(q, force, long, 99, 0, x, 0, "gap")
+        _, _, inertia, half = _section([p for _, ps, _ in cut for p in ps])
+        if inertia <= 0:
+            continue
+        ei = inertia * min(s.stiff for _, _, s in cut)
+        mpa = moment * half / inertia
+        limit = min(s.across if ways[id(m)] > 0.7 else s.along for m, _, s in cut)
+        bend += moment * lever / ei * long / n
+        if worst is None or mpa / limit > worst.stress:
+            worst = Beam(q, force, long, mpa / limit, mpa, x, 0, "across the layers" if any(ways[id(m)] > 0.7 for m, _, _ in cut) else "")
+    if worst is None:
+        return None
+    worst.bend = bend
+    if q.screws is not None and q.lever is not None:
+        worst.pull = force * long / max(1.0, value(q.lever, d.known)) / max(1.0, value(q.screws, d.known))
+    return worst
+
+
+def _layers(m: Made, yaw: float) -> float:
+    """1 when the printed layers are stacked along the way to the weight, 0 when they lie along it."""
+    if m.piece.make != "print":
+        return 0.0
+    rx, ry, rz = (radians(v) for v in m.placed[0][1][3:])
+    x = cos(rx) * sin(ry) * cos(rz) + sin(rx) * sin(rz)  # where the piece's own z points
+    y = cos(rx) * sin(ry) * sin(rz) - sin(rx) * cos(rz)
+    return abs(x * cos(radians(yaw)) + y * sin(radians(yaw)))
+
+
+def _section(polys: list[Poly]) -> tuple[float, float, float, float]:
+    """Area, middle, second moment about the level axis and the farthest fiber. Up is along x here."""
+    area = first = second = 0.0
+    xs = [p[0] for q in polys for p in q]
+    for p in polys:
+        for (x0, y0), (x1, y1) in zip(p, [*p[1:], p[0]], strict=True):
+            c = x0 * y1 - x1 * y0
+            area += c / 2
+            first += (x0 + x1) * c / 6
+            second += (x0 * x0 + x0 * x1 + x1 * x1) * c / 12
+    if area <= 0:
+        return 0, 0, 0, 0
+    mid = first / area
+    return area, mid, second - area * mid * mid, max(max(xs) - mid, mid - min(xs))
+
+
+def _area(polys: list[Poly]) -> float:
+    return sum((a[0] * b[1] - b[0] * a[1]) / 2 for p in polys for a, b in zip(p, [*p[1:], p[0]], strict=True))
+
+
+def _holds(out: list[Check], i: int, b: Beam, q: Load, known: dict[str, float]) -> None:
+    kg = value(q.kg, known)
+    if b.where == "gap":
+        return _check(out, f"hold_{i}", "physics", f"Holds {_n(kg)} kg", "FAIL",
+                      f"Nothing connects the weight with what holds it, {b.at:.0f} mm along the way.", requirement=f"load:{i}", value=0, limit=kg)
+    can = kg / b.stress if b.stress else 999
+    ok = b.stress <= 1
+    text = (f"{q.label} of {_n(kg)} kg pulls with {b.newton:.0f} N, {b.arm:.0f} mm from where it is held. " if q.how == "arm" else
+            f"{q.label} of {_n(kg)} kg presses with {b.newton:.0f} N on {b.arm:.0f} mm between its supports. ")  # fmt: skip
+    place, limit = f", {b.at:.0f} mm along," if q.how == "arm" else "", b.mpa / b.stress if b.stress else 0
+    text += f"The weakest place{place} then carries {b.mpa:.1f} MPa of the {limit:.0f} MPa we allow"
+    text += f" {b.where}. " if b.where else ". "
+    text += (f"It would do about {_n(can)} kg." if can < 3 * kg else "That leaves room for more than three times as much.") if ok else (
+        f"About {_n(can)} kg is the most. Make it thicker there, shorter, or wider.")
+    _check(out, f"hold_{i}", "physics", f"Holds {_n(kg)} kg", "PASS" if b.stress <= 0.9 else "WARN" if ok else "FAIL", text,
+           value=round(can, 2), limit=round(kg, 2), unit="kg", requirement=f"load:{i}")
+    most = b.arm / (20 if q.how == "arm" else 200)
+    if ok:
+        _check(out, f"bend_{i}", "physics", "Bends", "PASS" if b.bend <= most else "WARN",
+               f"About {b.bend:.1f} mm {'at its end' if q.how == 'arm' else 'in the middle'}. "
+               + ("You won't see that." if b.bend <= most else "You will see that, and it grows over the years."))
+    if b.pull is not None:
+        _check(out, f"wall_{i}", "physics", "Screws in the wall", "PASS" if b.pull < 200 else "WARN",
+               f"The weight tries to tip it off the wall. That pulls each upper screw out with about {b.pull:.0f} N, the weight of {b.pull / 9.81:.0f} kg. "
+               + ("A plug that suits your wall holds that." if b.pull < 200 else "Screw it into wood or solid masonry, not into plasterboard."))
+
+
+# ------------------------------------------------------------------------------------------- standing
+
+
+def hull2(points: list[Line2]) -> list[Line2]:
+    p = sorted(set(points))
+    if len(p) < 3:
+        return p
+
+    def half(ps: list[Line2]) -> list[Line2]:
+        out: list[Line2] = []
+        for q in ps:
+            while len(out) > 1 and (out[-1][0] - out[-2][0]) * (q[1] - out[-2][1]) - (out[-1][1] - out[-2][1]) * (q[0] - out[-2][0]) <= 0:
+                out.pop()
+            out.append(q)
+        return out[:-1]
+
+    return half(p) + half(p[::-1])
+
+
+def _inside(p: Line2, q: Line2, x: float, y: float) -> float:
+    """How far a point lies on the left of the line from p to q."""
+    return ((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) / (hypot(q[0] - p[0], q[1] - p[1]) or 1)
+
+
+def _stands(out: list[Check], placed: list, thing: Thing, d: Draw, known: dict[str, float]) -> None:
+    low = min(v[2] for *_, t in placed for v in t[0])
+    foot = hull2([(round(v[0], 2), round(v[1], 2)) for *_, t in placed for v in t[0] if v[2] < low + 0.2])
+    mass, c = 0.0, [0.0, 0.0, 0.0]
+    for m, _, _, t in placed:
+        g, mid = grams(m, known), kernel.volume(t)[1]
+        mass += g
+        c = [a + g * b for a, b in zip(c, mid, strict=True)]
+    middle = tuple((max(p[i] for p in foot) + min(p[i] for p in foot)) / 2 for i in (0, 1))
+    loads = [(value(q.kg, known) * 1000, d.spot(q.pulls) if q.how == "arm" else (*middle, d.spot(q.held)[2])) for q in thing.loads]
+    worst = None
+    for extra in [None, *loads]:
+        g, at = extra or (0.0, (0.0, 0.0, 0.0))
+        total = mass + g or 1.0
+        x, y, z = ((a + g * b) / total for a, b in zip(c, at, strict=True))
+        edge = min(_inside(p, q, x, y) for p, q in zip(foot, [*foot[1:], foot[0]], strict=True)) if len(foot) > 2 else -1.0
+        tilt = degrees(atan2(edge, max(z - low, 1)))
+        if worst is None or tilt < worst[0]:
+            worst = (tilt, edge, extra is not None)
+    assert worst
+    tilt, edge, loaded = worst
+    who = "with its weight on it" if loaded else "empty"
+    if edge <= 0:
+        _check(out, "stands", "physics", "Stands", "FAIL",
+               f"It tips over, {who}: the middle of the weight is {-edge:.0f} mm outside its foot.", value=round(edge, 1), limit=0, unit="mm")
+    else:
+        _check(out, "stands", "physics", "Stands", "PASS" if tilt >= 8 else "WARN",
+               f"You can tilt it {tilt:.0f}° before it falls, {who}."
+               + ("" if tilt >= 8 else " A bump is enough, so fix it to something or make its foot wider."), value=round(tilt, 1), limit=8, unit="°")

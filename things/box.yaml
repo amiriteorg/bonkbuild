@@ -1,0 +1,29 @@
+words: '(?:storage |small |project |tool |jewel(?:le)?ry |gift |screw )?(?:box|boxes|case|tin|container|crate|enclosure|housing)\b'
+ignore: '\blids?\b|\bcover\b'
+xyz: [l, w, h]
+thing:
+  name: Box with a lid
+  about: The lid has a rim that drops inside the walls. The rim is a little smaller than the opening, because printed plastic is never exactly as large as drawn.
+  sizes:
+    - {id: l, label: Inside length, value: 100, min: 10, max: 400, say: 'long|length', why: 'All three are measured inside.'}
+    - {id: w, label: Inside width, value: 60, min: 10, max: 400, say: 'wide|width'}
+    - {id: h, label: Inside height, value: 40, min: 5, max: 300, say: 'high|tall|height|deep|depth'}
+    - {id: t, label: Wall, value: 2, min: 0.8, max: 8, say: 'wall|thick', why: 'Two millimeters is five printed lines, stiff enough for a box this size.'}
+    - {id: r, label: Corner radius, value: 6, min: 0, max: 60, say: 'radius|round', why: 'Round corners print cleaner and lift off the bed less.'}
+    - {id: fit, label: Room around the rim, value: gap, min: 0.05, max: 1, why: 'Smaller sits tighter. Print the lid first and try it.'}
+    - {id: parts, label: Compartments, value: 1, min: 1, max: 12, whole: true, unit: '', say: 'compartments?|sections?|dividers?|parts'}
+  pieces:
+    - id: box
+      label: Box
+      shapes:
+        - {kind: box, size: ['l + 2 * t', 'w + 2 * t', 'h + t'], round: 'r + t'}
+        - {do: cut, kind: box, size: [l, w, 'h + 1'], round: r, at: [0, 0, t]}
+        - {kind: box, when: 'parts > 1', size: [1.6, 'w + t', 'h - 5'], at: ['l / parts - l / 2', 0, t], n: 'max(1, parts - 1)', step: ['l / parts', 0, 0]}
+    - id: lid
+      label: Lid
+      shapes:
+        - {kind: box, size: ['l + 2 * t', 'w + 2 * t', t], round: 'r + t'}
+        - {kind: box, size: ['l - 2 * fit', 'w - 2 * fit', 4], round: 'max(0, r - fit)', at: [0, 0, t]}
+        - {do: cut, kind: box, size: ['l - 2 * fit - 3.2', 'w - 2 * fit - 3.2', 5], round: 'max(0, r - fit - 1.6)', at: [0, 0, t]}
+      at: [[0, 0, 'h + 2 * t', 180, 0, 0]]
+      note: Print it upside down, the way the file has it.

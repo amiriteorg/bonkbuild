@@ -74,6 +74,8 @@ MATERIALS: dict[str, tuple] = {
     "foam": (0x3A3B3E, 0.98, 0, "foam"),
     "payload": (0xF0805C, 0.6, 0),
     "tread": (0x232326, 0.9, 0),
+    "plywood": (0xE2C294, 0.7, 0, "wood"),
+    "pine": (0xE8C78E, 0.7, 0, "wood"),
 }
 
 

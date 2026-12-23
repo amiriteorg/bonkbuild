@@ -1,0 +1,37 @@
+words: '(?:drawer|box|cutlery|sock|desk)[- ](?:dividers?|organi[sz]ers?|inserts?|separators?)|\borgani[sz]ers?\b'
+xyz: [l, w, h]
+thing:
+  name: Drawer divider
+  about: Thin boards with slots that go into each other, half from above and half from below. No glue, and it comes apart again.
+  sizes:
+    - {id: l, label: Inside length, value: 400, min: 60, max: 1200, say: 'long|length', why: 'Measure the drawer at the bottom and take off 2 mm.'}
+    - {id: w, label: Inside width, value: 300, min: 60, max: 1200, say: 'wide|width|deep|depth'}
+    - {id: h, label: Height, value: 60, min: 15, max: 300, say: 'high|tall|height'}
+    - {id: nx, label: Boxes along, value: 3, min: 2, max: 12, unit: '', whole: true, say: 'columns?'}
+    - {id: ny, label: Boxes across, value: 2, min: 2, max: 12, unit: '', whole: true, say: 'rows?'}
+    - {id: t, label: Board, value: 4, min: 2, max: 12, say: 'thick', why: 'Measure your board. Plywood sold as 4 mm is often 3.6 mm, and then the slots are loose.'}
+    - {id: slot, label: Slot, value: 't + 0.2', why: 'The thickness of the board and a little air.'}
+  pieces:
+    - id: along
+      label: Long board
+      make: cut
+      material: plywood
+      shapes:
+        - {kind: box, size: [l, h, t]}
+        - {do: cut, kind: box, size: [slot, 'h / 2 + 0.5', 't + 2'], at: ['l / nx - l / 2', 'h / 4', -1], n: 'nx - 1', step: ['l / nx', 0, 0]}
+      at: [[0, 'w / ny - w / 2 + t / 2', 'h / 2', 90, 0, 0]]
+      n: 'ny - 1'
+      step: [0, 'w / ny', 0]
+    - id: across
+      label: Short board
+      make: cut
+      material: plywood
+      shapes:
+        - {kind: box, size: [w, h, t]}
+        - {do: cut, kind: box, size: [slot, 'h / 2 + 0.5', 't + 2'], at: ['w / ny - w / 2', '-h / 4', -1], n: 'ny - 1', step: ['w / ny', 0, 0]}
+      at: [['l / nx - l / 2 - t / 2', 0, 'h / 2', 90, 0, 90]]
+      n: 'nx - 1'
+      step: ['l / nx', 0, 0]
+  steps:
+    - Sand the edges and try one slot. If it is tight, sand the board and not the slot.
+    - Set the long boards up with their slots at the top and push the short ones down into them.

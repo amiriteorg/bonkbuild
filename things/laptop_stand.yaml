@@ -1,0 +1,22 @@
+words: '(?:laptop|notebook|macbook|monitor|screen|keyboard)[- ](?:stand|riser|holder|shelf)|(?:stand|riser) for (?:my |a |the )?(?:laptop|notebook|macbook)'
+thing:
+  name: Laptop stand
+  about: Two wedges and two bars. It lifts the screen toward your eyes and lets air in below.
+  sizes:
+    - {id: w, label: Wide, value: 260, min: 150, max: 700, say: 'wide|width', why: 'A little less than the laptop.'}
+    - {id: d, label: Deep, value: 230, min: 150, max: 400, say: 'deep|depth'}
+    - {id: back, label: Back height, value: 150, min: 60, max: 350, say: 'high|tall|height', why: 'The upper edge of the screen should be level with your eyes. Then you need a separate keyboard.'}
+    - {id: front, label: Front height, value: 60, min: 30, max: 300}
+    - {id: t, label: Board, value: 12, min: 6, max: 24, only: [6, 9, 12, 15, 18, 21, 24], say: 'thick'}
+    - {id: kg, label: Holds, value: 5, min: 1, max: 40, unit: kg, say: 'hold|carr|support|weigh'}
+  pieces:
+    - {id: side, label: Side, make: cut, material: plywood, shapes: [{kind: outline, h: t, round: 5, points: [[0, 0], [d, 0], [d, back], ['14 + 6', 'front + (back - front) * 20 / d'], [20, 'front + 18'], [0, 'front + 18']]}, {do: cut, kind: outline, h: 't + 2', round: 12, at: [0, 0, -1], points: [[40, 30], ['d - 35', 30], ['d - 35', 'back - 55'], [40, 'max(45, front - 15)']]}], at: [['-w / 2', '-d / 2', 0, 90, 0, 90], ['w / 2 - t', '-d / 2', 0, 90, 0, 90]]}
+    - {id: bar, label: Bar, make: cut, material: plywood, shapes: [{kind: box, size: ['w - 2 * t', 28, t]}], at: [[0, '15 + t - d / 2', 15, 90, 0, 0], [0, 'd / 2 - 12', 15, 90, 0, 0]]}
+  loads:
+    - {kg: kg, label: A laptop, how: span, piece: side, held: ['-w / 2 + t / 2', '-d / 2 + 10', front], pulls: ['-w / 2 + t / 2', 'd / 2 - 10', front]}
+  buy:
+    - {name: 'Wood screw 3.5 × 35 mm, flat head', n: 8}
+    - {name: Rubber feet, n: 4}
+  steps:
+    - Glue and screw both bars between the sides. Check that all four corners touch the table before the glue dries.
+    - Stick rubber on top of the slopes so that nothing slides.

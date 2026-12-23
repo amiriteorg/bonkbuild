@@ -11,6 +11,7 @@ import re
 from .functions import CAN_DO, DOES, ON_OFF, found
 from .leftover import leftover
 from .schemas import Also, Constraints, Function, RequirementsSpec, Rule
+from .things import ready
 
 NUM = r"(\d+(?:[.,]\d+)?)"
 LESS = r"(?:<|≤|under|below|less than|at most|max(?:imum)?(?: of)?|up to|within|smaller than|no more than)\s*"
@@ -69,6 +70,8 @@ def parse_goal(text: str) -> RequirementsSpec:
     c: dict = {}
 
     beyond = _beyond(t)
+    if not beyond and (thing := _object(t)):
+        return thing
     if (beyond[1] if beyond else _kind(t)) == "system":
         return _system(t, beyond[0] if beyond else None)
 
@@ -261,6 +264,9 @@ BEYOND = [  # machines nothing here can become. (what to call it, the words, wha
     ("an electric vehicle to ride", r"electric (?:skateboard|scooter|bike|bicycle|go-?kart|wheelchair|car)\b|\be-?(?:bike|scooter)\b|"
         r"\bgo-?kart\b|\bhoverboard\b", "system"),
     ("a helicopter", r"\bhelicopter\b", "multirotor"),
+    ("a CNC machine", r"\bcnc\b(?: (?:machine|router|mill))?|\blaser (?:cutter|engraver)\b", "system"),
+    ("a 3D printer", r"(?<=^ )(?:(?:i (?:want|need|would like)|build|make|design)(?: me)? )?(?:a |my own |an? \w+ )3-?d[- ]printer\b", "system"),
+    ("a telescope", r"\btelescope\b", "system"),
     ("a rocket", r"\brocket\b", "system"),
 ]  # fmt: skip
 FOR_IT = r"\b(?:for|on|in|of|under|at|to|from|inside|near|behind|my|his|her|our|your|their)\s+(?:(?:my|the|a|an|our|your)\s+)?(?:\w+\s+)?$"
@@ -274,6 +280,29 @@ def _beyond(t: str) -> tuple[str, str] | None:
             if not re.search(FOR_IT, t[: m.start()]) and not re.match(PART_OF_IT, t[m.end() :]):
                 return name, vehicle
     return None
+
+
+def _object(t: str) -> RequirementsSpec | None:
+    """A thing to print or saw, if that is all it is: a plant pot that waters itself is a machine."""
+    t = ready.plain(t)
+    if not (hit := ready.pick(t)):
+        return None
+    r, at = hit
+    rest = ready.rest(r, t)
+    if any(re.search(rx, rest) for rx in (FLIES, ARMS, WINGS, DRIVES)) or set(found(rest)) - {"weight", "distance", *found(at[0])}:
+        return None
+    wish, many, said, used = ready.read(r, t, at.start())
+    c: dict = {}
+    if m := re.search(rf"(?:\$|usd ?|€){NUM}", t) or re.search(rf"{NUM} ?(?:usd|dollars|bucks|€|eur)", t):
+        c["max_budget_usd"] = _f(m[1])
+        if "€" in m[0] or "eur" in m[0]:
+            said.append("Prices here are in dollars. We read your euro amount as dollars.")
+    if "kg" not in wish.own and (m := _heaviest(t)):
+        c["max_mass_g"] = m
+    return RequirementsSpec(
+        vehicle_type="object", environment="outdoor" if re.search(ready.WEATHER, t) else "indoor", constraints=Constraints(**c), fleet_size=many,
+        assumptions_made=said, object=wish, unread=leftover(ready.ASIDE.sub(lambda m: " ; " * bool(m), t), used, acts=False),
+    )  # fmt: skip
 
 
 def _kind(t: str) -> str:

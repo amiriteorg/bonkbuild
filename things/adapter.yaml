@@ -1,0 +1,16 @@
+words: '(?:hose|pipe|tube|vacuum|duct|dust)[- ](?:adapt[eo]r|reducer|connector|coupl(?:er|ing))|\breducer\b'
+thing:
+  name: Hose adapter
+  about: Two tubes and a cone between them. The cone is gentle so that air keeps moving and dust doesn't settle.
+  sizes:
+    - {id: a, label: First end outside, value: 35, min: 5, max: 200, say: 'from|first|large', why: 'Goes into the first hose. Take 0.3 mm off the hose''s inside.'}
+    - {id: b, label: Second end outside, value: 50, min: 5, max: 200, say: 'to|second|small'}
+    - {id: long, label: Length of each end, value: 35, min: 8, max: 120, say: 'long|length'}
+    - {id: t, label: Wall, value: 2.4, min: 1.2, max: 8, say: 'wall|thick'}
+    - {id: cone, label: Cone, value: 'max(10, abs(a - b) * 0.8)', why: 'Long enough that it prints without supports.'}
+  pieces:
+    - id: adapter
+      label: Adapter
+      material: petg
+      shapes:
+        - {kind: spin, points: [['a / 2 - t', 0], ['a / 2', 0], ['a / 2', long], ['b / 2', 'long + cone'], ['b / 2', '2 * long + cone'], ['b / 2 - t', '2 * long + cone'], ['b / 2 - t', 'long + cone'], ['a / 2 - t', long]]}

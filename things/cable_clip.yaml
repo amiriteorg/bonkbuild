@@ -1,0 +1,25 @@
+words: '(?:cable|wire|cord|tube|pipe|hose)[- ](?:clips?|clamps?|holders?|mounts?)'
+thing:
+  name: Cable clip
+  about: The opening is narrower than the cable. The clip bends open, lets it in and springs back.
+  stands: false
+  sizes:
+    - {id: d, label: Cable, value: 6, min: 2, max: 60, say: 'cable|wire|pipe|hose|tube|diameter|thick'}
+    - {id: w, label: Wide, value: 12, min: 6, max: 60, say: 'wide|width'}
+    - {id: t, label: Wall, value: 'max(2, d * 0.18)', min: 1.2, max: 10, why: 'Thicker holds tighter, but it can snap instead of bending.'}
+    - {id: mouth, label: Opening, value: 'd * 0.75', min: 1, max: 60, why: 'Three quarters of the cable. Smaller holds better and is harder to push in.'}
+  pieces:
+    - id: clip
+      label: Clip
+      material: petg
+      shapes:
+        - {kind: cylinder, d: 'd + 0.4 + 2 * t', h: w, at: [0, 'd / 2 + t + 2', 0]}
+        - {kind: outline, h: w, round: 1, points: [['-d / 2 - t', 0], ['d / 2 + t + 13', 0], ['d / 2 + t + 13', 4], ['-d / 2 - t', 4]]}
+        - {kind: outline, h: w, points: [['-d / 2 - t', 1], ['d / 2 + t', 1], ['d / 2 + t', 'd / 2 + t + 2'], ['-d / 2 - t', 'd / 2 + t + 2']]}
+        - {do: cut, kind: cylinder, d: 'd + 0.4', h: 'w + 2', at: [0, 'd / 2 + t + 2', -1]}
+        - {do: cut, kind: box, size: [mouth, 'd + 2 * t', 'w + 2'], at: [0, 'd + t * 2 + 2', -1]}
+        - {do: cut, kind: screw, screw: M3, h: 4, at: ['d / 2 + t + 7', 0, 'w / 2'], turn: [-90, 0, 0]}
+      at: [[0, 'w / 2', 0, 90, 0, 0]]
+      note: Print it lying on its side, or it breaks at the layers when it bends.
+  buy:
+    - {name: 'Screw 3 × 16 mm, flat head'}

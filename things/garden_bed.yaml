@@ -1,0 +1,31 @@
+words: '\braised (?:garden |vegetable |flower |planting )?beds?\b|\b(?:garden|vegetable|planter) (?:bed|box)(?:es)?\b|\bsandbox\b'
+xyz: [l, w, h]
+thing:
+  name: Raised garden bed
+  about: Wet soil pushes outward like water does, hardest at the bottom. That is why long sides need a post in the middle.
+  sizes:
+    - {id: l, label: Length, value: 1800, min: 400, max: 4000, say: 'long|length'}
+    - {id: w, label: Width, value: 900, min: 300, max: 1500, say: 'wide|width', why: 'You should reach the middle from both sides without stepping in.'}
+    - {id: h, label: Height, value: 290, min: 80, max: 1000, say: 'high|tall|height|deep', why: '200 mm is enough for salad. Tomatoes and carrots want 300 mm or more.'}
+    - {id: rows, label: Boards on top of each other, value: 'max(1, ceil(h / 200))', min: 1, max: 8, unit: '', whole: true, say: 'rows|boards'}
+    - {id: b, label: Each board high, value: 'h / rows', result: true, why: 'Take the nearest width your shop has. A few millimeters more or less change nothing.'}
+    - {id: t, label: Board thickness, value: 28, min: 18, max: 50, only: [18, 21, 24, 28, 38, 45], say: 'thick'}
+    - {id: mid, label: Posts per long side, value: 'max(0, ceil(l / 900) - 1)', min: 0, max: 5, unit: '', whole: true, why: 'One for every 900 mm.'}
+    - {id: liters, label: Soil, value: 'l / 100 * w / 100 * h / 100 * 0.95', unit: L, result: true, why: 'Length times width times height. Fill the lower half with branches and leaves to save money.'}
+  pieces:
+    - {id: long, label: Long board, make: cut, material: pine, shapes: [{kind: box, size: [l, 'h / rows - 1', t]}], at: [[0, 'w / 2', 'h / rows / 2', 90, 0, 0]], n: rows, step: [0, 0, 'h / rows']}
+    - {id: long2, label: 'Long board, other side', make: cut, material: pine, shapes: [{kind: box, size: [l, 'h / rows - 1', t]}], at: [[0, 't - w / 2', 'h / rows / 2', 90, 0, 0]], n: rows, step: [0, 0, 'h / rows']}
+    - {id: end, label: End board, make: cut, material: pine, shapes: [{kind: box, size: ['w - 2 * t', 'h / rows - 1', t]}], at: [['l / 2 - t', 0, 'h / rows / 2', 90, 0, 90]], n: rows, step: [0, 0, 'h / rows']}
+    - {id: end2, label: 'End board, other side', make: cut, material: pine, shapes: [{kind: box, size: ['w - 2 * t', 'h / rows - 1', t]}], at: [['-l / 2', 0, 'h / rows / 2', 90, 0, 90]], n: rows, step: [0, 0, 'h / rows']}
+    - {id: post, label: Corner post, make: cut, material: pine, shapes: [{kind: box, size: [h, 60, 60]}], at: [['l / 2 - t', 'w / 2 - t - 30', 'h / 2', 0, -90, 0], ['t + 60 - l / 2', 'w / 2 - t - 30', 'h / 2', 0, -90, 0], ['l / 2 - t', 't + 30 - w / 2', 'h / 2', 0, -90, 0], ['t + 60 - l / 2', 't + 30 - w / 2', 'h / 2', 0, -90, 0]]}
+    - {id: mpost, label: Middle post, make: cut, material: pine, shapes: [{kind: box, size: [h, 60, 60]}], at: [['l / (mid + 1) - l / 2 + 30', 'w / 2 - t - 30', 'h / 2', 0, -90, 0]], n: mid, step: ['l / (mid + 1)', 0, 0]}
+    - {id: mpost2, label: 'Middle post, other side', make: cut, material: pine, shapes: [{kind: box, size: [h, 60, 60]}], at: [['l / (mid + 1) - l / 2 + 30', 't + 30 - w / 2', 'h / 2', 0, -90, 0]], n: mid, step: ['l / (mid + 1)', 0, 0]}
+  buy:
+    - {name: 'Outdoor wood screw 5 × 70 mm', n: 'rows * (16 + 4 * mid)'}
+    - {name: 'Wire mesh for the bottom', why: 'Keeps voles out'}
+  steps:
+    - Screw the end boards to the corner posts.
+    - Stand both ends up and screw the long boards on, the lowest first.
+    - 'Put it in its place, level it, lay the mesh in and only then fill it. Full, it weighs more than a car.'
+  care:
+    - Use larch, Douglas fir or untreated wood for food. Old railway sleepers and old treated wood can poison the soil.

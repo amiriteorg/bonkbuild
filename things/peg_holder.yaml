@@ -1,0 +1,27 @@
+words: '\bpeg ?board\b|(?:screwdriver|tool|plier|chisel)[- ](?:holder|rack|hanger)|holders? for (?:\d+ |my )*(?:screwdrivers|tools|pens|brushes)|\bpen(?:cil)? (?:holder|cup)'
+thing:
+  name: Tool holder
+  about: A shelf with holes. The tools hang by their handles, so the hole only has to be wider than the blade.
+  stands: false
+  sizes:
+    - {id: n, label: Holes, value: 6, min: 1, max: 20, unit: '', whole: true, say: 'holes|tools|screwdrivers|pens|slots'}
+    - {id: hole, label: Hole, value: 9, min: 3, max: 50, say: 'hole|diameter|wide'}
+    - {id: apart, label: Apart, value: 'max(30, hole + 14)', min: 8, max: 100, why: 'Room for your fingers around the handles.'}
+    - {id: deep, label: Deep, value: 'hole + 26', min: 15, max: 120, say: 'deep|depth'}
+    - {id: t, label: Thickness, value: 6, min: 3, max: 15}
+    - {id: kg, label: Holds, value: 1.5, min: 0.1, max: 15, unit: kg, say: 'hold|carr|weigh'}
+    - {id: l, label: Length, value: 'n * apart + 10'}
+  pieces:
+    - id: holder
+      label: Holder
+      shapes:
+        - {kind: box, size: [l, 44, t]}
+        - {kind: box, size: [l, t, deep], at: [0, 't / 2 - 22', 0]}
+        - {do: cut, kind: cylinder, d: hole, h: 't + 2', turn: [90, 0, 0], at: ['apart / 2 - n * apart / 2', 't + 1 - 22', '(deep + t) / 2'], n: n, step: [apart, 0, 0]}
+        - {do: cut, kind: screw, screw: wood4, h: t, at: ['l / 2 - 12', 8, 0], mirror: x}
+      at: [[0, 0, 22, 90, 0, 0]]
+      note: Print it on its back, the way the file has it.
+  loads:
+    - {kg: kg, label: All tools together, held: [0, '-t', 't / 2'], pulls: [0, '-(deep + t) / 2', 't / 2'], screws: 2, lever: 30}
+  buy:
+    - {name: 'Wood screw 4 × 40 mm, flat head', n: 2}

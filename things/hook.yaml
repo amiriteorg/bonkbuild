@@ -1,0 +1,30 @@
+words: '(?:wall |coat |towel |key |bike |headphone )?hooks?\b|coat (?:hanger|rack)|headphone (?:holder|hanger)|hold (?:my |the )?headphones'
+thing:
+  name: Wall hook
+  about: A hook with a lip, held by two screws. It is printed lying on its side, so the lines of plastic run along the arm. Printed standing up, the layers would peel apart.
+  stands: false
+  sizes:
+    - {id: kg, label: Holds, value: 3, min: 0.1, max: 25, unit: kg, say: 'hold|carr|support|weigh|strong', why: 'The arm gets thicker for more weight. Twice the weight needs about 1.4 times the thickness.'}
+    - {id: reach, label: Reaches out, value: 40, min: 15, max: 150, say: 'deep|long|reach|out', why: 'Weight far from the wall has a longer lever. Half the reach carries twice as much.'}
+    - {id: w, label: Wide, value: 20, min: 12, max: 60, say: 'wide|width', why: 'Wider spreads the weight. A narrow hook cuts into a strap.'}
+    - {id: arm, label: Arm thickness, value: 'max(6, 1.15 * sqrt(6 * kg * g * reach / (w * pla)))', min: 4, max: 60, why: 'From the weight, the reach and the width: a beam gets stronger with the square of its thickness.'}
+    - {id: t, label: Plate thickness, value: 'max(5, arm * 0.8)', min: 4, max: 50, why: 'The plate has to pass the same bending on to the wall.'}
+    - {id: high, label: Plate height, value: 'arm + 58', min: 40, max: 250, why: 'A taller plate pulls less on its upper screw.'}
+    - {id: lip, label: Lip, value: 14, min: 4, max: 60, why: 'Keeps things from sliding off.'}
+  pieces:
+    - id: hook
+      label: Hook
+      shapes:
+        - {kind: outline, h: w, round: 3, points: [[0, 0], ['t + reach + arm * 0.8', 0], ['t + reach + arm * 0.8', 'arm + lip'], ['t + reach', 'arm + lip'], ['t + reach', arm], [t, arm], [t, high], [0, high]]}
+        - {do: cut, kind: screw, screw: wood4, h: t, at: [0, 'high - 10', 'w / 2'], turn: [0, 90, 0]}
+        - {do: cut, kind: screw, screw: wood4, h: t, at: [0, 'high - 38', 'w / 2'], turn: [0, 90, 0]}
+      at: [[0, 'w / 2', 0, 90, 0, 0]]
+      note: Print it lying on its side with 4 walls.
+  loads:
+    - {kg: kg, held: [t, 0, 'arm / 2'], pulls: ['t + reach', 0, 'arm / 2'], screws: 1, lever: 'high - 10'}
+  buy:
+    - {name: 'Wood screw 4 × 40 mm, flat head', n: 2}
+    - {name: Wall plug that suits your wall, n: 2, why: 'Not needed in wood'}
+  steps:
+    - Hold the hook to the wall and mark both holes. Check for cables and pipes first.
+    - Drill, push the plugs in and screw the hook on until it no longer moves. Tighter only bends the plate.

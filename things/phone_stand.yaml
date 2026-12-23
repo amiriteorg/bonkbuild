@@ -1,0 +1,31 @@
+words: '(?:phone|tablet|ipad|iphone|smartphone|kindle|e-?reader)[- ](?:stand|holder|dock|rest|cradle)|(?:stand|holder|dock|rest) for (?:my |a |the |your )?(?:phone|tablet|ipad|iphone|smartphone)'
+thing:
+  name: Phone stand
+  about: Five bars printed in one go, lying on their side. The phone leans back, so its weight falls between the front and the back foot.
+  sizes:
+    - {id: thick, label: Phone thickness, value: 12, min: 5, max: 30, say: 'thick', why: 'With its case, plus a little room.'}
+    - {id: tilt, label: Angle, value: 65, min: 40, max: 80, unit: °, say: '°|deg|angle|tilt', why: 'Steep suits video calls on a table. Flatter suits looking down on it.'}
+    - {id: back, label: Back height, value: 95, min: 50, max: 200, say: 'high|tall|height', why: 'Past the middle of the phone or it falls over backward.'}
+    - {id: w, label: Wide, value: 60, min: 30, max: 160, say: 'wide|width', why: 'About three quarters of the phone''s width.'}
+    - {id: kg, label: Phone weight, value: 0.25, min: 0.05, max: 1.5, unit: kg, say: 'weigh|kg|gram'}
+    - {id: t, label: Bar thickness, value: 5, min: 3, max: 12}
+    - {id: cable, label: Gap for a cable, value: 12, min: 0, max: 40, why: 'The plug goes through the lip.'}
+    - {id: sx, label: Seat from the front, value: 'thick * sin(tilt) + t + 6'}
+    - {id: long, label: Foot length, value: 'sx + back * cos(tilt) + 38', min: 40, max: 250, why: 'The longer the foot the harder it tips.'}
+  pieces:
+    - id: stand
+      label: Stand
+      shapes:
+        - {kind: hull, of: [{kind: cylinder, d: t, h: w, at: ['t / 2', 't / 2', 0]}, {kind: cylinder, d: t, h: w, at: [long, 't / 2', 0]}]}
+        - {kind: hull, of: [{kind: cylinder, d: t, h: w, at: [sx, 18, 0]}, {kind: cylinder, d: t, h: w, at: ['sx + back * cos(tilt)', '18 + back * sin(tilt)', 0]}]}
+        - {kind: hull, of: [{kind: cylinder, d: t, h: w, at: [sx, 18, 0]}, {kind: cylinder, d: t, h: w, at: ['sx - (thick + t) * sin(tilt)', '18 + (thick + t) * cos(tilt)', 0]}]}
+        - {kind: hull, of: [{kind: cylinder, d: t, h: w, at: ['sx - (thick + t) * sin(tilt)', '18 + (thick + t) * cos(tilt)', 0]}, {kind: cylinder, d: t, h: w, at: ['sx - (thick + t) * sin(tilt) + 12 * cos(tilt)', '18 + (thick + t) * cos(tilt) + 12 * sin(tilt)', 0]}]}
+        - {kind: hull, of: [{kind: cylinder, d: t, h: w, at: [sx, 18, 0]}, {kind: cylinder, d: t, h: w, at: ['sx - 4', 't / 2', 0]}]}
+        - {kind: hull, of: [{kind: cylinder, d: t, h: w, at: ['sx + back * 0.55 * cos(tilt)', '18 + back * 0.55 * sin(tilt)', 0]}, {kind: cylinder, d: t, h: w, at: [long, 't / 2', 0]}]}
+        - {do: cut, kind: box, when: 'cable > 0', size: ['thick * 2 + t * 2', 'thick * 3 + 30', cable], at: ['sx - thick - t * 1.6 - 3', '18 + thick * 0.5 + 21', 'w / 2 - cable / 2']}
+      at: [[0, 'w / 2', 0, 90, 0, 0]]
+      note: Print it lying on its side. It needs no supports that way.
+  loads:
+    - {kg: kg, label: A phone, held: [sx, 0, 18], pulls: ['sx + back * 0.45 * cos(tilt)', 0, 40]}
+  steps:
+    - Stick two strips of rubber or felt under the foot if your desk is smooth.

@@ -69,7 +69,8 @@ DOES: dict[str, Does] = {
         r"someone(?:'s| is) (?:there|in\b|at\b)|nobody(?:'s| is)? (?:there|in\b|left)"),
     "tilt": Does("Tilt and shaking", "sense", r"(?<!pan )(?<!pan-)(?<!and )\btilt|vibration|shak(?:e|es|ing)\b|accelerometer|gyro|earthquake|\bimu\b", "m/s²",
         5),
-    "soil": Does("Soil moisture", "sense", r"soil|moisture|(?:water|irrigat)\w*[^.]{0,30}\b(?:plants?|garden|flowers?|herbs?|tomato\w*|pots?|bed)\b|"
+    "soil": Does("Soil moisture", "sense", r"soil|moisture|\bwaters? (?:itself|themselves)\b|"
+        r"(?:water|irrigat)\w*[^.]{0,30}\b(?:plants?|garden|flowers?|herbs?|tomato\w*|pots?|bed)\b|"
         r"plant (?:water|monitor|sitter)|irrigation", "%", 35),
     "weight": Does("Weight", "sense", r"weigh|weight|\bscale\b|load cell|how heavy", "kg", 1, {"kg": Need("Heaviest", "kg", 2)}),
     "hot": Does("Very high temperature", "sense", r"thermocouple|\bkiln\b|\boven\b|\bsmoker\b|\bbbq\b|barbecue|furnace|\bgrill\b", "°C", 200),
@@ -106,7 +107,8 @@ DOES: dict[str, Does] = {
     "speaker": Does("Speaker for tones", "sound", r"speaker|\btones?\b|melody|play(?:s|ing)? (?:a )?(?:sound|tune|music)|\bsiren"),
     "music": Does("Music from the network", "sound", r"\bmusic\b|\b(?:internet|web) ?radio|radio station|podcast|spotify|audio ?book|\bsongs?\b|\bmp3"),
     "pump": Does("Pump", "act", r"\bpump|(?:water|irrigat)(?:s|ing|er|e|es)? (?:my |the |a |some |\d+ )?(?:\w+ )?(?:plants?|garden|flowers?|herbs?|"
-        r"tomato\w*|pots?|bed)\b|\bwaters (?:it |them |everything )?(?:when|if|every|at|once|twice|daily)\b|plant (?:waterer|sitter)|"
+        r"tomato\w*|pots?|bed)\b|\bwaters (?:it |them |everything )?(?:when|if|every|at|once|twice|daily)\b|"
+        r"\bwaters? (?:itself|themselves)\b|plant (?:waterer|sitter)|"
             r"self[- ]watering|dosing|dispens\w+ (?:liquid|water|drinks?)|cocktail", "", None,
                  {"ml_min": Need("Flow", "mL/min", 80)}),
     "valve": Does("Water valve", "act", r"\bvalve|sprinkler|irrigation|\bfaucet|garden hose"),

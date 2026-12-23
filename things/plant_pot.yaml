@@ -1,0 +1,29 @@
+words: '(?:plant|flower|herb|cactus|succulent)[- ]?pots?\b|\bplanters?\b'
+thing:
+  name: Plant pot with a saucer
+  about: Roots rot in standing water. The holes let it out, the feet keep the holes open and the saucer catches the rest.
+  sizes:
+    - {id: d, label: Top diameter, value: 120, min: 40, max: 350, say: 'diameter|wide|width|across|pot'}
+    - {id: h, label: Height, value: 'd * 0.9', min: 30, max: 350, say: 'high|tall|height|deep'}
+    - {id: t, label: Wall, value: 2.4, min: 1.2, max: 8, say: 'wall|thick'}
+    - {id: holes, label: Drain holes, value: 5, min: 0, max: 20, unit: '', whole: true, say: 'holes?'}
+    - {id: liters, label: Soil, result: true, value: '0.262 * h * ((d * 0.72 - 2 * t) * (d * 0.72 - 2 * t) + (d - 2 * t) * (d - 2 * t) + (d * 0.72 - 2 * t) * (d - 2 * t)) / 1000000', unit: L, why: 'A cut cone. Buy a little more, soil settles.'}
+  pieces:
+    - id: pot
+      label: Pot
+      material: petg
+      shapes:
+        - {kind: cylinder, d: 'd * 0.72', d2: d, h: h}
+        - {do: cut, kind: cylinder, d: 'd * 0.72 - 2 * t', d2: 'd - 2 * t', h: h, at: [0, 0, t]}
+        - {do: cut, kind: cylinder, when: 'holes > 0', d: 6, h: 20, n: 'max(1, holes)', ring: true, at: ['d * 0.2', 0, -5]}
+        - {do: cut, kind: box, size: [d, 6, 2], at: [0, 0, 0]}
+        - {do: cut, kind: box, size: [6, d, 2], at: [0, 0, 0]}
+      at: [[0, 0, 'gap + t', 0, 0, 0]]
+    - id: saucer
+      label: Saucer
+      material: petg
+      shapes:
+        - {kind: cylinder, d: 'd * 0.95', d2: 'd * 1.05', h: 'd * 0.12'}
+        - {do: cut, kind: cylinder, d: 'd * 0.95 - 2 * t', d2: 'd * 1.05 - 2 * t', h: 'd * 0.12', at: [0, 0, t]}
+  steps:
+    - Lay a coffee filter over the holes so that the soil stays in.

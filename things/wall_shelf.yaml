@@ -1,0 +1,37 @@
+words: '(?:wall|spice|floating|mug|bathroom|small) (?:shelf|shelves|racks?)|\bshel(?:f|ves)\b(?![- ]brackets?)|\bracks?\b'
+xyz: [w, h, d]
+thing:
+  name: Wall shelf
+  about: The strip behind the top shelf is what hangs on the wall. All screws go through it, so it carries everything.
+  stands: false
+  sizes:
+    - {id: w, label: Width, value: 400, min: 120, max: 1200, say: 'wide|width|long|length'}
+    - {id: h, label: Height, value: 300, min: 60, max: 1200, say: 'high|tall|height'}
+    - {id: d, label: Depth, value: 120, min: 50, max: 350, say: 'deep|depth', why: Deeper pulls harder on the screws in the wall.}
+    - {id: n, label: Shelves, value: 'max(1, round(h / 160))', min: 1, max: 8, unit: '', whole: true, say: 'shel(?:f|ves)|levels|rows', why: 'Counted without the top.'}
+    - {id: t, label: Board, value: 12, min: 6, max: 24, only: [6, 9, 12, 15, 18, 21, 24], say: 'thick|plywood|board'}
+    - {id: kg, label: Holds in all, value: 10, min: 1, max: 60, unit: kg, say: 'hold|carr|support|weigh'}
+    - {id: space, label: Between shelves, value: '(h - t) / n - t', result: true}
+  pieces:
+    - {id: side, label: Side, make: cut, material: plywood, shapes: [{kind: box, size: [h, d, t]}], at: [['t - w / 2', 0, 'h / 2', 0, -90, 0], ['w / 2', 0, 'h / 2', 0, -90, 0]]}
+    - {id: top, label: Top, make: cut, material: plywood, shapes: [{kind: box, size: ['w - 2 * t', d, t]}], at: [[0, 0, 'h - t', 0, 0, 0]]}
+    - {id: shelf, label: Shelf, make: cut, material: plywood, shapes: [{kind: box, size: ['w - 2 * t', d, t]}], at: [[0, 0, 0, 0, 0, 0]], n: n, step: [0, 0, '(h - t) / n']}
+    - id: strip
+      label: Wall strip
+      make: cut
+      material: plywood
+      shapes:
+        - {kind: box, size: ['w - 2 * t', 'min(60, h - 2 * t - 2)', t]}
+        - {do: cut, kind: cylinder, d: 4.5, h: 't + 2', at: ['-w * 0.33', 0, -1], mirror: x}
+      at: [[0, 'd / 2', 'h - t - min(60, h - 2 * t - 2) / 2', 90, 0, 0]]
+  loads:
+    - {kg: 'kg / n', label: One full shelf, how: span, piece: shelf, spread: true, held: ['t - w / 2', 0, 't / 2'], pulls: ['w / 2 - t', 0, 't / 2']}
+  buy:
+    - {name: 'Wood screw 3.5 × 35 mm, flat head', n: '4 * (n + 1) + 4'}
+    - {name: 'Wall screw 5 × 60 mm with a plug that suits your wall', n: 2}
+    - {name: Wood glue}
+  steps:
+    - Mark every shelf on both sides at once, with the sides lying next to each other.
+    - Glue and screw the top and every shelf between the sides.
+    - Glue the wall strip in, right under the top and level with the back edges, and screw it from the sides and through the top.
+    - Screw it to the wall through the two holes in the wall strip. Use a level.

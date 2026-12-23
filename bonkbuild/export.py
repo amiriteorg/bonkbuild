@@ -15,6 +15,7 @@ from .db import PartsDB, default_db
 from .functions import known
 from .report import markdown, part_name
 from .schemas import Part, Solid, VerifiedBuild
+from .things import paper
 from .vehicles.multirotor import MOTORS
 
 TORQUE_RATIO = 0.016  # m, rotor drag torque per newton of thrust, typical for small three-blade props
@@ -26,6 +27,8 @@ def slug(b: VerifiedBuild) -> str:
 
 def files(b: VerifiedBuild, db: PartsDB | None = None) -> dict[str, str]:
     """File name -> contents."""
+    if b.thing:
+        return paper.files(b)
     db = known(db or default_db(), b.spec)
     out = {
         "verified_build.json": b.model_dump_json(indent=2),

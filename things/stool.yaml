@@ -1,0 +1,26 @@
+words: '\bstools?\b|\bstep ?stool\b|\bbench(?:es)?\b(?! (?:test|top|power|supply))'
+thing:
+  name: Stool
+  about: Two sides, a seat and a board between them. That board stops the sides from folding inward when you sit down.
+  sizes:
+    - {id: l, label: Length, value: 420, min: 250, max: 1400, say: 'long|length|wide'}
+    - {id: w, label: Depth, value: 300, min: 200, max: 500, say: 'deep|depth|width'}
+    - {id: h, label: Height, value: 440, min: 150, max: 700, say: 'high|tall|height', why: 'A chair is 440 mm. Higher tips more easily, so make it deeper too.'}
+    - {id: t, label: Board, value: 18, min: 12, max: 40, only: [12, 15, 18, 21, 24, 27, 30, 36, 40], say: 'thick'}
+    - {id: kg, label: Holds, value: 130, min: 30, max: 300, unit: kg, say: 'hold|carr|support|weigh', why: 'More than you weigh. Sitting down hard counts one and a half times.'}
+    - {id: rail, label: Board below the seat, value: 110, min: 50, max: 300}
+  pieces:
+    - {id: seat, label: Seat, make: cut, material: plywood, shapes: [{kind: box, size: [l, w, t], round: 12}, {do: cut, kind: hull, of: [{kind: cylinder, d: 30, h: 't + 2', at: [-40, 0, -1]}, {kind: cylinder, d: 30, h: 't + 2', at: [40, 0, -1]}]}], at: [[0, 0, 'h - t', 0, 0, 0]]}
+    - {id: side, label: Side, make: cut, material: plywood, shapes: [{kind: box, size: ['h - t', 'w - 20', t]}, {do: cut, kind: outline, h: 't + 2', round: 10, at: [0, 0, -1], points: [['t / 2 - h / 2 - 25', '-w * 0.28'], ['60 - h / 2 + t / 2', '-w * 0.12'], ['60 - h / 2 + t / 2', 'w * 0.12'], ['t / 2 - h / 2 - 25', 'w * 0.28']]}], at: [['l / 2 - 30', 0, '(h - t) / 2', 0, -90, 0], ['30 + t - l / 2', 0, '(h - t) / 2', 0, -90, 0]]}
+    - {id: rail, label: Rail, make: cut, material: plywood, shapes: [{kind: box, size: ['l - 60 - 2 * t', rail, t]}], at: [[0, 't / 2', 'h - t - rail / 2', 90, 0, 0]]}
+  loads:
+    - {kg: 'kg * 1.5', label: A hard landing, how: span, spread: true, piece: seat, held: ['30 + t - l / 2', 0, 'h - t / 2'], pulls: ['l / 2 - 30 - t', 0, 'h - t / 2']}
+  buy:
+    - {name: 'Wood screw 5 × 60 mm, flat head', n: 14}
+    - {name: Wood glue}
+  steps:
+    - Glue and screw the rail between the two sides, tight under where the seat will be.
+    - Glue and screw the seat onto the sides and the rail.
+    - Let the glue dry for a day. Then load it with sacks before you trust it with a person.
+  care:
+    - It carries a person. Test it with 1.5 times your weight in sacks or water first.

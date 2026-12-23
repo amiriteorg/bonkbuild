@@ -1,0 +1,26 @@
+words: '\bbird ?(?:house|box)(?:es)?\b|\bnest(?:ing)?[- ]?box(?:es)?\b'
+thing:
+  name: Birdhouse
+  about: The size of the hole decides who moves in. Everything else is about keeping them dry, cool and out of a cat's reach.
+  stands: false
+  sizes:
+    - {id: hole, label: Hole, value: 32, min: 25, max: 60, say: 'hole|entrance|opening', why: '28 mm for small tits and wrens, 32 mm for great tits and sparrows, 45 mm for starlings.'}
+    - {id: a, label: Inside floor, value: 130, min: 100, max: 250, say: 'floor|wide|width'}
+    - {id: h, label: Front height, value: 230, min: 150, max: 500, say: 'high|tall|height'}
+    - {id: t, label: Board, value: 18, min: 12, max: 30, only: [12, 15, 18, 21, 24, 27, 30], say: 'thick', why: 'Thin wood gets too hot in summer.'}
+    - {id: rise, label: Slope of the roof, value: 45, min: 15, max: 150, why: 'So that rain runs off to the front.'}
+  pieces:
+    - {id: floor, label: Floor, make: cut, material: pine, shapes: [{kind: box, size: [a, a, t]}, {do: cut, kind: cylinder, d: 6, h: 't + 2', at: ['a / 2 - 15', 'a / 2 - 15', -1], mirror: xy}], at: [[0, 0, 0, 0, 0, 0]], note: The four holes let water out.}
+    - {id: front, label: Front, make: cut, material: pine, shapes: [{kind: box, size: ['a + 2 * t', 'h - t * rise / a', t]}, {do: cut, kind: cylinder, d: hole, h: 't + 2', at: [0, 'h / 2 - 25 - hole / 2', -1]}], at: [[0, '-a / 2', '(h - t * rise / a) / 2', 90, 0, 0]]}
+    - {id: back, label: Back, make: cut, material: pine, shapes: [{kind: box, size: ['a + 2 * t', 'h + rise + 60', t]}, {do: cut, kind: cylinder, d: 5, h: 't + 2', at: [0, '(h + rise + 60) / 2 - 15', -1]}], at: [[0, 'a / 2 + t', '(h + rise + 60) / 2 - 30', 90, 0, 0]]}
+    - {id: side, label: Side, make: cut, material: pine, shapes: [{kind: outline, h: t, points: [['-a / 2', 0], ['a / 2', 0], ['a / 2', 'h + rise'], ['-a / 2', h]]}], at: [['a / 2', 0, 0, 90, 0, 90], ['-a / 2 - t', 0, 0, 90, 0, 90]]}
+    - {id: roof, label: Roof, make: cut, material: pine, shapes: [{kind: box, size: ['a + 2 * t + 40', '(a + t + 40) / cos(atan(rise / a))', t]}], at: [[0, '-(t + 40) / 2', 'h + (a / 2 - (t + 40) / 2) * rise / a', 'atan(rise / a)', 0, 0]], note: 'Plane the back edge to the slope, so that it sits tight on the back.'}
+  buy:
+    - {name: 'Wood screw 4 × 40 mm, stainless', n: 20, why: 'Screws, not nails, so that you can clean it in autumn'}
+  steps:
+    - Screw the sides to the floor, then the front and the back.
+    - 'Scratch the inside of the front below the hole with a saw, so that the young can climb out.'
+    - Screw the roof on with two screws only. You take it off to clean.
+    - Hang it 2 to 4 m up, the hole away from the weather side.
+  care:
+    - 'No paint, stain or treated wood inside. No perch under the hole either, it only helps cats and magpies.'

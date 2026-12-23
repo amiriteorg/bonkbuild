@@ -1,0 +1,26 @@
+words: '\bknobs?\b(?! (?:to|that|which|and|for (?:the )?volume))|(?:replacement|spare) (?:knob|dial)'
+ignore: '\bovens?\b|\bgrills?\b|\bstove\b'
+thing:
+  name: Knob
+  about: A knob for a shaft with a flat side. The flat side does the turning, the round part only keeps it centered.
+  stands: false
+  sizes:
+    - {id: shaft, label: Shaft, value: 6, min: 2, max: 20, say: 'shaft|bore|axle|spindle|d\b', why: 'Measure it with a caliper. We add the clearance.'}
+    - {id: flat, label: Across the flat side, value: 'shaft * 0.75', min: 1, max: 20, say: 'flat', why: 'From the flat side to the round one. Set it to the shaft''s size for a round shaft.'}
+    - {id: deep, label: Shaft goes in, value: 'shaft * 2', min: 4, max: 40, say: 'deep|depth'}
+    - {id: d, label: Diameter, value: 'max(28, shaft * 4)', min: 10, max: 120, say: 'diameter|wide|across', why: 'A larger knob is easier to turn. Force times radius.'}
+    - {id: h, label: Height, value: 'deep + 5', min: 8, max: 80, say: 'high|tall|height'}
+    - {id: grips, label: Grooves, value: 18, min: 0, max: 60, unit: '', whole: true}
+  pieces:
+    - id: knob
+      label: Knob
+      material: petg
+      shapes:
+        - {kind: cylinder, d: d, d2: 'd * 0.9', h: h}
+        - {do: cut, kind: cylinder, when: 'grips > 0', d: 'd * 0.09', h: 'h * 2', n: 'max(1, grips)', ring: true, at: ['d * 0.5', 0, '-h / 2']}
+        - {do: cut, kind: box, size: [1.6, 'd * 0.3', 1], at: [0, 'd * 0.27', 'h - 0.8']}
+        - {do: cut, kind: hull, of: [{kind: cylinder, d: 'shaft + gap', h: deep}, {kind: cylinder, d: 'shaft + gap', h: deep}]}
+        - {kind: box, when: 'flat < shaft', size: ['shaft + gap', shaft, deep], at: [0, 'flat - shaft / 2 + shaft / 2 + gap / 2', 0]}
+      note: PETG, because PLA goes soft at about 55 °C.
+  care:
+    - 'On an oven or a stove, feel how hot the old knob gets first. PETG goes soft at about 75 °C.'

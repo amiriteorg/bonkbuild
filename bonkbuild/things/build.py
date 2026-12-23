@@ -1,0 +1,291 @@
+"""From a wish to a build, like solver.py for machines from the parts list: judge it, and if it fails find the smallest size to change."""
+
+from __future__ import annotations
+
+from math import ceil, floor, log, log10
+from typing import Any
+
+from ..looks.kit import Pen, euler, rpy
+from ..schemas import Check, MadePart, Relaxation, RequirementsSpec, Shown, ShownPiece, ShownSize, VerifiedBuild
+from .judge import FLOW, STUFF, Work, grams, usd, used, work
+from .model import Piece, Size, Wish
+from .ready import thing_of
+
+LOOK = {"white": "pla_white", "black": "satin", "gray": "grey", "metal": "alu", "glass": "glass", "green": "mask_green", "blue": "blue", "orange": "orange",
+        "red": "red"}  # fmt: skip
+PROCESS = {"print": "3D print", "cut": "saw", "board": "circuit board"}
+TRIES = 40  # how many changed things are judged to find what to change
+NEVER = "INFEASIBLE"
+
+
+def key(wish: Wish) -> list[str]:
+    return ["thing", wish.ready or "drawn"]
+
+
+def solve(spec: RequirementsSpec) -> VerifiedBuild:
+    if not spec.object or not (spec.object.drawn or spec.object.ready):
+        return VerifiedBuild(status=NEVER, name="Nothing to make yet", vehicle_type="object", spec=spec, summary="Say what you want to make.")
+    try:
+        b = judge(spec)
+    except ValueError as e:  # a size the user set can make a shape impossible
+        return VerifiedBuild(status=NEVER, name=thing_of(spec.object).name, vehicle_type="object", spec=spec, summary=f"This can't be drawn: {e}.")
+    if b.status == NEVER:
+        b.relaxations = _changes(spec, b)
+    return b
+
+
+def judge(spec: RequirementsSpec) -> VerifiedBuild:
+    wish = spec.object
+    assert wish
+    w = work(wish)
+    checks = [*_limits(spec, w), *w.checks]
+    ok = not any(c.status == "FAIL" for c in checks)
+    t, n = w.totals, spec.fleet_size
+    physics = {"cost_usd": round(t["usd"], 2), "fleet_usd": round(t["usd"] * n, 2), "auw_g": round(t["grams"], 1), "long_mm": round(t["long"], 1),
+               "wide_mm": round(t["wide"], 1), "high_mm": round(t["high"], 1), "print_h": round(t["hours"], 1)}  # fmt: skip
+    size = " × ".join(f"{t[k]:.0f}" for k in ("long", "wide", "high"))
+    return VerifiedBuild(
+        status="FEASIBLE" if ok else NEVER, name=w.thing.name, key=key(wish), vehicle_type="object", spec=spec, physics=physics, checks=checks,
+        summary=f"{size} mm, {weight(t['grams'])}, about ${t['usd']:.2f}", thing=_shown(w, wish), made=_made(w), searched=0,
+        warnings=[f"{c.label}: {c.detail}" for c in checks if c.status in ("WARN", "UNKNOWN")],
+    )  # fmt: skip
+
+
+def weight(g: float) -> str:
+    return f"{g / 1000:.1f} kg" if g >= 1000 else f"{g:.0f} g"
+
+
+def _limits(spec: RequirementsSpec, w: Work) -> list[Check]:
+    c, t, out = spec.constraints, w.totals, []
+    for id, label, now, most, unit in (
+        ("budget", "Cost", t["usd"], c.max_budget_usd, "$"), ("mass", "Weight", t["grams"], c.max_mass_g, "g"),
+        ("footprint", "Size", max(t["long"], t["wide"]), c.max_footprint_mm, "mm"),
+    ):  # fmt: skip
+        if most:
+            say = (lambda v: f"${v:.2f}") if unit == "$" else (lambda v, u=unit: f"{v:.0f} {u}")
+            tail = " Without screws, glue and shipping." if unit == "$" else ""
+            out.append(Check(id=id, group="mission", label=label, status="PASS" if now <= most * 1.001 else "FAIL",
+                             detail=f"{say(now)} of the {say(most)} you allow.{tail}", value=round(now, 2), limit=most, unit=unit,
+                             requirement={"budget": "max_budget_usd", "mass": "max_mass_g", "footprint": "max_footprint_mm"}[id]))  # fmt: skip
+    return out
+
+
+def material(p: Piece) -> str:
+    return {"buy": "bought", "board": "circuit board"}.get(p.make) or STUFF[p.material].name
+
+
+def _shown(w: Work, wish: Wish) -> Shown:
+    t, known = w.thing, w.numbers
+    return Shown(
+        new=t.new, about=t.about,
+        sizes=[ShownSize(id=s.id, label=s.label, value=round(known[s.id], 2), min=s.min, max=s.max, unit=s.unit, whole=s.whole, why=s.why,
+                         result=s.result, set=s.id in wish.own, follows=isinstance(s.value, str) and s.id not in wish.own) for s in t.sizes if not s.hide],
+        pieces=[ShownPiece(id=m.piece.id, label=m.piece.label, make=m.piece.make, material=material(m.piece), n=len(m.placed),
+                           size=tuple(round(v, 1) for v in m.size), grams=round(grams(m, known), 1), usd=round(usd(m, known), 2),
+                           hours=round(used(m) / FLOW / 3600, 2) if m.piece.make == "print" else 0, note=m.piece.note, url=m.piece.url) for m in w.made],
+        buy=[{"name": b.name, "n": max(0, ceil(_num(b.n, known) - 1e-9)), "why": b.why} for b in t.buy if _num(b.n, known) > 0],
+        open=[o.model_dump(exclude={"when"}) for o in t.open if o.when is None or _num(o.when, known)], plan=[s.model_dump() for s in t.plan],
+    )  # fmt: skip
+
+
+def _num(v: Any, known: dict[str, float]) -> float:
+    from .sums import value
+
+    return value(v, known)
+
+
+def _made(w: Work) -> list[MadePart]:
+    return [MadePart(id=m.piece.id, label=m.piece.label, process=PROCESS[m.piece.make], material=material(m.piece), mass_g=round(grams(m, w.numbers), 1),
+                     how=[m.piece.note] if m.piece.note else []) for m in w.made if m.piece.make in PROCESS]  # fmt: skip
+
+
+# ----------------------------------------------------------------------------------- what to change
+
+
+def _far(b: VerifiedBuild) -> tuple[int, float]:
+    bad = [c for c in b.checks if c.status == "FAIL"]
+    return len(bad), sum(0.5 if c.value is None or c.limit is None else abs(c.value - c.limit) / (abs(c.limit) or 100) for c in bad)
+
+
+def _nice(v: float, whole: bool) -> float:
+    return float(round(v)) if whole else float(f"{v:.2g}" if abs(v) < 10 else f"{v:.3g}" if abs(v) < 100 else f"{v / 5:.0f}") * (1 if abs(v) < 100 else 5)
+
+
+def _steps(s: Size, now: float, up: bool) -> list[float]:
+    """Values to try, the nearest first."""
+    if s.only:
+        some = sorted((v for v in s.only if (v > now) == up), key=lambda v: abs(v - now))
+    elif s.whole:
+        some = [now + d * (1 if up else -1) for d in (1, 2, 3, 5, 8)]
+    else:
+        some = [now * f for f in ((1.1, 1.25, 1.5, 2, 3, 5) if up else (0.9, 0.8, 0.65, 0.5, 0.33, 0.2, 0.1))]
+    lo, hi = s.min if s.min is not None else 0, s.max if s.max is not None else 1e5
+    out = []
+    for v in some:
+        v = min(max(v if s.only else _nice(v, s.whole), lo), hi)
+        if v != now and v not in out:
+            out.append(v)
+    return out
+
+
+def _changes(spec: RequirementsSpec, b: VerifiedBuild, limit: int = 4) -> list[Relaxation]:
+    """Sizes that make it work when only they change. If there is none, up to three that do it together."""
+    assert spec.object
+    tries = TRIES if sum(len(m.mesh[1]) for m in work(spec.object).made) < 1500 else TRIES // 3
+    own: dict[str, float] = {}
+    said: list[str] = []
+    now = b
+    for _ in range(3):
+        if found := _single(now.spec, now, [tries]):
+            if own:
+                found, limit = found[:1], 1
+            break
+        if not (better := _single(now.spec, now, [tries], partly=True)):
+            return _allow(b)
+        _, s, v, then = min(better, key=lambda x: (_far(x[3])[0], x[0]))
+        own[s.id] = v
+        said.append(_say(now, s, v))
+        now = then
+    else:
+        return _allow(b)
+    out = []
+    for _, s, v, then in found[:limit]:
+        text = " and ".join([*said, _say(now, s, v)])
+        out.append(Relaxation(changes={"object": _with(spec, own | {s.id: v}).object.model_dump(mode="json")}, text=text, build_name=then.name))
+    return out + _allow(b)
+
+
+def _allow(b: VerifiedBuild) -> list[Relaxation]:
+    """The limit itself, when nothing else is wrong."""
+    bad = [c for c in b.checks if c.status == "FAIL"]
+    say = {"max_budget_usd": "Spend up to ${:.2f} on it", "max_mass_g": "Allow {:g} g", "max_footprint_mm": "Allow {:g} mm"}
+    if len(bad) != 1 or bad[0].requirement not in say or not bad[0].value:
+        return []
+    step = 10 ** (floor(log10(bad[0].value)) - 1)
+    v = float(f"{ceil(bad[0].value / step) * step:.6g}")
+    return [Relaxation(changes={bad[0].requirement: v}, text=say[bad[0].requirement].format(v), build_name=b.name)]
+
+
+def _say(b: VerifiedBuild, s: Size, v: float) -> str:
+    assert b.thing
+    now = next(x.value for x in b.thing.sizes if x.id == s.id)
+    if s.whole and (s.min, s.max) == (0, 1):
+        return f"{s.label}: {'on' if v else 'off'}"
+    unit = f" {s.unit}" if s.unit else ""
+    return f"{s.label}: {v:g}{unit} instead of {now:g}{unit}"
+
+
+def _with(spec: RequirementsSpec, sizes: dict[str, float]) -> RequirementsSpec:
+    assert spec.object
+    return spec.model_copy(update={"object": spec.object.model_copy(update={"own": spec.object.own | sizes})})
+
+
+def _single(spec: RequirementsSpec, b: VerifiedBuild, left: list[int], partly: bool = False) -> list[tuple[float, Size, float, VerifiedBuild]]:
+    assert spec.object and b.thing
+    out, start = [], _far(b)
+    now = {x.id: x.value for x in b.thing.sizes}
+    for s in [s for s in thing_of(spec.object).sizes if not s.result]:
+        for up in (True, False):
+            best, last = start, now[s.id]
+            for v in _steps(s, now[s.id], up):
+                if left[0] <= 0:
+                    break
+                left[0] -= 1
+                try:
+                    then = judge(_with(spec, {s.id: v}))
+                except ValueError:
+                    break
+                far = _far(then)
+                if then.status == "FEASIBLE" or partly and far[0] < start[0]:
+                    for _ in range(3):  # not further than it has to be
+                        between = _nice((last + v) / 2, s.whole)
+                        if s.only or between in (last, v):
+                            break
+                        near = judge(_with(spec, {s.id: between}))
+                        if near.status == then.status and _far(near)[0] <= far[0]:
+                            v, then = between, near
+                        else:
+                            last = between
+                    out.append((abs(log(max(v, 0.01) / max(now[s.id], 0.01))), s, v, then))
+                    break
+                if far >= best:  # wrong way, or it makes no difference
+                    break
+                best, last = far, v
+    return sorted(out, key=lambda x: x[0])
+
+
+# ------------------------------------------------------------------------------------------- for the page
+
+
+def scene(b: VerifiedBuild) -> dict[str, Any]:
+    from ..looks import Scene
+
+    assert b.spec.object
+    w, sc = work(b.spec.object), Scene()
+    lift = _layers(w)
+    for m in w.made:
+        p, v = m.piece, m.mesh[0]
+        mid = [(max(q[i] for q in v) + min(q[i] for q in v)) / 2 for i in range(3)]  # drawn around its middle, so that taking it apart moves it the right way
+        pen = Pen()
+        pen.shapes.append({"k": "tri", "m": paint(p), "v": [round(q[i] - mid[i], 2) for q in v for i in range(3)], "f": [i for t in m.mesh[1] for i in t]})
+        for i, (_, (x, y, z, rx, ry, rz)) in enumerate(m.placed):
+            turn = rpy(rx, ry, rz)
+            at = [c + sum(turn[r][q] * mid[q] for q in range(3)) for r, c in enumerate((x, y, z))]
+            label = p.label + (f" {i + 1}" if len(m.placed) > 1 else "")
+            sc.add(p.id, label, pen, at, euler(turn), key=p.id, src="" if p.make == "buy" else "made")
+            if p.id in lift:
+                sc.items[-1]["lift"] = lift[p.id]
+    sc.view = [0.62, -0.72, 0.5]
+    return sc.out()
+
+
+def _layers(w: Work) -> dict[str, float]:
+    """When pieces lie inside another one, taking it apart lifts them out, layer by layer. In mm."""
+    if not any(m.piece.inside for m in w.made):
+        return {}
+    box: dict[str, list[float]] = {}
+    for id, _, (v, _) in w.placed:
+        now = [min(p[i] for p in v) for i in range(3)] + [max(p[i] for p in v) for i in range(3)]
+        old = box.get(id, now)
+        box[id] = [min(a, b) for a, b in zip(old[:3], now[:3], strict=True)] + [max(a, b) for a, b in zip(old[3:], now[3:], strict=True)]
+    homes = {m.piece.inside for m in w.made}
+    level: dict[str, int] = {}
+    for id in sorted(box, key=lambda k: (k not in homes, box[k][2] + box[k][5])):
+        a = box[id]
+        under = [level[k] for k in level if all(box[k][i] < a[i + 3] - 0.1 and a[i] < box[k][i + 3] - 0.1 for i in (0, 1))]
+        level[id] = max(under, default=-1) + 1
+    step = 0.3 * max(w.totals["long"], w.totals["wide"])
+    return {id: round(n * step, 1) for id, n in level.items()}
+
+
+def paint(p: Piece) -> str:
+    if p.look:
+        return LOOK[p.look]
+    return {"board": "mask_green", "buy": "grey"}.get(p.make) or STUFF[p.material].color
+
+
+def steps(b: VerifiedBuild) -> list[dict[str, Any]]:
+    """Making the pieces, then putting them together."""
+    assert b.thing and b.spec.object
+    out = []
+    for p in b.thing.pieces:
+        each = f"{p.n} times. " if p.n > 1 else ""
+        size = " × ".join(f"{v:g}" for v in p.size)
+        if p.make == "print":
+            long = f"about {_hours(p.hours * p.n)}{' in all' if p.n > 1 else ''}"
+            out.append((f"Print the {p.label.lower()}", f"{each}{p.material}, {size} mm, {long}. {p.note}", [p.id]))
+        elif p.make == "board":
+            out.append((f"Have the {p.label.lower()} made", f"{each}{size} mm. {p.note}", [p.id]))
+        elif p.make == "buy":
+            out.append((f"Get the {p.label.lower()}", f"{each}{p.note}", [p.id]))
+    if cut := [p for p in b.thing.pieces if p.make == "cut"]:
+        text = "The cutting plan is in the files. " + " ".join(f"{p.label}: {p.n} × {p.size[0]:g} × {p.size[1]:g} mm." for p in cut)
+        out.append(("Cut the boards", text + "".join(f" {p.label}: {p.note}" for p in cut if p.note), [p.id for p in cut]))
+    for line in thing_of(b.spec.object).steps:
+        title, _, text = line.partition(". ")
+        out.append((title.rstrip("."), text, [p.id for p in b.thing.pieces if p.label.lower() in line.lower()]))
+    return [{"title": t, "text": x.strip(), "parts": ids, "wires": []} for t, x, ids in out]
+
+
+def _hours(h: float) -> str:
+    return f"{h:.0f} hours" if h >= 2.5 else f"{h * 60:.0f} minutes" if h < 1.4 else f"{h:.1f} hours"

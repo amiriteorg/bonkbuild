@@ -1,0 +1,30 @@
+words: '\bwork ?bench(?:es)?\b'
+xyz: [l, w, h]
+thing:
+  name: Workbench
+  about: A bench has to stand still when you push it. Its weight, a low shelf and thick legs do that, not its strength.
+  sizes:
+    - {id: l, label: Length, value: 1500, min: 600, max: 2400, say: 'long|length|wide'}
+    - {id: w, label: Depth, value: 650, min: 350, max: 1200, say: 'deep|depth|width'}
+    - {id: h, label: Height, value: 880, min: 600, max: 1100, say: 'high|tall|height', why: 'As high as your wrist when you stand with your arm down.'}
+    - {id: t, label: Top, value: 36, min: 18, max: 80, say: 'thick|top', why: 'Two sheets of 18 mm glued together. Thick tops don''t bounce when you hammer.'}
+    - {id: leg, label: Leg, value: 90, min: 60, max: 140, say: 'legs?'}
+    - {id: rail, label: Frame height, value: 120, min: 60, max: 200}
+    - {id: kg, label: Holds in the middle, value: 200, min: 20, max: 1000, unit: kg, say: 'hold|carr|support'}
+  pieces:
+    - {id: top, label: Top, make: cut, material: plywood, shapes: [{kind: box, size: [l, w, t]}], at: [[0, 0, 'h - t', 0, 0, 0]], note: Glue two sheets of half the thickness together.}
+    - {id: leg, label: Leg, make: cut, material: pine, shapes: [{kind: box, size: ['h - t', leg, leg]}], at: [['l / 2 - 20', 'w / 2 - 20 - leg / 2', '(h - t) / 2', 0, -90, 0], ['20 + leg - l / 2', 'w / 2 - 20 - leg / 2', '(h - t) / 2', 0, -90, 0], ['l / 2 - 20', '20 + leg / 2 - w / 2', '(h - t) / 2', 0, -90, 0], ['20 + leg - l / 2', '20 + leg / 2 - w / 2', '(h - t) / 2', 0, -90, 0]]}
+    - {id: long, label: Long rail, make: cut, material: pine, shapes: [{kind: box, size: ['l - 40 - 2 * leg', rail, 40]}], at: [[0, 'w / 2 - 25', 'h - t - rail / 2', 90, 0, 0], [0, '65 - w / 2', 'h - t - rail / 2', 90, 0, 0], [0, 'w / 2 - 25', '120 + rail / 2', 90, 0, 0], [0, '65 - w / 2', '120 + rail / 2', 90, 0, 0]]}
+    - {id: short, label: Short rail, make: cut, material: pine, shapes: [{kind: box, size: ['w - 40 - 2 * leg', rail, 40]}], at: [['l / 2 - 65', 0, 'h - t - rail / 2', 90, 0, 90], ['25 - l / 2', 0, 'h - t - rail / 2', 90, 0, 90], ['l / 2 - 65', 0, '120 + rail / 2', 90, 0, 90], ['25 - l / 2', 0, '120 + rail / 2', 90, 0, 90]]}
+    - {id: shelf, label: Lower shelf, make: cut, material: plywood, shapes: [{kind: box, size: ['l - 40 - 2 * leg', 'w - 50', 18]}], at: [[0, 0, '120 + rail', 0, 0, 0]]}
+  loads:
+    - {kg: kg, label: A load in the middle, how: span, piece: long, held: ['20 + leg - l / 2', 'w / 2 - 45', 'h - t - rail / 2'], pulls: ['l / 2 - 20 - leg', 'w / 2 - 45', 'h - t - rail / 2']}
+  buy:
+    - {name: 'Wood screw 6 × 100 mm', n: 32}
+    - {name: 'Wood screw 5 × 60 mm', n: 20}
+    - {name: Wood glue}
+  steps:
+    - Build two end frames, each with two legs and two short rails.
+    - Join them with the four long rails, upside down on a flat floor.
+    - Turn it over, lay the lower shelf in and screw the top on.
+    - Load the lower shelf. That is what keeps the bench from walking.

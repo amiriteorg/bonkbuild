@@ -1,0 +1,32 @@
+words: '\bbook ?(?:shelf|shelves|case|cases)\b|\bshelving\b|(?:storage|garage|kitchen|record|vinyl|shoe) (?:shelf|shelves|rack)|\bshel(?:f|ves) (?:unit|rack)'
+thing:
+  name: Bookshelf
+  about: Two sides, some shelves and a thin back. The back looks like decoration, but without it the whole thing folds sideways like a cardboard box without its bottom.
+  sizes:
+    - {id: w, label: Width, value: 800, min: 200, max: 2000, say: 'wide|width|long', why: 'Shelves sag with the length to the fourth power for the same books per meter. 20 % longer sags twice as much.'}
+    - {id: h, label: Height, value: 1800, min: 250, max: 2400, say: 'high|tall|height'}
+    - {id: d, label: Depth, value: 280, min: 120, max: 600, say: 'deep|depth', why: 'Most books need 240 mm.'}
+    - {id: n, label: Shelves, value: 4, min: 1, max: 12, unit: '', whole: true, say: 'shel(?:f|ves)|levels|boards', why: 'Between the top and the bottom.'}
+    - {id: t, label: Board, value: 18, min: 9, max: 40, only: [9, 12, 15, 18, 21, 24, 27, 30, 36, 40], say: 'thick|plywood|board', why: 'Twice as thick sags an eighth as much.'}
+    - {id: per, label: Load per meter of shelf, value: 30, min: 5, max: 100, unit: kg, why: 'A tight row of books weighs 25 to 40 kg per meter.'}
+    - {id: space, label: Between shelves, value: '(h - 2 * t - n * t) / (n + 1)', result: true, why: 'What is left once the boards are taken off.'}
+  pieces:
+    - {id: side, label: Side, make: cut, material: plywood, shapes: [{kind: box, size: [h, d, t]}], at: [[t, 0, 'h / 2', 0, -90, 0], [w, 0, 'h / 2', 0, -90, 0]]}
+    - {id: ends, label: Top and bottom, make: cut, material: plywood, shapes: [{kind: box, size: ['w - 2 * t', d, t]}], at: [['w / 2', 0, 0, 0, 0, 0], ['w / 2', 0, 'h - t', 0, 0, 0]]}
+    - {id: shelf, label: Shelf, make: cut, material: plywood, shapes: [{kind: box, size: ['w - 2 * t', d, t]}], at: [['w / 2', 0, 't + space', 0, 0, 0]], n: n, step: [0, 0, 'space + t']}
+    - {id: back, label: Back, make: cut, material: plywood, shapes: [{kind: box, size: [w, h, 6]}], at: [['w / 2', 'd / 2 + 6', 'h / 2', 90, 0, 0]], note: 6 mm plywood or hardboard.}
+  loads:
+    - {kg: 'per * (w - 2 * t) / 1000', label: A full shelf, how: span, piece: shelf, spread: true, held: [t, 0, 't + space'], pulls: ['w - t', 0, 't + space']}
+  buy:
+    - {name: 'Wood screw 4 × 45 mm, flat head', n: '4 * (n + 2)'}
+    - {name: 'Wood screw 3 × 16 mm for the back', n: 'ceil(2 * (w + h) / 150)'}
+    - {name: Wood glue}
+    - {name: Angle to fix it to the wall}
+  steps:
+    - Mark every shelf on both sides at once, with the sides lying next to each other. Then they are level even if you measured wrong.
+    - 'Drill 4 mm holes through the sides and 2.5 mm into the shelves, or the plywood splits.'
+    - Glue and screw the bottom, the top and the shelves between the sides.
+    - 'Measure both diagonals. When they are equal it is square. Only then screw the back on, because it stays that way.'
+    - Fix it to the wall at the top.
+  care:
+    - A full bookshelf can fall on a child who climbs it. Fix it to the wall at the top.

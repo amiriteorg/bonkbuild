@@ -14,7 +14,9 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, HttpUrl, model_validator
 
-Vehicle = Literal["multirotor", "rover", "fixed_wing", "manipulator", "system"]
+from .things.model import Wish
+
+Vehicle = Literal["multirotor", "rover", "fixed_wing", "manipulator", "system", "object"]
 Localization = Literal["optical_flow", "tof", "uwb", "gps", "mocap", "vio", "lidar"]
 Comms = Literal["esp_now", "wifi", "elrs", "mavlink", "ros2_dds"]
 Status = Literal["PASS", "WARN", "FAIL", "UNKNOWN"]
@@ -147,6 +149,8 @@ class RequirementsSpec(Strict):
     unread: Annotated[list[Name], Field(max_length=24)] = Field([], description="leave this out, the program fills it in")
     power: Literal["any", "battery", "plug", "solar"] = Field("any", description="solar: a battery that a panel keeps full")
     report_every_min: Annotated[float, Field(gt=0, le=1440)] | None = Field(None, description="sleeps in between if nothing else needs it awake")
+
+    object: Wish | None = Field(None, description="only for `object`: a thing that is printed, sawn or put together, and its sizes")
 
     _nulls = model_validator(mode="before")(classmethod(_no_nulls))
 
@@ -663,7 +667,7 @@ class MadePart(Strict):
 
     id: str
     label: str
-    process: Literal["3D print", "circuit board"]
+    process: Literal["3D print", "circuit board", "saw"]
     material: str
     mass_g: float
     how: list[str] = []
@@ -674,6 +678,46 @@ class Relaxation(Strict):
     changes: dict[str, Any]
     text: str
     build_name: str
+
+
+class ShownSize(Strict):
+    id: str
+    label: str
+    value: float
+    min: float | None
+    max: float | None
+    unit: str
+    whole: bool
+    why: str
+    result: bool = Field(description="can't be set, it only tells something")
+    set: bool = Field(description="the user gave it")
+    follows: bool = Field(description="worked out from the others until the user sets it")
+
+
+class ShownPiece(Strict):
+    id: str
+    label: str
+    make: Literal["print", "cut", "buy", "board"]
+    material: str
+    n: int
+    size: tuple[float, float, float] = Field(description="one of them, in mm, the way it is made")
+    grams: float = Field(description="one of them")
+    usd: float = Field(description="one of them: its material, or roughly what a shop asks")
+    hours: float = Field(0, description="printing one of them")
+    note: str = ""
+    url: str | None = None
+
+
+class Shown(Strict):
+    """What there is to say about a thing that isn't put together from the parts list."""
+
+    new: bool = Field(description="an invention: not all of it is known to work")
+    about: str
+    sizes: list[ShownSize]
+    pieces: list[ShownPiece]
+    buy: list[dict[str, Any]] = Field(description="screws, glue and the like: name, n, why. Without a price")
+    open: list[dict[str, str]] = Field(description="what nobody has shown yet: what, test, kind")
+    plan: list[dict[str, str]] = Field(description="prototypes on the way there: title, text, shows")
 
 
 class VerifiedBuild(Strict):
@@ -695,3 +739,4 @@ class VerifiedBuild(Strict):
     firmware: str | None = None
     score: float = 0
     searched: int = Field(0, description="complete combinations evaluated")
+    thing: Shown | None = Field(None, description="only for `object`")

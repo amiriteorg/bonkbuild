@@ -13,6 +13,7 @@ from . import frame, functions
 from .db import PartsDB, default_db
 from .draft import Draft, Made
 from .schemas import Part, Relaxation, RequirementsSpec, VerifiedBuild
+from .things import build as make
 from .vehicles import fixed_wing, manipulator, multirotor, rover, system
 
 VEHICLES = {"multirotor": multirotor, "rover": rover, "fixed_wing": fixed_wing, "manipulator": manipulator, "system": system}
@@ -161,7 +162,7 @@ def _lower(s: str) -> str:
 def apply(spec: RequirementsSpec, changes: dict[str, Any]) -> RequirementsSpec:
     data = spec.model_dump()
     for k, v in changes.items():
-        (data if k in ("mission_tags", "functions", "rules") else data["constraints"])[k] = v
+        (data if k in ("mission_tags", "functions", "rules", "object") else data["constraints"])[k] = v
     return RequirementsSpec.model_validate(data)
 
 
@@ -211,6 +212,8 @@ def _miss(value: float | None, limit: float | None) -> float:
 
 def solve(spec: RequirementsSpec, db: PartsDB | None = None, *, exclude: list[str] = (), limit: int = 5) -> list[VerifiedBuild]:
     """Best build first, then different alternatives. If nothing fits, the nearest miss with what to change."""
+    if spec.vehicle_type == "object":
+        return [make.solve(spec)]
     db = _without(functions.known(db or default_db(), spec), exclude)
     drafts = search(spec, db)
     if not spec.constraints.can_print and not any(d.feasible for d in drafts):  # nothing to buy: would a printed frame do it?
@@ -262,6 +265,8 @@ def _diverse(good: list[Draft], limit: int) -> list[Draft]:
 
 def rebuild(spec: RequirementsSpec, key: list[str], db: PartsDB | None = None, made: Made | None = None) -> VerifiedBuild:
     """Judge one exact set of parts, for example one the user picked, with the parts made for it if there are any."""
+    if spec.vehicle_type == "object":
+        return make.judge(spec)
     db = functions.known(db or default_db(), spec)
     how = {"invent": True} if key and frame.by_id(key[0]) else {}
     for items in VEHICLES[spec.vehicle_type].candidates(spec, db, **how):

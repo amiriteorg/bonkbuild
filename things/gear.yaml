@@ -1,0 +1,31 @@
+words: '\bgears?\b|\bcog(?:wheel|s)?\b|\bgearbox\b'
+thing:
+  name: Pair of gears
+  about: Two gears trade speed for force. The small one turns faster and the large one turns with more force, by the same factor. Their teeth roll on each other because of a curve called an involute.
+  stands: false
+  sizes:
+    - {id: z, label: Teeth, value: 24, min: 8, max: 200, unit: '', whole: true, say: 'teeth|tooth|t\b'}
+    - {id: z2, label: Teeth of the other, value: 12, min: 0, max: 200, unit: '', whole: true, why: 'Set it to 0 if you only need one. Below 17 teeth the roots get thin.'}
+    - {id: m, label: Module, value: 1.5, min: 0.5, max: 10, say: 'module|mod\b', why: 'The size of a tooth. Both gears need the same. Below 1 a usual nozzle can''t draw the tips.'}
+    - {id: h, label: Thickness, value: 8, min: 2, max: 100, say: 'thick|wide|high'}
+    - {id: hole, label: Hole for the shaft, value: 5, min: 0, max: 100, say: 'bore|shaft|hole|axle'}
+    - {id: ratio, label: Ratio, result: true, value: 'z / max(1, z2) if z2 > 0 else 1', unit: ×, why: 'Teeth divided by teeth. The small gear turns this much faster, and the large one has this much more force.'}
+    - {id: apart, label: Between the shafts, value: 'm * (z + z2) / 2 + 0.1', why: 'Half of all teeth times the module. Too close and they jam, too far and they rattle.'}
+  pieces:
+    - id: gear
+      label: Gear
+      shapes:
+        - {kind: gear, teeth: z, module: m, h: h}
+        - {do: cut, kind: cylinder, when: 'hole > 0', d: 'hole + gap', h: 'h + 2', at: [0, 0, -1]}
+      note: Print it with 100 % infill. PETG or nylon last longer than PLA.
+    - id: mate
+      label: Other gear
+      shapes:
+        - {kind: gear, teeth: 'max(8, z2)', module: m, h: h}
+        - {do: cut, kind: cylinder, when: 'hole > 0', d: 'hole + gap', h: 'h + 2', at: [0, 0, -1]}
+      n: 'z2 > 0'
+      at: [[apart, 0, 0, 0, 0, '180 / max(8, z2) * (1 - z2 % 2)']]
+      note: Print it with 100 % infill.
+  steps:
+    - 'Drill the holes for the two shafts exactly as far apart as the table says.'
+    - Put a drop of grease on the teeth and turn it by hand. A tight spot is a blob from the printer, so cut it off.

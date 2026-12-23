@@ -106,6 +106,10 @@ def _plain(sc: Scene, s: Solid) -> None:
 
 def scene(b: VerifiedBuild, db: PartsDB, made: mk.Made | None = None) -> dict[str, Any]:
     """Everything needed to draw the machine. Lengths in mm, x forward, y left, z up, as in the solids."""
+    if b.thing:
+        from ..things.build import scene as thing
+
+        return thing(b)
     solids, sc = b.solids, Scene()
     if b.vehicle_type == "system":
         _system(sc, b, db)

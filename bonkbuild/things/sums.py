@@ -1,0 +1,70 @@
+"""Sums such as `w / 2 - 3`. They come from shared links and from language models, so only arithmetic gets through."""
+
+from __future__ import annotations
+
+import ast
+import math
+import operator
+from collections.abc import Callable, Mapping
+
+LONGEST = 200
+BIGGEST = 100_000.0
+OPS: dict[type, Callable] = {
+    ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.Mod: operator.mod,
+    ast.Lt: operator.lt, ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE: operator.ge, ast.Eq: operator.eq,
+}  # fmt: skip
+CALLS: dict[str, Callable] = {
+    "min": min, "max": max, "abs": abs, "ceil": math.ceil, "floor": math.floor, "round": round, "sqrt": math.sqrt,
+    "sin": lambda a: math.sin(math.radians(a)), "cos": lambda a: math.cos(math.radians(a)), "tan": lambda a: math.tan(math.radians(a)),
+    "atan": lambda a: math.degrees(math.atan(a)),
+}  # fmt: skip
+
+
+def names(text: str | float) -> set[str]:
+    """What a sum refers to."""
+    if not isinstance(text, str):
+        return set()
+    try:
+        tree = ast.parse(text, mode="eval")
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return set()
+    return {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} - set(CALLS)
+
+
+def value(text: str | float, known: Mapping[str, float]) -> float:
+    if isinstance(text, (int, float)):
+        out = float(text)
+    else:
+        if len(text) > LONGEST:
+            raise ValueError(f"this sum is too long: {text[:40]}…")
+        try:
+            out = float(_go(ast.parse(text, mode="eval").body, known))
+        except (SyntaxError, RecursionError, MemoryError) as e:
+            raise ValueError(f"`{text}` isn't a sum") from e
+        except ZeroDivisionError as e:
+            raise ValueError(f"`{text}` divides by zero") from e
+        except (OverflowError, TypeError) as e:
+            raise ValueError(f"`{text}` can't be worked out") from e
+    if not math.isfinite(out) or abs(out) > BIGGEST:
+        raise ValueError(f"`{text}` comes to {out:g}, which is too big")
+    return out
+
+
+def _go(n: ast.AST, known: Mapping[str, float]) -> float:
+    if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)) and not isinstance(n.value, bool):
+        return n.value
+    if isinstance(n, ast.Name):
+        if n.id not in known:
+            raise ValueError(f"nothing is called `{n.id}`")
+        return known[n.id]
+    if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.USub):
+        return -_go(n.operand, known)
+    if isinstance(n, ast.BinOp) and type(n.op) in OPS:
+        return OPS[type(n.op)](_go(n.left, known), _go(n.right, known))
+    if isinstance(n, ast.Compare) and len(n.ops) == 1 and type(n.ops[0]) in OPS:
+        return float(OPS[type(n.ops[0])](_go(n.left, known), _go(n.comparators[0], known)))
+    if isinstance(n, ast.IfExp):
+        return _go(n.body if _go(n.test, known) else n.orelse, known)
+    if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in CALLS and not n.keywords and 1 <= len(n.args) <= 8:
+        return CALLS[n.func.id](*(_go(a, known) for a in n.args))
+    raise ValueError("a sum may use + - * / %, brackets, comparisons and " + ", ".join(CALLS))

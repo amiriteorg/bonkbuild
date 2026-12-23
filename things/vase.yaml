@@ -1,0 +1,19 @@
+words: '\bvases?\b'
+thing:
+  name: Vase
+  about: One curve turned around a line. The walls lean out less than 45°, so every layer has something to lie on.
+  sizes:
+    - {id: h, label: Height, value: 160, min: 40, max: 400, say: 'high|tall|height'}
+    - {id: belly, label: Widest, value: 'h * 0.55', min: 30, max: 300, say: 'wide|width|diameter|across'}
+    - {id: neck, label: Neck, value: 'belly * 0.5', min: 15, max: 250, say: 'neck|opening'}
+    - {id: foot, label: Foot, value: 'belly * 0.62', min: 20, max: 250, why: 'A wider foot is harder to knock over. Water makes the vase heavier low down and helps.'}
+    - {id: t, label: Wall, value: 2, min: 1.2, max: 8, say: 'wall|thick'}
+  pieces:
+    - id: vase
+      label: Vase
+      shapes:
+        - {kind: spin, points: [[0, 0], ['foot / 2', 0], ['foot / 2 + (belly - foot) * 0.27', 'h * 0.1'], ['foot / 2 + (belly - foot) * 0.43', 'h * 0.22'], ['belly / 2', 'h * 0.36'], ['belly / 2 - (belly - neck) * 0.07', 'h * 0.5'], ['belly / 2 - (belly - neck) * 0.22', 'h * 0.64'], ['belly / 2 - (belly - neck) * 0.4', 'h * 0.78'], ['neck / 2', 'h * 0.9'], ['neck / 2 + 2', h], [0, h]]}
+        - {do: cut, kind: spin, points: [[0, '2 * t'], ['foot / 2 - t', '2 * t'], ['foot / 2 + (belly - foot) * 0.27 - t', 'h * 0.1 + t'], ['foot / 2 + (belly - foot) * 0.43 - t', 'h * 0.22 + t / 2'], ['belly / 2 - t', 'h * 0.36'], ['belly / 2 - (belly - neck) * 0.07 - t', 'h * 0.5'], ['belly / 2 - (belly - neck) * 0.22 - t', 'h * 0.64'], ['belly / 2 - (belly - neck) * 0.4 - t', 'h * 0.78'], ['neck / 2 - t', 'h * 0.9'], ['neck / 2 + 2 - t', 'h + 0.01'], [0, 'h + 0.01']]}
+      note: Print it with at least 3 walls.
+  care:
+    - Printed walls can seep. Fill it over the sink and wait an hour before it goes on wood.
