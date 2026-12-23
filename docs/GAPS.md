@@ -8,6 +8,7 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 - The receiver's pad order and the direction of the SH and XH cables come from drawings and photos. They are the first bench tests for that reason.
 - Whether the bracket's screw heads clear the battery cells under the Romi's cover is a bench test too.
 - Rover motor and encoder directions can be reversed by how the plugs are wired. `local.h` flips them.
+- What a rover carries is our guess: three times its own weight at most. The maker of the two chassis gives no number.
 
 ## Parts
 

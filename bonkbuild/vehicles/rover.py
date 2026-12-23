@@ -15,6 +15,7 @@ from .multirotor import report_wiring
 
 SENSORS = ("lidar", "range_sensor", "gnss", "encoder")
 WIRING_G = 15.0
+CARRIES = 3.0  # times its own weight, our guess. Pololu doesn't say what its chassis take
 LAYER_FILL = 0.7  # share of the deck you can realistically cover
 STALL_SHARE = 0.30  # keep steady torque below this share of stall
 
@@ -72,7 +73,14 @@ def evaluate(spec: RequirementsSpec, items: list[tuple[Part, int]], db: PartsDB,
     d.check("deck", "mechanical", "Room on the deck", "PASS" if area <= deck * LAYER_FILL else "FAIL",
             f"Boards cover {area / deck:.0%} of the deck.", value=round(area / deck * 100), limit=LAYER_FILL * 100, unit="%")  # fmt: skip
     d.check_footprint(max(mech.dims(ch).l, mech.dims(ch).w))
-    mass = sum((p.mass_g or 0) * q for p, q in items) + WIRING_G + c.payload_mass_g + d.made.mass_g
+    itself = sum((p.mass_g or 0) * q for p, q in items) + WIRING_G + d.made.mass_g
+    mass = itself + c.payload_mass_g
+    if c.payload_mass_g:
+        most = CARRIES * itself
+        d.check("payload", "mechanical", "Payload", "FAIL" if c.payload_mass_g > most else "WARN" if c.payload_mass_g > itself else "PASS",
+                f"{c.payload_mass_g:.0f} g on a machine of {itself:.0f} g. The maker doesn't say what the chassis carries. "
+                f"We don't count on more than {CARRIES:g} times its own weight, and that is a guess.",
+                value=round(most), limit=c.payload_mass_g, unit="g", requirement="payload_mass_g")  # fmt: skip
 
     # electrical
     w = erc.wire(mcu, [reg, mcu], [mcu, *gear], mcu.i2c)
