@@ -54,6 +54,7 @@ jobs:
       - run: pip install -e .
       - run: for f in web/*.js tests/*.mjs; do node --check "$f"; done
       - run: python scripts/build_web.py
+      - run: node tests/same_shapes.mjs python
       - run: node tests/web_smoke.mjs
 
   package:
@@ -71,6 +72,9 @@ jobs:
           cd "$(mktemp -d)"
           bonkbuild build "Rover that maps my office with a lidar, runs 2 hours, under \$250, Wi-Fi" -o out
           test -s out/wiring.svg
+          bonkbuild build "A bookshelf 80 cm wide" -o shelf
+          test -s shelf/drawing.svg
+          bonkbuild library find "M3x12 countersunk screw" | grep iso10642-m3x12
           python - <<'PY'
           from importlib.resources import files
           root = files("bonkbuild")

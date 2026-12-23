@@ -1,6 +1,6 @@
 # Bonkbuild
 
-Say what a machine must do: a drone, a rover, a robot arm, or any small thing that senses, shows, moves or switches something. Bonkbuild picks real parts, checks that they fit together and wire up, and links every one to a shop. For some machines it then designs what no shop sells: the circuit board, the printed parts and the firmware, each checked by a separate program. If no drone frame you can buy meets the request, it works out one to print.
+Say what you want to build: a drone, a robot, a plant waterer, a bookshelf, a spare part, or something that doesn't exist yet. Bonkbuild picks real parts, works out the rest, checks that it fits together, holds and wires up, and gives you the drawings, the files and the shopping list. What nobody has built before says so, with the questions that are still open and what to test first.
 
 ![The page with a designed drone](docs/page.png)
 
@@ -15,6 +15,12 @@ Try it at [bonk.codes](https://bonk.codes). It runs in your browser and does eve
 ```sh
 pip install -e ".[design,strength,sim]"
 bonkbuild serve          # http://127.0.0.1:8787
+```
+
+To let your own Claude or ChatGPT plan draw what nobody has drawn yet, start it like this:
+
+```sh
+uvx --from "bonkbuild[agents] @ git+https://github.com/amiriteorg/bonkbuild" bonkbuild serve
 ```
 
 Or without the page:
@@ -73,6 +79,26 @@ Say how heavy the thing is that a motor lifts and how far it sits from the shaft
 
 If a part isn't in the list, add your own on the page: its voltage, current, size and how it connects. The circuit is checked with your numbers, and the result says that they are yours. [docs/GAPS.md](docs/GAPS.md) lists what systems can't do.
 
+## Furniture, spare parts and inventions
+
+```sh
+bonkbuild build "A bookshelf 80 cm wide and 1.8 m high for heavy books" -o shelf
+bonkbuild build "A walking robot with four legs that I control from my phone" --model claude-code -o walker
+```
+
+Some things are drawn already and take your sizes. Everything else is drawn by a language model, piece by piece, with parts from the list below. Code builds the shapes, weighs them, looks for collisions, thin walls and what can't be printed, and works out whether it holds and stands. What it finds goes back until it works or fails in the open. You get STL and DXF files, a sheet with all sizes, a cutting plan, the outline of each circuit board for KiCad, and a plan of prototypes. [docs/THINGS.md](docs/THINGS.md) says how, and how far to trust it.
+
+## The parts list
+
+Motors, servos, ESCs, controllers, encoders, batteries, sensors, displays, chips, connectors, screws, bearings, propellers and wheels, with their numbers, prices and links:
+
+```sh
+bonkbuild library find "gearmotor 12V 100 rpm under $40"
+bonkbuild library add "2.9 inch e-paper display with SPI" --model claude-code   # searches the web and checks every number on the page
+```
+
+It renews itself every week. [docs/LIBRARY.md](docs/LIBRARY.md) says where it comes from.
+
 ## Design direction
 
 Words, a picture and a logo change the shape, vents, colors and mark. They can't change a hole, a wall or a gap. Colors are measured from the picture's pixels. Reading shapes from a picture takes a language model (`--llm`); without one, describe them in words.
@@ -99,11 +125,13 @@ A check that could not run can be waived by a person who gives a reason. A faile
 
 ## Language models
 
-None are needed. A rule-based reader turns goals into requirements, and all numbers, boards, pins, firmware and simulation files come from code. With `pip install -e ".[agents]"` and a model you already have, four small agents help:
+None are needed. A rule-based reader turns goals into requirements, and all numbers, boards, pins, firmware and simulation files come from code. With `pip install -e ".[agents]"` and a model you already have, a few small agents help:
 
 | Agent | Reads | May write | Checked by |
 |---|---|---|---|
 | intake | your goal | requirements, in a fixed schema | the solver |
+| shop, draw | your goal and the parts list | a shopping list, then a drawing in a fixed language of shapes | every shape, weight and sum; mistakes go back to it |
+| scout | web pages it finds | facts about a part | code opens the page itself, and each number needs an exact quote |
 | auditor | a finished build | an explanation | thrown away if it holds a number the build doesn't |
 | designer | words and a picture | one of three shapes, one of four vents | the schema, then every CAD check |
 | maintainer | a shop page or datasheet | a draft part | every value needs an exact quote; a person merges it |
@@ -126,7 +154,7 @@ bonkbuild build "..." --model claude-code         # claude-code:opus picks a mod
 export BONKBUILD_MODEL=deepseek:deepseek-v4-pro   # for good; any other name Pydantic AI knows works too
 ```
 
-For a plan, Bonkbuild starts the `claude` or `codex` program you installed and reads its answer. It never asks for the login, reads it or passes it on, and it gives the model no shell and no files. bonk.codes can't use a plan, so it points here. This is for your own use on your own computer: Anthropic doesn't allow [offering Claude logins or routing other people's requests through a plan](https://code.claude.com/docs/en/legal-and-compliance), so if you host Bonkbuild for others, use an API key.
+For a plan, Bonkbuild starts the `claude` or `codex` program you installed and reads its answer. It never asks for the login, reads it or passes it on, and it gives the model no shell and no files. Only the search for parts may use the web. bonk.codes can't use a plan, so it points here. This is for your own use on your own computer: Anthropic doesn't allow [offering Claude logins or routing other people's requests through a plan](https://code.claude.com/docs/en/legal-and-compliance), so if you host Bonkbuild for others, use an API key.
 
 Code checks what a model answers. Amounts that aren't in your goal are taken out, function names that don't exist are sent back, and if nothing usable comes, the built-in reader takes over and the result says so.
 
@@ -144,6 +172,8 @@ pytest tests/test_parts.py
 
 ## More
 
+- [docs/THINGS.md](docs/THINGS.md): furniture, spare parts and inventions, and how they are checked
+- [docs/LIBRARY.md](docs/LIBRARY.md): the parts list, its sources and how it stays new
 - [docs/PHYSICS.md](docs/PHYSICS.md): the formulas and every assumed constant
 - [docs/FRAME.md](docs/FRAME.md): the printed drone frame
 - [docs/MODELS.md](docs/MODELS.md): where the shapes in the 3D view come from, and whose models we use
@@ -158,8 +188,9 @@ ruff check . && pytest
 python scripts/build_web.py && node tests/web_smoke.mjs                  # the page without a server
 node tests/web_smoke.mjs https://bonk.codes/                             # the page as it is online
 node tests/design_smoke.mjs http://127.0.0.1:8787 picture.png logo.png   # with `bonkbuild serve` running
+node tests/same_shapes.mjs python3                                       # do Python and the browser draw the same?
 ```
 
 [bonk.codes](https://bonk.codes) is the folder `web/` on Cloudflare: `python scripts/build_web.py && npx wrangler@4 deploy`. Run `python scripts/build_finished.py` first when the first example or the design step changed. The small pictures of the examples come from `node scripts/thumbs.mjs http://127.0.0.1:8787`, with `bonkbuild serve` running.
 
-MIT license. Three 3D models in [`web/models`](web/models) belong to others and keep their own: see [docs/MODELS.md](docs/MODELS.md).
+MIT license. Shapes are built with [Manifold](https://github.com/elalish/manifold) (Apache-2.0). The sources of the parts list are named in [docs/LIBRARY.md](docs/LIBRARY.md). Three 3D models in [`web/models`](web/models) belong to others and keep their own: see [docs/MODELS.md](docs/MODELS.md).

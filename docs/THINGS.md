@@ -1,0 +1,68 @@
+# Things, and things that don't exist yet
+
+A bookshelf, a wall hook, a wind turbine, a phone. Whatever isn't a drone, a robot we know or a small electronic system is a *thing*: pieces that are printed, sawn, bought or made as a circuit board, put together.
+
+```sh
+bonkbuild build "A bookshelf 80 cm wide and 1.8 m high for heavy books" -o shelf
+bonkbuild build "A small wind turbine for my balcony that charges a 12 V battery" --model claude-code -o turbine
+```
+
+The first is one of the drawings in [`things/`](../things), with your sizes. The second was drawn by nobody. A language model draws it, and code checks it.
+
+## How something new is drawn
+
+1. The model reads your goal and writes a shopping list: what has to be bought, and what it must do.
+2. Code looks for each in the [parts list](LIBRARY.md). What isn't there is searched for on the web, and only numbers that are on the page count.
+3. The model draws every piece in a small language of shapes, with sizes that depend on each other.
+4. Code builds the shapes, weighs them and looks for mistakes. What it finds goes back to the model, up to five times.
+5. What is still wrong is shown as failed. Then there is a drawing, but no file to make it from.
+
+Claude Sonnet took between 3 and 8 minutes for what we tried: a wheelchair ramp, a game console, a walking robot with four legs, a watch that shows your pulse, a balcony wind turbine and a receipt printer. All six passed the checks. None has been made.
+
+The model never decides whether something works. Weights, prices and links of bought parts come from the list. When the list doesn't have them, the page says "estimate".
+
+## What is new says so
+
+If you can't buy it like this, or nobody knows whether it works, the headline is "New. The sums work out, but nobody has built it". It then lists every open question with the cheapest test that settles it, and a plan of prototypes, the riskiest first. It also says what only a factory can make, and what needs approval, such as anything with a radio in it.
+
+## What gets checked
+
+| | |
+|---|---|
+| Shapes | Every piece is one closed body. No two are in the same place. What touches nothing is pointed out |
+| Making | Fits the printer, walls of at least 0.8 mm, no steep overhangs, bridges up to 12 mm. Boards fit on sheets of 2440 × 1220 mm with 4 mm for the saw |
+| Strength | What carries weight is treated as a beam, held at one end or resting on both |
+| Standing | How far you can tilt it before it falls |
+| Your numbers | Each becomes a sum: hours from capacity and power, thickness from the layers |
+
+The strengths we count on are our own, low on purpose, and not measured on your material:
+
+| | Weight | Along the layers or the grain | Across printed layers | Stiffness |
+|---|---|---|---|---|
+| PLA | 1.24 g/cm³ | 15 MPa | 8 MPa | 1400 MPa |
+| PETG | 1.27 g/cm³ | 13 MPa | 7 MPa | 1000 MPa |
+| Plywood | 0.65 g/cm³ | 10 MPa | 10 MPa | 6000 MPa |
+| Pine | 0.5 g/cm³ | 8 MPa | 8 MPa | 8000 MPa |
+
+A beam is a simple picture. It doesn't see where stress gathers in a corner, how screws pull out, vibration, heat, wind that changes, or years of use. Don't trust it with a person's weight without a careful test.
+
+## Files
+
+`report.md`, `drawing.svg` with all sizes, `shopping.csv`, one `.stl` for each printed piece, one `.dxf` for each sawn one with a cutting plan, `.kicad_pcb` with the outline of each circuit board, and `thing.json`, which is the drawing itself.
+
+The board files hold only the outline. The circuit isn't drawn yet, and there is no firmware for things that are drawn new.
+
+## What does the work
+
+Shapes are built with [Manifold](https://github.com/elalish/manifold) (Apache-2.0), in Python and in the browser alike. A test compares the two. Boards are written for [KiCad](https://www.kicad.org).
+
+## The phone
+
+One of the ready drawings is a phone you could put together today, from a Raspberry Pi Compute Module 5, a 4G card and a DSI screen. It is thicker than one from a shop, and the page says why. Where its numbers are from:
+
+- Computer: [CM5 product brief](https://datasheets.raspberrypi.com/cm5/cm5-product-brief.pdf), [data sheet](https://datasheets.raspberrypi.com/cm5/cm5-datasheet.pdf)
+- 4G: [EG25-G on a mini PCIe card](https://www.waveshare.com/eg25-g-mpcie.htm)
+- Screen: [6.25 inch DSI LCD](https://www.waveshare.com/6.25inch-dsi-lcd-b.htm)
+- Camera: [Camera Module 3](https://www.raspberrypi.com/products/camera-module-3/)
+- Battery: [5000 mAh LiPo](https://www.electrokit.com/en/battery-lipo-3.7v-5000mah-jst-ph)
+- Radio rules: FCC 47 CFR 2.803 and 15.23 in the US, 2014/53/EU in the EU

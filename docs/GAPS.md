@@ -28,8 +28,23 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 ## Reading a goal
 
 - Bonkbuild's own reader goes by words, not by meaning. It lists the words it didn't use, so check that line. A word it knows can still be meant differently.
-- Boats, walking and balancing robots, robot vacuums and mowers, helicopters, rockets and things to ride can't be built. The page says so and shows only the part that can.
+- Bonkbuild's own reader can't draw anything new. For boats, walking robots, mowers, helicopters and whatever else isn't in [`things/`](../things) it says so and points to a language model, which runs on your own computer only.
 - Rovers drive where they are told. They don't follow lines or avoid obstacles by themselves, and drones don't follow people or send live video.
+
+## Things
+
+- None of them has been made. The sums are simple ones, with strengths we chose ([THINGS.md](THINGS.md)).
+- For what a model draws new, only what can be calculated is checked: shapes, weight, printing, simple strength, standing, and the sums the model wrote for your numbers. Whether those are the right sums isn't. Read the "why" under each.
+- "Touch nothing" is a warning, not a mistake, so look at what holds each piece.
+- Circuit boards are outlines. There is no circuit, no wiring plan and no firmware for a thing that is drawn new.
+- Nothing is checked for heat, vibration, water, wear, loose screws, or moving parts that hit each other halfway.
+- Drawn live with Claude Sonnet: a ramp, a game console, a walking robot, a watch, a wind turbine and a receipt printer. No other model has drawn one here.
+- It turns down some goals. Which ones is the model's decision, by a rule in its prompt.
+
+## The parts list
+
+- What a source leaves out is missing, and what it gets wrong is wrong. [LIBRARY.md](LIBRARY.md) names the gaps.
+- A part found on the web is proven to be on the page, not to be good, in stock or sent to where you live.
 
 ## Systems
 

@@ -1,0 +1,55 @@
+name: library
+
+# Reads the sources of the parts list again and puts the new lists on the branch `library`. The page and `bonkbuild library update` read them there.
+# Nothing here writes to main. A source that can't be read, or that suddenly has far fewer parts, keeps its old list and turns this run red.
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: library
+
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: write # to push the branch `library`
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: pip install -e ".[dev]"
+      - name: start from the newest lists
+        run: |
+          if git fetch origin library; then
+            git checkout FETCH_HEAD -- library
+          fi
+      - name: read what is due
+        id: read
+        run: bonkbuild library update --read --due || echo "failed=yes" >> "$GITHUB_OUTPUT"
+      - name: the lists still make sense
+        run: pytest -q tests/test_library.py
+      - name: publish
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git rev-parse --verify -q origin/library || git fetch origin library:refs/remotes/origin/library; then
+            git worktree add -B library "$RUNNER_TEMP/out" origin/library
+          else
+            git worktree add --orphan -b library "$RUNNER_TEMP/out"
+          fi
+          mkdir -p "$RUNNER_TEMP/out/library"
+          cp library/*.jsonl "$RUNNER_TEMP/out/library/"
+          cd "$RUNNER_TEMP/out"
+          git add library
+          git diff --cached --quiet || git commit -m "Parts list, read $(date -u +%F)"
+          git push origin library
+      - name: say when a source couldn't be read
+        if: steps.read.outputs.failed == 'yes'
+        run: exit 1
