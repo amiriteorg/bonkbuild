@@ -15,6 +15,7 @@ from pathlib import Path
 from .item import KINDS, Item, amounts
 from .more import CUBE, GENS, IFLIGHT, SAMESKY, SERVOCITY, boards, cubemars, gensace, iflight, samesky, servocity
 from .shops import GO, GOBILDA, TMOTOR, dynamixel, gobilda, plain, tmotor
+from .stock import BOLTS, FASTENERS, fasteners, profiles
 from .web import Web
 from .xlsx import rows
 
@@ -519,6 +520,8 @@ ALL: dict[str, Callable[..., tuple[str, list[Item]]]] = {
     "cubemars": cubemars,
     "samesky": samesky,
     "servocity": servocity,
+    "profiles": profiles,
+    "fasteners": fasteners,
 }
 LINKS = {
     "standards": "https://github.com/gumyr/bd_warehouse",
@@ -534,5 +537,7 @@ LINKS = {
     "cubemars": CUBE,
     "samesky": SAMESKY,
     "servocity": SERVOCITY,
+    "profiles": BOLTS,
+    "fasteners": FASTENERS,
 }
 assert {k for _, k, _ in SUBS} | {k for _, k in CATS} | {k for _, k in GO if k} <= set(KINDS)

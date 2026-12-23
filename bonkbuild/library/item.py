@@ -46,6 +46,7 @@ KINDS: dict[str, tuple[str, str]] = {  # id: (name on the page, words in a reque
     "screw": ("Screw", r"screws?|bolts?|countersunk(?: torx)?|(?:socket|button|pan|hex) head"),
     "nut": ("Nut", r"\bnuts?\b"),
     "insert": ("Threaded insert", r"inserts?|heat ?-?sets?"),
+    "pin": ("Pin", r"(?:dowel|spring|roll|split|clevis|cotter|taper(?:ed)?|locating) pins?"),
     "washer": ("Washer", r"washers?"),
     "standoff": ("Standoff", r"stand-?offs?|spacers?"),
     "bearing": ("Bearing", r"bearings?"),
@@ -58,6 +59,11 @@ KINDS: dict[str, tuple[str, str]] = {  # id: (name on the page, words in a reque
     "bracket": ("Bracket", r"brackets?|mounts?"),
     "gear": ("Gear", r"\bgears?\b|pulleys?|belts?"),
     "chassis": ("Chassis", r"chassis"),
+    "profile": (
+        "Metal section",
+        r"extrusions?|\b[tv]-?slots?\b|box sections?|tub(?:es?|ing)\b|pipes?|beams?\b|angle iron|steel (?:angles?|channels?)"
+        r"|(?:steel|aluminium|aluminum) profiles?",
+    ),
     "tool": ("Tool", r"tools?|programmers?"),
     "other": ("Other", r"(?!)"),
 }

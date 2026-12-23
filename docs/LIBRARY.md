@@ -1,6 +1,6 @@
 # The parts list
 
-Motors, servos, ESCs, motor controllers, actuators, thrusters, controller boards, encoders, fans, batteries, chargers, sensors, displays, chips, connectors, screws, nuts, inserts, bearings, propellers, wheels and gears: what they do, how big and heavy they are, what they cost and which page says so.
+Motors, servos, ESCs, motor controllers, actuators, thrusters, controller boards, encoders, fans, batteries, chargers, sensors, displays, chips, connectors, screws, nuts, pins, inserts, bearings, steel tubes, extrusions, propellers, wheels and gears: what they do, how big and heavy they are, what they cost and which page says so.
 
 ```sh
 bonkbuild library find "gearmotor 12V 100 rpm under $40"
@@ -28,6 +28,8 @@ On the page it is behind "Parts". The step that draws new things picks from it, 
 | `cubemars` | Actuators for robot joints, frameless and gimbal motors, and underwater thrusters, from [CubeMars](https://www.cubemars.com) | every month |
 | `servocity` | Gearmotors, servos, linear actuators, motor controllers, bearings, couplers, sprockets and wheels, many in inches, from [ServoCity](https://www.servocity.com) | every month |
 | `samesky` | Rotary encoders, fans, blowers, Peltier modules, speakers, steppers and ultrasonic sensors, from [Same Sky](https://www.sameskydevices.com), formerly CUI Devices. Of its fans, which differ only a little, every few get a place | every month |
+| `profiles` | Steel tubes, beams, channels and angles up to 200 mm, and T-slot and V-slot extrusions, from the tables of [BOLTS](https://github.com/boltsparts/boltsparts) (LGPL-2.1). One entry is one meter. Weights are worked out from the section and agree with the standards | every week |
+| `fasteners` | Dowel pins, spring pins, clevis pins, split pins, set screws, shoulder screws, wood screws, lock nuts, wing nuts and T-slot nuts, from the tables of [FreeCAD's Fasteners workbench](https://github.com/shaise/FreeCAD_FastenersWB) (LGPL-2.1). Weights are worked out from the shape in steel | every week |
 | `boards` | Controller boards with their chip, memory and radio, from the files [PlatformIO](https://github.com/platformio) compiles for them with (Apache-2.0). No sizes and no prices | every week |
 | `bonkbuild` | The parts in [`parts_db`](../parts_db). Each number has a quote | when we change it |
 | `yours` | What was found on the web for you. It stays on your computer, in `~/.bonkbuild/library` | when you ask |
@@ -61,4 +63,4 @@ That proves that the page says it. It doesn't prove that the page is right, or t
 - A search looks at words and numbers. "12 V" finds what runs on 12 V, "2 A" what gives at least 2 A. Look at the data sheet before you order.
 - JLCPCB's parts are for boards that get soldered. Many are a few millimeters wide.
 - Boards, and what Same Sky makes, have no weight and no price here. ServoCity and CubeMars often leave out the size.
-- Good lists of round lithium cells, small ESCs, pumps, valves, relays for large currents, solar panels and pneumatic parts are still missing.
+- Good lists of round lithium cells, small ESCs, pumps, valves, relays for large currents, solar panels, lead screws, magnets, springs, heat sinks, tubes of aluminium or carbon and pneumatic parts are still missing.

@@ -20,7 +20,9 @@ LEAST = r"(?:over|above|more than|at least|min(?:imum)?|from|stronger than|>=?|â
 NAMES = {"Nm": r"torque", "A": r"current|\bamps?\b", "V": r"volt|supply|vin\b|vcc", "rpm": r"speed", "W": r"power", "Ah": r"capacity", "g": r"weight|mass"}
 HEAD = re.compile(r"\b(?:for|to|with|that|which|compatible)\b|,")  # before it: what it is. After it: what it is for
 MORE = {"Nm", "A", "Ah", "Wh", "W", "N", "cpr", "bit"}  # a bare number of these means at least
-ALIKE = {"sensor": r"sensors?", "board": r"boards?"}  # a load cell isn't just any sensor, an ESP32 not just any board
+# The word for the kind itself. The others say more: a load cell isn't just any sensor, a lead screw not just any screw
+ALIKE = {"sensor": r"sensors?", "board": r"boards?", "screw": r"screws?|bolts?", "profile": r"profiles?"}
+METALS = {"steel", "aluminium", "aluminum", "carbon", "brass", "copper", "titanium", "plastic", "pvc", "acrylic", "stainless"}
 NOISE = {
     "a",
     "an",
@@ -308,6 +310,8 @@ def rated(q: str, kind: str | None = None, limit: int = 20, only: Iterable[str] 
     def says(id: str) -> float:
         all_ = base + sum(asks.values())
         got = (base + sum(r * min(1.0, dict(where.get(t, ())).get(id, 0) / 1.5) for t, r in asks.items())) / all_ if all_ else 1.0
+        if parts[id].kind == "profile" and any(id not in dict(where.get(t, ())) for t in asks if t in METALS):
+            got /= 2  # a steel tube is no carbon tube
         return got if kind_of or parts[id].kind == "other" else got**1.7  # a word or two of a part that is something else is a coincidence
 
     return [(parts[id], fit, says(id)) for s, _, id, fit in out[:limit] if s > top * 0.02]
