@@ -12,7 +12,7 @@ requires-python = ">=3.11"
 dependencies = ["pydantic>=2.10,<3", "pyyaml>=6.0,<7", "manifold3d>=4.0,<5"]
 
 [project.optional-dependencies]
-agents = ["pydantic-ai-slim[anthropic,google,openai]>=1.0"]
+agents = ["pydantic-ai-slim[anthropic,google,openai]>=1.0", "pypdf>=5"]
 dev = ["pytest>=8", "ruff>=0.8", "mujoco>=3.2"]
 sim = ["pymavlink>=2.4"]
 design = ["build123d>=0.10", "numpy>=2", "pillow>=11"]
@@ -26,6 +26,7 @@ packages = ["bonkbuild"]
 [tool.hatch.build.targets.wheel.force-include]
 "parts_db" = "bonkbuild/_data/parts_db"
 "things" = "bonkbuild/_data/things"
+"library" = "bonkbuild/_data/library"
 "web" = "bonkbuild/_data/web"
 
 [tool.ruff]

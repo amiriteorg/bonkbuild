@@ -1,0 +1,281 @@
+"""Shops with a table of specifications on every page, for what drives a robot or a drone. Only facts are taken, each with a link to its page."""
+
+from __future__ import annotations
+
+import html
+import re
+import urllib.error
+from collections.abc import Callable
+
+from .item import Item, amounts
+from .web import Refused, Web
+
+# ------------------------------------------------------------------------------------------- goBILDA
+
+GOBILDA = "https://www.gobilda.com"
+GO = [  # words in its category or name: our kind, the first that fits. What isn't in here, such as their channels and plates, only fits their own system
+    (r"replacement|bundle|apparel|merch|sticker|gift|discontinued|assembled kit|robot kit", ""),
+    (r"cable|extension|harness|adaptor lead|pigtail", "cable"),
+    (r"linear (?:actuator|servo)", "actuator"),
+    (r"servo (?:arm|horn|frame|mount|block|case|gear|shaft|hub)|motor mount", "bracket"),
+    (r"analyzer|tester|checker", "tool"),
+    (r"motor (?:controller|commander)|servo (?:controller|programmer|driver)|roboclaw|motor driver", "motor_driver"),
+    (r"yellow jacket|saturn|gear ?motor", "gearmotor"),
+    (r"\bmotors?\b", "motor"),
+    (r"\bservos?\b", "servo"),
+    (r"charger", "charger"),
+    (r"batter", "battery"),
+    (r"encoder|odometry", "encoder"),
+    (r"voltage regulator|power distribution|converter", "regulator"),
+    (r"switch", "switch"),
+    (r"sensor|camera", "sensor"),
+    (r"transmitter|receiver", "radio"),
+    (r"\bleds?\b|\blights?\b", "led"),
+    (r"bearing", "bearing"),
+    (r"belt|pulley|sprocket|chain|gear|rack", "gear"),
+    (r"wheel|tire|track", "wheel"),
+    (r"coupler|hub|collar|shaft|lead screw", "hub"),
+    (r"standoff|spacer", "standoff"),
+    (r"insert", "insert"),
+    (r"nut", "nut"),
+    (r"washer|shim", "washer"),
+    (r"screw|bolt", "screw"),
+    (r"slide|linear (?:rail|guide|motion)|shock|spring", "other"),
+]
+
+
+def plain(s: str) -> str:
+    s = re.sub(r"<sup>.*?</sup>", "", s, flags=re.S)
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s))).strip()
+
+
+def gobilda(web: Web, say: Callable[[str], None] = lambda _: None) -> tuple[str, list[Item]]:
+    """Motors, servos, controllers, batteries, bearings, gears, belts and wheels."""
+    urls: list[str] = []
+    for n in range(1, 9):
+        try:
+            new = re.findall(rf"<loc>({GOBILDA}/[^<]+)</loc>", web.text(f"{GOBILDA}/xmlsitemap.php?type=products&page={n}"))
+        except urllib.error.HTTPError:
+            break
+        if not new or new[0] in urls:
+            break
+        urls += new
+    urls = [u for u in urls if "/rd-" not in u and next((k for rx, k in GO if re.search(rx, u.rsplit("/", 2)[1].replace("-", " "))), "")]
+    say(f"{len(urls)} pages")
+    out = []
+    for n, u in enumerate(urls):
+        try:
+            if i := _gobilda(u, web.text(u)):
+                out.append(i)
+        except (urllib.error.HTTPError, Refused):
+            continue
+        if n % 100 == 99:
+            say(f"{n + 1} of {len(urls)}")
+    return "Specification tables of goBILDA", out
+
+
+def _gobilda(url: str, page: str) -> Item | None:
+    name = plain((re.findall(r'<h1 class="productView-title">.*?</h1>', page, re.S) or [""])[0])
+    path = plain((re.findall(r'<ul class="breadcrumbs">.*?</ul>', page, re.S) or [""])[0]).lower()
+    specs: dict[str, str] = {}
+    for k, v in re.findall(r'product-specsTable-headerCell">(.*?)</th>\s*<td[^>]*>(.*?)</td>', page, re.S):
+        k, v = plain(k).rstrip(":"), plain(v)
+        if k and v and len(v) <= 100 and not re.search(r"formula|^ip$", k, re.I):
+            specs.setdefault(k[:48], v)
+    kind = next((k for text in (name.lower(), path) for rx, k in GO if re.search(rx, text)), "")
+    if not name or len(specs) < 2 or not kind:
+        return None
+    price = re.search(r'product:price:amount" content="([\d.]+)"', page)
+    weight = next((specs.pop(k) for k in list(specs) if re.fullmatch(r"(?:unit )?weight(?: \(.*\))?", k, re.I)), "")
+    grams = next((lo for x, lo, _ in amounts(weight) if x == "g" and lo > 0), None)
+    no = re.search(r'"sku":\s*"([\w-]+)"|data-product-sku[^>]*>\s*([\w-]+)\s*<', page)
+    slug = url.rstrip("/").rsplit("/", 1)[1]
+    return Item(
+        id="gobilda-" + re.sub(r"[^a-z0-9]+", "-", ((no[1] or no[2]) if no else slug).lower()).strip("-")[:70],
+        name=name[:120],
+        kind=kind,
+        maker="goBILDA",
+        specs=specs,
+        grams=round(grams, 2) if grams else None,
+        usd=float(price[1]) if price and float(price[1]) else None,
+        url=url,
+    )
+
+
+# ------------------------------------------------------------------------------------------- T-Motor
+
+TMOTOR = "https://store.tmotor.com"
+
+
+def tmotor(web: Web, say: Callable[[str], None] = lambda _: None) -> tuple[str, list[Item]]:
+    """Brushless motors, ESCs and propellers. One page often has a motor in several windings, and each is a part of its own."""
+    todo, seen, out = [""], set(), []
+    while todo:
+        at = todo.pop()
+        if at in seen:
+            continue
+        seen.add(at)
+        try:
+            page = web.text(f"{TMOTOR}/{at}")
+        except (urllib.error.HTTPError, Refused):
+            continue
+        for link in re.findall(rf'href="(?:{TMOTOR})?/?(?:cn/)?(product/[\w.-]+\.html)"', page):
+            if link not in seen:
+                todo.append(link)
+        if at:
+            out += _tmotor(f"{TMOTOR}/{at}", page)
+        if len(seen) % 50 == 0:
+            say(f"{len(seen)} pages read, {len(todo)} to go")
+    return "Specification tables of T-Motor", out
+
+
+TM = [(r"propulsion|combo", ""), (r"\bescs?\b", "esc"), (r"propeller", "propeller"), (r"motors?\b", "bldc")]
+
+
+def _tmotor(url: str, page: str) -> list[Item]:
+    title = plain((re.findall(r'<h1 class="title">.*?</h1>', page, re.S) or [""])[0])
+    name = re.sub(r" ?-? ?\d ?PCS ?/ ?(?:SET|PAIR|BOX|\d ?PAIRS?)\b", "", title, flags=re.I)
+    group = " ".join(re.findall(r'item_category\d?: "([^"]*)"', page)[:3]).lower()
+    kind = next((k for rx, k in TM if re.search(rx, group)), "")
+    if not name or not kind:
+        return []
+    tables, box = [], page.partition('class="basicParameterBox"')[2].split("testParameterBox")[0].split("Packing List")[0]
+    for t in re.findall(r"<table.*?(?=<table|</table>)", box, re.S):
+        cells = [[plain(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)] for row in re.findall(r"<tr[^>]*>(.*?)</tr>", t, re.S)]
+        tables.append({_name(k): _value(v) for row in cells for k, v in zip(row[::2], row[1::2], strict=False) if k and v and len(v) <= 100})
+    if not tables:
+        return []
+    kinds = [t for t in tables if re.fullmatch(r"\d+", t.get("KV", ""))]
+    common = {k: v for t in tables if t not in kinds for k, v in t.items()}
+    if kv := re.fullmatch(r"KV ?(\d+)", common.pop("Test Item", "")):
+        common["KV"] = f"{kv[1]} KV"
+    price, many = re.search(r"(?m)^\s*price: ([\d.]+)", page), re.search(r"\d ?PCS", title, re.I)
+    usd = float(price[1]) / (int(many[0][0]) if many else 1) if price and float(price[1]) else None
+    slug = url.rsplit("/", 1)[1].removesuffix(".html").lower().replace("_", ".")
+    if not kinds:
+        return [_part(slug, name, kind, common, usd, url)] if len(common) > 2 else []
+    here = re.search(r"kv ?(\d+)", name, re.I)
+    short = re.sub(r",? ?-?kv ?\d+(?:/\d+)*", "", name, flags=re.I).strip()
+    out = []
+    for t in kinds:
+        same = here is None or here[1] == t["KV"]
+        id, kv = re.sub(r"-?kv\d+", "", slug) + f"-kv{t['KV']}", f"{t['KV']} KV"
+        out.append(_part(id, f"{short} {kv}", kind, common | t | {"KV": kv}, usd if same else None, url))
+    return out
+
+
+def _name(k: str) -> str:
+    return re.sub(r"\s*\(\s*", " (", k.replace("（", "(").replace("）", ")")).strip().rstrip(":：")[:48]
+
+
+THEIRS = {"Φ": "⌀", "Ø": "⌀", "：": ": ", "*": " × ", "℃": "°C", "（": " (", "）": ")", "，": ", "}
+
+
+def _value(v: str) -> str:
+    return "".join(THEIRS.get(c, c) for c in v)
+
+
+def _mm(v: str | None) -> float | None:
+    return next((lo for x, lo, _ in amounts(v or "") if x == "mm" and lo > 0), None)
+
+
+def _part(slug: str, name: str, kind: str, facts: dict[str, str], usd: float | None, url: str) -> Item:
+    specs = {k: v for k, v in facts.items() if not re.search(r"pack|recommend|cable$|logo|copper|stator|balance|insulation|magnet|cooling|^bearing", k, re.I)}
+    weight = next((v for k, v in specs.items() if re.search(r"weight", k, re.I)), "")
+    grams = next((lo for x, lo, _ in amounts(weight) if x == "g" and lo > 0), None)
+    size, is_round = None, False
+    for k, v in list(specs.items()):
+        n = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", v)]
+        if re.fullmatch(r"(?:motor |product |esc )?(?:size|dimensions?)(?: \(.*\))?", k, re.I) and "mm" in v and all(x < 1000 for x in n):
+            if "⌀" in v and len(n) == 2:
+                size, is_round = [n[0], n[0], n[1]], True
+            elif len(n) == 3:
+                size = n
+    if not size and (across := _mm(specs.get("Diameter"))) and (high := _mm(specs.get("Height"))):
+        size, is_round = [across, across, high], True
+    if kind == "propeller" and (m := re.search(r"([A-Z]+) ?(\d+(?:\.\d+)?) ?[*x×] ?(\d+(?:\.\d+)?)", name)):
+        name = f"T-Motor {m[1]} {m[2]}x{m[3]} {'pusher ' if 'push' in name.lower() else ''}propeller"
+        specs = {"Diameter": f"{m[2]} in", "Pitch": f"{m[3]} in"} | specs
+    if kind == "propeller" and "single blade" in " ".join(specs).lower() and re.search(r"fold|separated", " ".join(specs.values()).lower()):
+        grams = None  # the page weighs one of its blades
+    if kind == "propeller" and "propeller" not in name:
+        name = f"T-Motor {name} propeller"
+    if kind == "bldc" and "KV" not in specs and (m := re.search(r"KV ?(\d+)$", name)):
+        specs["KV"] = f"{m[1]} KV"
+    if len(name) < 40 and kind != "propeller" and not re.search(r"motor|esc\b", name, re.I):
+        name += {"bldc": " brushless motor", "esc": " ESC"}[kind]
+    return Item(
+        id="tmotor-" + re.sub(r"[^a-z0-9.]+", "-", slug).strip("-")[:72],
+        name=name,
+        kind=kind,
+        maker="T-Motor",
+        specs=specs,
+        size_mm=size,
+        round=is_round,
+        grams=grams,
+        usd=round(usd, 2) if usd else None,
+        url=url,
+    )
+
+
+# ------------------------------------------------------------------------------------------- Dynamixel
+
+ROBOTIS = "https://raw.githubusercontent.com/ROBOTIS-GIT/emanual/master/_data/"
+SERIES = {"x": "x", "mx": "mx", "p": "p", "pro": "pro", "proa": "pro", "y": "y"}  # file: folder of its manual
+SAYS = {
+    "stalltorque": "Stall torque",
+    "noloadspeed": "No-load speed",
+    "voltage_en": "Voltage",
+    "gearratio": "Gear ratio",
+    "resolution": "Resolution",
+    "backlash": "Backlash",
+    "motor": "Motor",
+    "encoder": "Encoder",
+    "physicalconnection": "Connection",
+    "standbycurrent": "Standby current",
+    "opvoltage": "Voltage",
+    "conttorque": "Continuous torque",
+    "contspeed": "Continuous speed",
+    "contcurrent": "Continuous current",
+    "maximumtorque": "Most torque",
+    "maximumcurrent": "Most current",
+    "output": "Power",
+    "radialload_en": "Radial load",
+    "axialload": "Axial load",
+    "gear_material": "Gears",
+    "temperature": "Operating temperature",
+}
+
+
+MARKS = r"\*\*|`|\(#[^)]*\)|\[\(see.*?\)\]|\[|\]"  # their Markdown
+
+
+def dynamixel(web: Web) -> tuple[str, list[Item]]:
+    """Smart servos of ROBOTIS, from the data files behind their manuals."""
+    import yaml
+
+    out = []
+    for file, folder in SERIES.items():
+        text = web.text(f"{ROBOTIS}dxl_{file}_info.yml")
+        named = set(re.findall(r"&(\w+)", text))
+        text = re.sub(r"(?m)(:\s+)\*(\w+)", lambda m, have=named: m[0] if m[2] in have else f"{m[1]}null", text)  # one of them points at nothing
+        for id, d in yaml.safe_load(text).items():
+            if id.startswith("common") or not isinstance(d, dict) or "weight" not in d:
+                continue
+            said = {k: re.sub(MARKS, "", plain(re.sub(r"<br ?/?>", ", ", str(v)))).strip() for k, v in d.items() if v}
+            size = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", said.get("dimensions", ""))]
+            grams = next((lo for x, lo, _ in amounts(said["weight"]) if x == "g"), None)
+            out.append(
+                Item(
+                    id=f"dynamixel-{id.lower()}",
+                    name=f"Dynamixel {id.upper()} smart servo",
+                    kind="servo",
+                    maker="ROBOTIS",
+                    specs={name: said[k][:120] for k, name in SAYS.items() if said.get(k) not in (None, "-", "N/A")},
+                    size_mm=size if len(size) == 3 else [size[0], size[0], size[1]] if len(size) == 2 and "Ø" in said["dimensions"] else None,
+                    round="Ø" in said.get("dimensions", ""),
+                    grams=grams,
+                    url=f"https://emanual.robotis.com/docs/en/dxl/{folder}/{id.lower()}/",
+                )
+            )
+    return "Data files of the ROBOTIS e-Manual", out

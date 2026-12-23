@@ -1,0 +1,100 @@
+"""Reads pages the way a guest should: it asks robots.txt, waits between pages, and stops when a site says no."""
+
+from __future__ import annotations
+
+import gzip
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.robotparser import RobotFileParser
+
+NAME = "parts-library/0.1 (open source, follows robots.txt)"
+BIGGEST = 700_000_000
+
+
+class Refused(RuntimeError):
+    """The site doesn't want this read, or not now."""
+
+
+class _Moved(urllib.request.HTTPRedirectHandler):
+    """A page may send us on, but only to where we may go."""
+
+    def __init__(self, ok: Callable[[str], bool]):
+        self.ok = ok
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        if not self.ok(newurl):
+            raise Refused(f"it sends us on to {newurl}, which isn't a public page")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+class Web:
+    def __init__(self, wait: float = 1.5, keep: Path | None = None, ok: Callable[[str], bool] = lambda url: url.startswith("https://")):
+        self.wait, self.keep, self.last, self.rules = wait, keep, {}, {}  # type: ignore[var-annotated]
+        self.opener = urllib.request.build_opener(_Moved(ok))
+
+    def _open(self, url: str, to: Path | None = None) -> bytes:
+        host = urlsplit(url).netloc
+        time.sleep(max(0.0, self.last.get(host, 0) + self.wait - time.monotonic()))
+        try:
+            with self.opener.open(urllib.request.Request(url, headers={"User-Agent": NAME, "Accept-Encoding": "gzip"}), timeout=60) as r:
+                if to:
+                    with to.open("wb") as f:
+                        n = 0
+                        while part := r.read(1 << 20):
+                            n += len(part)
+                            if n > BIGGEST:
+                                raise Refused(f"{url} is too big")
+                            f.write(part)
+                    return b""
+                data = r.read(60_000_000)
+                return gzip.decompress(data) if r.headers.get("Content-Encoding") == "gzip" else data
+        finally:
+            self.last[host] = time.monotonic()
+
+    def may(self, url: str) -> bool:
+        p = urlsplit(url)
+        if p.netloc not in self.rules:
+            rules = RobotFileParser()
+            try:
+                rules.parse(self._open(f"{p.scheme}://{p.netloc}/robots.txt").decode("utf-8", "replace").splitlines())
+            except urllib.error.HTTPError as e:
+                rules.parse([] if e.code == 404 else ["User-agent: *", "Disallow: /"])
+            self.rules[p.netloc] = rules
+        return self.rules[p.netloc].can_fetch(NAME, url)
+
+    def text(self, url: str) -> str:
+        return self.get(url).decode("utf-8", "replace")
+
+    def get(self, url: str) -> bytes:
+        kept = self.keep / "".join(c if c.isalnum() else "_" for c in url.split("://", 1)[1])[-180:] if self.keep else None
+        if kept and kept.exists():
+            return kept.read_bytes()
+        if not self.may(url):
+            raise Refused(f"robots.txt of {urlsplit(url).netloc} asks us to leave {urlsplit(url).path} alone")
+        for again in (30, 120, None):
+            try:
+                data = self._open(url)
+                break
+            except urllib.error.HTTPError as e:
+                if e.code == 429 or e.code >= 500:
+                    if again is None:
+                        raise Refused(f"{urlsplit(url).netloc} asks us to come back later") from e
+                    time.sleep(min(600, max(again, int(e.headers.get("Retry-After") or 0) if str(e.headers.get("Retry-After") or "0").isdigit() else again)))
+                    continue
+                raise
+        if kept:
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            kept.write_bytes(data)
+        return data
+
+    def save(self, url: str, to: Path) -> Path:
+        if not self.may(url):
+            raise Refused(f"robots.txt of {urlsplit(url).netloc} asks us to leave {urlsplit(url).path} alone")
+        to.parent.mkdir(parents=True, exist_ok=True)
+        if not to.exists():
+            self._open(url, to)
+        return to

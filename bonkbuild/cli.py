@@ -1,4 +1,5 @@
-"""bonkbuild build "a goal"  |  design "a goal"  |  qa show|measure|waive|sign  |  serve  |  fly "a goal"  |  parts list|verify|add  |  models"""
+"""bonkbuild build "a goal"  |  design "a goal"  |  qa show|measure|waive|sign  |  serve
+  fly "a goal"  |  parts list|verify|add  |  library find|show|add|update  |  models"""
 
 from __future__ import annotations
 
@@ -61,9 +62,22 @@ def main(argv: list[str] | None = None) -> int:
     add.add_argument("--url", required=True)
     add.add_argument("--out", type=Path, default=Path("parts_inbox"))
     add.add_argument("--model", metavar="NAME", help="which one, see: bonkbuild models")
+    lib = sub.add_parser("library", help="the big list of parts you can buy").add_subparsers(dest="what", required=True)
+    x = lib.add_parser("find", help='for example: bonkbuild library find "gearmotor 12V 100 rpm under $30"')
+    x.add_argument("words")
+    x.add_argument("--kind", default="", help="only this kind, for example servo")
+    x.add_argument("-n", type=int, default=10, help="how many")
+    lib.add_parser("show", help="everything the list knows about one part").add_argument("id")
+    x = lib.add_parser("add", help="search the web for a part that isn't in the list, and check its numbers on the page")
+    x.add_argument("words")
+    x.add_argument("--model", metavar="NAME", help="which one, see: bonkbuild models. It has to be one that can search")
+    x = lib.add_parser("update", help="fetch the newest lists")
+    x.add_argument("--read", nargs="*", metavar="SOURCE", help="read the sources themselves instead, which can take hours")
+    x.add_argument("--due", action="store_true", help="with --read: only what hasn't been read for a while")
+    x.add_argument("--keep", type=Path, metavar="FOLDER", help="with --read: keep the pages here, so a second run is quick")
     a = ap.parse_args(argv)
     try:
-        return {"build": _build, "design": _design, "qa": _qa, "serve": _serve, "fly": _fly, "parts": _parts, "models": _models}[a.cmd](a)
+        return {"build": _build, "design": _design, "qa": _qa, "serve": _serve, "fly": _fly, "parts": _parts, "models": _models, "library": _library}[a.cmd](a)
     except (RuntimeError, FileNotFoundError, FileExistsError, ValueError) as e:
         print(f"bonkbuild: {e}", file=sys.stderr)
         return 2
@@ -106,6 +120,45 @@ def _build(a: argparse.Namespace) -> int:
     return 0 if r.best.status == "FEASIBLE" else 1
 
 
+def _library(a: argparse.Namespace) -> int:
+    from .library import find, get, update
+
+    if a.what == "update":
+        if a.read is None:
+            return 1 if update.fetch() else 0
+        ids = a.read or (update.due() if a.due else list(update.SOURCES))
+        return 1 if ids and update.collect(ids, keep=a.keep) else 0
+    if a.what == "add":
+        from .library.scout import scout
+        from .models import online, reader
+
+        if not online(a.model):
+            raise RuntimeError("searching the web needs Claude with your plan. See: bonkbuild models")
+        print(f"Sending this to {reader(online(a.model).removesuffix('+web'))}.", file=sys.stderr)
+        got = scout([a.words], a.model)
+        for i in got:
+            print(f"{i.id}  {i.name}")
+        return 0 if got else 1
+    if a.what == "show":
+        i = get(a.id)
+        if not i:
+            raise ValueError(f"nothing in the list is called {a.id}")
+        size = " × ".join(f"{v:g}" for v in i.size_mm) + " mm" if i.size_mm else ""
+        weight = f"{i.grams:g} g{' (worked out by us)' if 'grams' in i.worked_out else ''}" if i.grams else ""
+        rows = {"Maker": i.maker, "Size": size, "Weight": weight, "Price": "" if i.usd is None else f"${i.usd:g}"} | i.specs
+        rows |= {"Link": i.url, "Data sheet": i.datasheet, "Read from": f"{i.source}, {i.checked}"}
+        print(i.name)
+        for k, v in rows.items():
+            if v:
+                print(f"  {k:28}{v}")
+        return 0
+    found = find(a.words, a.kind or None, a.n)
+    for i in found:
+        price = "" if i.usd is None else f"${i.usd:g}"
+        print(f"{i.id:26}{price:>9}  {i.name}  " + "; ".join(f"{k}: {v}" for k, v in list(i.specs.items())[:3]))
+    return 0 if found else 1
+
+
 def _design(a: argparse.Namespace) -> int:
     try:
         from .design import direction, stage
@@ -120,6 +173,8 @@ def _design(a: argparse.Namespace) -> int:
     llm = _llm(a)
     best = pipeline.run(a.goal, db, **llm, exclude=a.without).best
     print(f"{best.name}: {verdict(best)}")
+    if best.vehicle_type == "object":
+        raise ValueError("This one is drawn already. bonkbuild build -o FOLDER writes its shapes, its drawing and its shopping list.")
     if best.vehicle_type == "system":
         raise ValueError("The design stage draws boards and frames for drones and robots. For this one, bonkbuild build -o FOLDER already writes the case "
             "and the firmware.")
@@ -169,7 +224,7 @@ def _fly(a: argparse.Namespace) -> int:
 
     best = pipeline.run(a.goal).best
     print(f"{best.name}: {verdict(best)}")
-    if best.vehicle_type == "system":
+    if best.vehicle_type in ("system", "object"):
         raise ValueError("Only drones and robots can be flown or driven in the simulation.")
     result = run(best, scene=a.scene)
     for k, v in result.items():

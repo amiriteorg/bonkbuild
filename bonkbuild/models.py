@@ -27,7 +27,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 
-WAIT = 300  # seconds for one answer
+WAIT = 600  # seconds for one answer. A whole drawing takes minutes
 
 
 @dataclass(frozen=True)
@@ -51,6 +51,7 @@ CHOICES = [
     Choice("openrouter:deepseek/deepseek-v4-pro", "OpenRouter, with a key", "OpenRouter", key="OPENROUTER_API_KEY"),
 ]
 PROGRAMS = {c.id: c for c in CHOICES if c.program}
+WEB = "+web"  # after a name: it may search and read the web, and still do nothing else
 OLLAMA = "http://127.0.0.1:11434/v1"
 # An API key in the environment would win over the plan you are signed in with, and be billed.
 KEYS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY")
@@ -106,7 +107,7 @@ def here() -> list[dict[str, Any]]:
     """Every choice, and for each what is still missing. Says that a key is set, never what it is."""
     with ThreadPoolExecutor() as pool:
         local, states = pool.submit(_ollama), list(pool.map(_state, CHOICES))
-    out = [{"id": c.id, "label": c.label, "to": c.to, "key": c.key, "lacks": s} for c, s in zip(CHOICES, states, strict=True)]
+    out = [{"id": c.id, "label": c.label, "to": c.to, "key": c.key, "lacks": s, "web": online(c.id) is not None} for c, s in zip(CHOICES, states, strict=True)]
     out += [{"id": f"ollama:{n}", "label": f"{n}, on this computer", "to": "", "key": "", "lacks": ""} for n in local.result()]
     named = os.environ.get("BONKBUILD_MODEL")
     if named and named not in {x["id"] for x in out}:
@@ -139,7 +140,7 @@ def remember(id: str, key: str) -> None:
 
 
 def is_program(name: Any) -> bool:
-    return isinstance(name, str) and name.partition(":")[0] in PROGRAMS
+    return isinstance(name, str) and name.removesuffix(WEB).partition(":")[0] in PROGRAMS
 
 
 def known(name: str) -> bool:
@@ -163,7 +164,9 @@ def connect(name: Any) -> Any:
     from pydantic_ai.messages import BinaryContent, ModelResponse, RetryPromptPart, TextPart, UserPromptPart
     from pydantic_ai.models.function import FunctionModel
 
-    program, _, model = name.partition(":")
+    program, _, model = name.removesuffix(WEB).partition(":")
+    if name.endswith(WEB):
+        model += WEB
     ask = {"claude-code": _claude, "codex": _codex}[program]
 
     def reply(messages: list[Any], info: Any) -> ModelResponse:
@@ -179,6 +182,14 @@ def connect(name: Any) -> Any:
         return ModelResponse(parts=[TextPart(ask("\n\n".join(words), info.instructions or "", pictures, model))])
 
     return FunctionModel(reply, model_name=name)
+
+
+def online(name: Any) -> str | None:
+    """The same model with web search, when it can search. Only Claude Code can, with your plan."""
+    from .agents import model_name
+
+    name = name or model_name()
+    return f"{name}{WEB}" if isinstance(name, str) and name.partition(":")[0] == "claude-code" else None
 
 
 def _find(id: str) -> str:
@@ -198,8 +209,9 @@ def _ask(args: list[str], text: str, cwd: str, who: str) -> subprocess.Completed
 def _claude(text: str, rules: str, pictures: list[tuple[bytes, str]], model: str) -> str:
     content = [{"type": "image", "source": {"type": "base64", "media_type": kind, "data": base64.b64encode(data).decode()}} for data, kind in pictures]
     line = json.dumps({"type": "user", "message": {"role": "user", "content": [*content, {"type": "text", "text": text}]}})
-    args = [_find("claude-code"), "-p", "--model", model or "sonnet", "--tools", "", "--safe-mode", "--strict-mcp-config", "--no-session-persistence",
-        "--system-prompt", rules, "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]
+    tools = ["--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch"] if model.endswith(WEB) else ["--tools", ""]
+    args = [_find("claude-code"), "-p", "--model", model.removesuffix(WEB) or "sonnet", *tools, "--safe-mode", "--strict-mcp-config",
+        "--no-session-persistence", "--system-prompt", rules, "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]
     with tempfile.TemporaryDirectory() as empty:
         r = _ask(args, line + "\n", empty, "Claude Code")
     for out in reversed(r.stdout.splitlines()):

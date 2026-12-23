@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
 from . import agents, workshop
 from .api import handle, handle_json
+from .library.update import freshen
 
 MAX_BODY = 34_000_000  # a picture and a logo of 12 MB each, in base64
 
@@ -82,6 +84,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 def serve(port: int, out: Path = workshop.OUT) -> None:
     workshop.OUT = out
+    threading.Thread(target=freshen, daemon=True).start()
     with ThreadingHTTPServer(("127.0.0.1", port), Handler) as s:
         print(f"Bonkbuild is at http://127.0.0.1:{port}  (Ctrl+C to stop)")
         try:

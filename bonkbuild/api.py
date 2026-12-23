@@ -49,6 +49,10 @@ def handle(req: dict[str, Any]) -> dict[str, Any]:
         return {"model": scene(b, db), "steps": as_data(b, db)}
     if op == "things":
         return {"things": sorted(({"id": r.id, "name": r.thing.name, "new": r.thing.new} for r in all_ready().values()), key=lambda r: r["name"])}
+    if op == "find":
+        from .library.find import page
+
+        return page(str(req.get("q", ""))[:200], str(req.get("kind", "")))
     if op == "functions":
         return catalogue()
     raise ValueError(f"unknown op {op!r}")

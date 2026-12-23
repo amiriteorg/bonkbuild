@@ -1,0 +1,240 @@
+"""The list of parts: units, search, how pages are read, and that nothing gets in without a quote."""
+
+import json
+import re
+from importlib import import_module
+
+import pytest
+
+from bonkbuild.api import handle
+from bonkbuild.library import scout, update
+from bonkbuild.library.item import KINDS, Item, amounts
+from bonkbuild.library.web import Refused, Web
+
+f = import_module("bonkbuild.library.find")  # the package has a function with that name
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    """The user's own folder, empty, and a list that forgets it afterwards."""
+    monkeypatch.setenv("BONKBUILD_HOME", str(tmp_path))
+    f.forget()
+    yield tmp_path / "library"
+    f.forget()
+
+
+class Pages(Web):
+    """A web with only these pages."""
+
+    def __init__(self, **pages):
+        super().__init__(wait=0)
+        self.pages = pages
+
+    def _open(self, url, to=None):
+        for name, text in {"robots": "", **self.pages}.items():
+            if name in url:
+                return text.encode()
+        raise AssertionError(f"nobody should read {url}")
+
+
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        ("20 kg·cm", [("Nm", 1.96, 1.96)]),
+        ("6 V to 12 V", [("V", 6, 12)]),
+        ("4.5-28 V", [("V", 4.5, 28)]),
+        ("900KV", [("kv", 900, 900)]),
+        ("250 mA", [("A", 0.25, 0.25)]),
+        ("1,500 mAh", [("Ah", 1.5, 1.5)]),
+        ("0.5 in", [("mm", 12.7, 12.7)]),
+        ("model A4988", []),
+    ],
+)
+def test_units(text, want):
+    got = [(w, round(a, 2), round(b, 2)) for w, a, b in amounts(text)]
+    assert got == want
+
+
+@pytest.mark.parametrize(
+    ("q", "kind", "in_name"),
+    [
+        ("M3x12 countersunk screw", "screw", "M3 × 12"),
+        ("bearing 8 mm bore 22 mm outside", "bearing", "608"),
+        ("servo 20 kg·cm under $30", "servo", "kg·cm"),
+        ("LiPo charger 1A", "charger", ""),
+        ("10x4.7 propeller", "propeller", "10x4.7"),
+        ("resistor 10k 0402", "resistor", ""),
+        ("M3 nut", "nut", "M3"),
+        ("6 axis IMU", "sensor", "accelerometer"),
+        ("ESP32 board with wifi", "board", "ESP32"),
+    ],
+)
+def test_a_search_gives_what_was_asked_for(q, kind, in_name):
+    top = f.find(q, limit=1)[0]
+    assert top.kind == kind and in_name.lower() in top.name.lower(), top
+
+
+def test_a_price_limit_is_kept():
+    assert all(i.usd is None or i.usd <= 30 for i in f.find("servo under $30", limit=20))
+
+
+@pytest.mark.parametrize("q", ["camera module", "vibration motor", "thermal printer module", "E-ink display 2.9 inch", "time machine core"])
+def test_what_the_list_doesnt_have_isnt_called_a_match(q):
+    assert not any(f.fits(fit, says) for _, fit, says in f.rated(q))
+
+
+def test_every_part_has_a_kind_a_source_and_an_id_of_its_own():
+    parts = f.shelf()
+    assert len(parts) > 11000
+    for i in parts.values():
+        assert i.kind in KINDS and i.source and i.name and re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,79}", i.id), i
+        assert not i.url or i.url.startswith("https://"), i
+        assert not i.size_mm or len(i.size_mm) == 3 and all(v > 0 for v in i.size_mm), i
+        assert i.grams is None or i.grams >= 0, i
+
+
+def test_what_the_page_gets():
+    r = handle({"op": "find", "q": "stepper motor", "kind": "<b>"})
+    assert r["total"] == len(f.shelf()) and r["items"][0]["kind_name"] and {s["id"] for s in r["sources"]} >= {"standards", "jlc", "apc"}
+    assert handle({"op": "find", "q": "", "kind": ""})["items"] == []
+    assert handle({"op": "find", "q": "((( \\ $$ 5..5 kg", "kind": ""})["total"]
+    json.dumps(r)
+
+
+def test_robots_txt_is_followed_and_redirects_stay_public():
+    w = Pages(robots="User-agent: *\nDisallow: /private", page="hello")
+    assert w.get("https://shop.example/page") == b"hello"
+    with pytest.raises(Refused):
+        w.get("https://shop.example/private/page")
+    move = next(h for h in Web(ok=scout.public).opener.handlers if type(h).__name__ == "_Moved")
+    with pytest.raises(Refused):
+        move.redirect_request(None, None, 302, "", {}, "http://127.0.0.1:8787/api")
+
+
+@pytest.mark.parametrize("url", ["http://example.com/", "https://127.0.0.1/", "https://192.168.1.1/", "https://localhost/", "https://user@1.1.1.1/", "https://1.1.1.1:8443/", "file:///etc/hosts"])
+def test_only_public_pages_are_opened(url):
+    assert not scout.public(url)
+
+
+PAGE = """<html><script>var price = "$1";</script><h1>Volt X2216 motor</h1><p>KV: 900</p><p>Size: &Phi;27.8&times;34 mm</p><p>Weight: 75 g</p>
+<script type="application/ld+json">{"price": "19.90 USD"}</script></html>"""
+
+
+def fact(field, value, quote):
+    return scout.Fact(field=field, value=value, quote=quote)
+
+
+def test_only_what_the_page_says_gets_into_the_list():
+    x = scout.Found(name="Volt X2216 motor", kind="bldc", url="https://shop.example/x2216", facts=[
+        fact("Motor size", "Φ27.8×34 mm", "Size: Φ27.8×34 mm"), fact("weight", "75 g", "Weight: 75 g"), fact("price", "$19.90", '"price": "19.90 USD"'),
+        fact("KV", "900 KV", "KV: 900"), fact("Max current", "20 A", "Max current: 20 A"), fact("Thrust", "1200 g", "Weight: 75 g"), fact("Trick", "$1", 'price = "$1"'),
+    ])  # fmt: skip
+    i = scout.item(x, scout.text_of(x.url, Pages(x2216=PAGE)))
+    assert (i.size_mm, i.round, i.grams, i.usd, i.specs) == ([27.8, 27.8, 34.0], True, 75, 19.9, {"KV": "900 KV"})
+    assert scout.item(x.model_copy(update={"name": "Other Z9999"}), "a page about something else") is None
+
+
+def test_what_was_found_is_there_next_time(home):
+    scout.remember([Item(id="yours-volt-x2216", name="Volt X2216 brushless motor", kind="bldc", specs={"KV": "900 KV"}, source="yours", checked="2026-01-01")])
+    assert f.get("yours-volt-x2216").specs == {"KV": "900 KV"} and any(i.id == "yours-volt-x2216" for i in f.find("brushless motor 900 kv"))
+    scout.remember([Item(id="yours-second", name="Second", kind="other")])
+    assert f.get("yours-volt-x2216") and f.get("yours-second")
+
+
+def test_a_broken_or_older_list_in_the_users_folder_changes_nothing(home):
+    n = len(f.shelf())
+    home.mkdir(parents=True)
+    (home / "jlc.jsonl").write_text('{"id": "jlc", "checked": "2020-01-01", "parts": 0}\n', encoding="utf-8")
+    (home / "apc.jsonl").write_text("<html>not found", encoding="utf-8")
+    f.forget()
+    assert len(f.shelf()) == n and len(f.sources()) >= 3
+
+
+def test_a_source_that_lost_its_parts_keeps_the_old_list(tmp_path, monkeypatch):
+    from bonkbuild.library import sources
+
+    many = [Item(id=f"apc-{n}", name=str(n), kind="propeller") for n in range(10)]
+    monkeypatch.setitem(sources.ALL, "apc", lambda web: ("APC", many))
+    said = []
+    assert update.collect(["apc"], out=tmp_path, say=said.append) == 0
+    monkeypatch.setitem(sources.ALL, "apc", lambda web: ("APC", many[:3]))
+    assert update.collect(["apc"], out=tmp_path, say=said.append) == 1
+    assert f.read(tmp_path / "apc.jsonl")[0]["parts"] == 10 and "kept the old list" in said[-1]
+    with pytest.raises(ValueError):
+        update.collect(["nowhere"], out=tmp_path)
+
+
+def test_new_lists_are_fetched_whole_or_not_at_all(home, monkeypatch):
+    good = '{"id": "apc", "name": "APC", "url": "https://x", "checked": "2099-01-01", "parts": 1}\n{"id": "apc-new", "name": "New", "kind": "propeller"}\n'
+    half = '{"id": "jlc", "name": "JLC", "url": "https://x", "checked": "2099-01-01", "parts": 2}\n{"id": "lcsc-1", "name": "One", "kind": "chip"}\n'
+    monkeypatch.setattr("bonkbuild.library.web.Web", lambda **_: Pages(**{"apc.jsonl": good, "jlc.jsonl": half, "standards.jsonl": "404", "pololu.jsonl": "404"}))
+    monkeypatch.delenv("BONKBUILD_OFFLINE", raising=False)
+    update.fetch(lambda _: None)
+    assert f.get("apc-new") and not f.get("lcsc-1") and f.get("lcsc-c25744") and [p.name for p in home.glob("*.jsonl")] == ["apc.jsonl"]
+
+
+def test_nothing_is_fetched_when_the_user_says_so(home, monkeypatch):
+    monkeypatch.setenv("BONKBUILD_OFFLINE", "1")
+    monkeypatch.setattr(update, "fetch", lambda *_: pytest.fail("it went online"))
+    update.freshen(days=-1)
+
+
+GOBILDA = """<ul class="breadcrumbs"><li><a>MOTION</a></li><li><a>Motors</a></li></ul><h1 class="productView-title">5203 Series Yellow Jacket Planetary Gear Motor</h1>
+<meta property="product:price:amount" content="54.99" /><script>"sku": "5203-2402-0019"</script><table>
+<tr><th scope="row" class="product-specsTable-headerCell">Stall Torque @12VDC</th> <td class="product-specsTable-cell">24.3 kg.cm (338 oz-in)</td></tr>
+<tr><th scope="row" class="product-specsTable-headerCell">Nominal Voltage</th> <td class="product-specsTable-cell">12VDC</td></tr>
+<tr><th scope="row" class="product-specsTable-headerCell">Weight</th> <td class="product-specsTable-cell">437g</td></tr></table>"""
+
+TMOTOR = """<h1 class="title">MN5008 UAV Motor KV340 </h1><div class="basicParameterBox"><table><tr><td>Motor Size</td><td>&Phi;55.6*32mm</td><td>Configuration</td><td>24N28P</td></tr></tbody>
+<table><tr><td>KV</td><td>170</td><td>Motor Weight&#65288;Incl. Cable&#65289;</td><td>128g</td></tr></table>
+<table><tr><td>KV</td><td>340</td><td>Motor Weight&#65288;Incl. Cable&#65289;</td><td>135g</td></tr></table></div><div class="testParameterBox"><table><tr><td>40%</td><td>23</td></tr></table></div>
+<script>item_category: "Multi-rotor UAV Power", item_category2: "Multi-rotor UAV Motors",
+  price: 89.99</script>"""
+
+
+def test_shop_tables_are_read():
+    from bonkbuild.library import shops
+
+    m = shops._gobilda("https://www.gobilda.com/a-motor/", GOBILDA)
+    assert (m.id, m.kind, m.usd, m.grams) == ("gobilda-5203-2402-0019", "gearmotor", 54.99, 437) and m.specs["Stall Torque @12VDC"] == "24.3 kg.cm (338 oz-in)"
+    assert f._meets(m, "Nm", "least", 2.3, 2.3) > 0.9 and f._meets(m, "Nm", "least", 2.5, 2.5) == 0
+    a, b = shops._tmotor("https://store.tmotor.com/product/mn5008-kv340.html", TMOTOR)
+    assert (a.id, a.usd, a.grams) == ("tmotor-mn5008-kv170", None, 128) and (b.id, b.usd, b.grams, b.size_mm) == ("tmotor-mn5008-kv340", 89.99, 135, [55.6, 55.6, 32])
+    assert b.kind == "bldc" and "40%" not in b.specs  # the price is that of the winding on the page, and the test bench isn't a specification
+
+
+def test_the_shops_are_visited_once_a_month_and_the_files_every_week(home, monkeypatch):
+    import datetime
+
+    day = lambda n: (datetime.date.today() - datetime.timedelta(days=n)).isoformat()  # noqa: E731
+    monkeypatch.setattr(update, "sources", lambda: [{"id": "jlc", "checked": day(7)}, {"id": "apc", "checked": day(2)}, {"id": "pololu", "checked": day(20)}, {"id": "tmotor", "checked": day(28)}])
+    assert {"jlc", "tmotor"} <= set(update.due()) and not {"apc", "pololu"} & set(update.due())
+
+
+def test_the_page_loads_every_list():
+    from pathlib import Path
+
+    text = (Path(__file__).parents[1] / "web" / "worker.js").read_text(encoding="utf-8")
+    assert json.loads(re.search(r"const LISTS = (\[.*?\]);", text)[1]) == list(update.SOURCES)
+
+
+def test_a_page_that_cant_be_checked_gets_a_second_try(home, monkeypatch):
+    pytest.importorskip("pydantic_ai")
+    from pydantic_ai.messages import ModelResponse, ToolCallPart
+    from pydantic_ai.models.function import FunctionModel
+
+    from bonkbuild import models
+
+    asked = []
+
+    def reply(messages, info):
+        asked.append(str(messages[-1]))
+        fine = {"n": 1, "name": "Volt X2216 motor", "kind": "bldc", "url": "https://shop.example/x2216", "facts": [{"field": "KV", "value": "900", "quote": "KV: 900"}]}
+        lost = {"n": 2, "name": "Tiny printer TP58", "kind": "other", "url": "https://shop.example/tp58", "facts": [{"field": "Voltage", "value": "5 V", "quote": "Voltage: 5 V"}]}
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"parts": [fine, lost] if len(asked) == 1 else [lost | {"url": "https://other.example/good"}]})])
+
+    monkeypatch.setattr(models, "online", lambda name: FunctionModel(reply))
+    monkeypatch.setattr(scout, "public", lambda url: True)
+    got = scout.scout(["motor 900 KV", "thermal printer"], "claude-code", Pages(x2216=PAGE, tp58="nothing here", good="TP58 printer. Voltage: 5 V"))
+    assert [i.name for i in got] == ["Volt X2216 motor", "Tiny printer TP58"] and len(asked) == 2
+    assert "the quotes aren't on it" in asked[1] and "motor 900 KV" not in asked[1]
