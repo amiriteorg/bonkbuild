@@ -13,6 +13,7 @@ from ..schemas import VerifiedBuild
 from . import circuit
 from .judge import KERF, SHEET, STUFF, Work, sheets, work
 from .kernel import Poly
+from .model import Circuit
 
 INK, PALE = "#24313f", "#8a94a0"
 KIND = {"unproven": "Not shown yet", "maker": "Needs a maker with special machines", "law": "Needs approval", "danger": "Can hurt someone"}
@@ -38,11 +39,19 @@ def files(b: VerifiedBuild) -> dict[str, str]:
     if c := w.thing.circuit:
         out["circuit.svg"] = circuit.drawing(c, b.name)
         if good:
-            out |= {"circuit.kicad_sch": circuit.schematic(c, b.name), "wiring.csv": circuit.wiring_csv(c)}
+            out |= {"circuit.kicad_sch": circuit.schematic(c, b.name), "wiring.csv": circuit.wiring_csv(c)} | _board(w, c, b.name)
             if w.thing.program:
                 out |= program.files(c, w.thing.program)
     out["thing.json"] = json.dumps(w.thing.model_dump(mode="json", exclude_defaults=True) | {"set": b.spec.object.own}, indent=1, ensure_ascii=False)
     return out | {"verified_build.json": b.model_dump_json(indent=2)}
+
+
+def _board(w: Work, c: Circuit, name: str) -> dict[str, str]:
+    try:
+        from . import hub
+    except ImportError:  # the browser has no numpy, which the copper is laid with
+        return {}
+    return hub.files(c, name, [(m.piece.label, *sorted(m.size)[:0:-1]) for m in w.made if m.piece.make == "board"])
 
 
 # ----------------------------------------------------------------------------------------- text

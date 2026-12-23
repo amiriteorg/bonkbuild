@@ -124,6 +124,22 @@ def test_kicad_reads_the_circuit_of_a_new_thing(tmp_path):
     assert "pin_to_pin" in errors(drives, "short")[0]
 
 
+@kicad
+def test_kicad_finds_nothing_on_the_board_of_a_new_thing(tmp_path):
+    from bonkbuild.things import hub
+    from bonkbuild.things.model import Circuit
+
+    from .test_design import CAR
+    from .test_hub import boat
+
+    for name, c in {"boat": boat(), "car": Circuit.model_validate(CAR)}.items():
+        r = K.check(K.write(hub.made(c, name), tmp_path / name), CLI)
+        assert (name, r["errors"], r["warnings"]) == (name, [], [])
+    cut = deepcopy(hub.made(boat(), "boat"))
+    cut.tracks = [t for t in cut.tracks if t[0] != "THROTTLE"]
+    assert any(e.startswith("unconnected_items") for e in K.check(K.write(cut, tmp_path / "cut"), CLI)["errors"])
+
+
 def _pads(text: str) -> dict:
     out = {}
     for m in re.finditer(r'\(pad\s+"(\w+)"\s+\w+\s+\w+\s+\(at\s+([-\d. ]+)\)\s+\(size\s+([\d.]+)\s+([\d.]+)\)', text):

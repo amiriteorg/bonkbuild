@@ -56,6 +56,8 @@ def _fp_name(c: Comp) -> str:
 
 def kind(c: Comp, p: Pad) -> str:
     """What this pin does, electrically, seen from the thing that is plugged or soldered in. KiCad's rule check works from this."""
+    if p.does:
+        return p.does
     n, cat = p.label, c.part.category if c.part else ""
     if c.ref[0] in "RCFD" or c.ref.startswith("TP") or p.name == "MP":
         return "passive"
@@ -426,7 +428,7 @@ def schematic(b: Board, title: str, rev: str) -> str:
             o.append(f"(wire (pts (xy {_n(ex)} {_n(ey)}) (xy {end})) {_line(0, 'default')} (uuid {_q(_id('w', c.ref, p.name))}))")
             o.append(f"(global_label {_q(p.net)} (shape passive) (at {end} {180 if d < 0 else 0}) "
                      f"{_effects(1.27, ' (justify ' + ('right' if d < 0 else 'left') + ')')} (uuid {_q(_id('l', c.ref, p.name))}))")  # fmt: skip
-    for i, net in enumerate(FED[b.name]):
+    for i, net in enumerate(FED.get(b.name, ())):
         fx, fy = (30 + 14 * i) * G, 212 * G
         o.append(" ".join([
             _placed(f"{LIB}:PWR_FLAG", fx, fy, _id("flag", net), bom="no", board="no"),

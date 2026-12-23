@@ -36,6 +36,7 @@ class Pad:
     drill: float = 0  # 0: surface pad on the front
     net: str = ""
     label: str = ""  # the pin's own name
+    does: str = ""  # for KiCad's rules, where it can't be told from the part
 
 
 @dataclass

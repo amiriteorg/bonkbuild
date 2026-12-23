@@ -83,6 +83,7 @@ class Look:
     nets: list[Net] = field(default_factory=list)
     checks: list[Check] = field(default_factory=list)
     volts: dict[str, tuple[float, float]] = field(default_factory=dict)  # wire: what it carries
+    amps: dict[str, float] = field(default_factory=dict)  # wire that feeds something: what runs through it with everything on
 
     def say(self, id: str, label: str, status: Status, detail: str) -> None:
         self.checks.append(Check(id=f"wire_{id}", group="electrical", label=label, status=status, detail=detail))
@@ -227,6 +228,7 @@ def _supply(c: Circuit, out: Look) -> None:
             out.say(f"amps_{rail[0].wire.id}", "Current", "FAIL", f"Say in `ma` what {', '.join(none[:4])} draws at most.")
             continue
         most, now = sum(p.ma or 0 for _, p in source), load(i)
+        out.amps |= {n.wire.id: now / 1000 for n in rail}
         who = " and ".join(dict.fromkeys(x.label for x, _ in source))
         if not most:
             amps_ok = False

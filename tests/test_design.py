@@ -169,6 +169,8 @@ def test_a_circuit_comes_with_its_files(home):
     thing = Thing.model_validate(BOX | {"circuit": CAR, "program": {"main": SKETCH}})
     f = files(solve(RequirementsSpec(vehicle_type="object", object=Wish(drawn=thing)))[0])
     assert {"circuit.svg", "circuit.kicad_sch", "wiring.csv", "firmware/src/main.cpp", "firmware/src/pins.h", "firmware/platformio.ini"} <= set(f)
+    pytest.importorskip("numpy")  # which lays the copper
+    assert "hub_board/hub_board.kicad_pcb" in f
     assert "## Circuit" in f["report.md"] and "## Program" in f["report.md"]
 
 
