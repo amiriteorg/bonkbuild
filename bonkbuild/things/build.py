@@ -5,8 +5,10 @@ from __future__ import annotations
 from math import ceil, floor, log, log10
 from typing import Any
 
+from .. import proof
 from ..looks.kit import Pen, euler, rpy
 from ..schemas import Check, MadePart, Relaxation, RequirementsSpec, Shown, ShownPiece, ShownSize, VerifiedBuild
+from .circuit import look as look_at
 from .judge import FLOW, STUFF, Work, grams, usd, used, work
 from .model import Piece, Size, Wish
 from .ready import thing_of
@@ -43,7 +45,7 @@ def judge(spec: RequirementsSpec) -> VerifiedBuild:
     wish = spec.object
     assert wish
     w = work(wish)
-    checks = [*_range(w, wish), *_limits(spec, w), *w.checks]
+    checks = [*_range(w, wish), *_limits(spec, w), *_unmet(w), *w.checks, *_electric(w)]
     ok = not any(c.status == "FAIL" for c in checks)
     t, n = w.totals, spec.fleet_size
     physics = {"cost_usd": round(t["usd"], 2), "fleet_usd": round(t["usd"] * n, 2), "auw_g": round(t["grams"], 1), "long_mm": round(t["long"], 1),
@@ -54,6 +56,46 @@ def judge(spec: RequirementsSpec) -> VerifiedBuild:
         summary=f"{size} mm, {weight(t['grams'])}, about ${t['usd']:.2f}", thing=_shown(w, wish), made=_made(w), searched=0,
         warnings=[f"{c.label}: {c.detail}" for c in checks if c.status in ("WARN", "UNKNOWN")],
     )  # fmt: skip
+
+
+def _unmet(w: Work) -> list[Check]:
+    return [Check(id=f"ask_{a.id}", group="mission", status="WARN" if a.expert else "FAIL",
+                  label=a.words[:60] if a.expert else f"You asked for “{a.words[:60]}”", requirement=None if a.expert else f"ask:{a.id}",
+                  detail=f"This design doesn't {'settle' if a.expert else 'do'} that. {a.how}".strip())
+            for a in w.thing.asks if a.unmet]  # fmt: skip
+
+
+def _electric(w: Work) -> list[Check]:
+    """The circuit and the program. What was looked up or compiled only counts when this computer did it."""
+    from ..program import board_name, files, wrong
+    from ..study import seen
+
+    t, out = w.thing, []
+    if not t.circuit:
+        return out
+    out += look_at(t.circuit).checks
+    yes, no = seen(t.circuit, t.sources)
+    if yes:
+        out.append(Check(id="pinout", group="electrical", label="Pin names", status="PASS", detail=f"They are on the maker's own page for {_and(yes)}."))
+    if no:
+        out.append(Check(id="pinout_open", group="electrical", label="Pin names", status="WARN",
+                         detail=f"Compare them with the data sheet before you connect anything: {_and(no)}. We couldn't look them up there."))  # fmt: skip
+    if t.circuit.controller and not t.program:
+        out.append(Check(id="program", group="electrical", label="Program", status="WARN", detail="There is a controller, but no program for it yet."))
+    if t.program:
+        name = board_name(t.circuit)
+        if bad := wrong(t.circuit, t.program):
+            out.append(Check(id="program", group="electrical", label="Program", status="FAIL", detail=bad[0]))
+        elif done := proof.get("program", files(t.circuit, t.program)):
+            out.append(Check(id="program", group="electrical", label="Program", status="PASS",
+                             detail=f"It compiles for the {name} and uses every wire of the circuit. {done[1]} It hasn't run on a real one."))  # fmt: skip
+        else:
+            out.append(Check(id="program", group="electrical", label="Program", status="WARN", detail=f"Nobody has compiled it for the {name} here."))
+    return out
+
+
+def _and(names: list[str]) -> str:
+    return " and ".join([", ".join(names[:-1]), names[-1]]) if len(names) > 1 else names[0]
 
 
 def _range(w: Work, wish: Wish) -> list[Check]:
@@ -104,7 +146,56 @@ def _shown(w: Work, wish: Wish) -> Shown:
         buy=[{"name": b.name, "n": max(0, ceil(_num(b.n, known) - 1e-9)), "why": b.why} for b in t.buy if _num(b.n, known) > 0],
         open=[UNTRIED] * (wish.drawn is not None)
         + [o.model_dump(exclude={"when"}) for o in t.open if o.when is None or _num(o.when, known)], plan=[s.model_dump() for s in t.plan],
+        concept=t.concept.model_dump(exclude={"sources"}) if t.concept else None, asks=_asks(w), sources=_sources(w), circuit=_circuit(w), program=_program(w),
+        tuned=t.tuned.model_dump() | {"label": t.aim.label, "unit": t.aim.unit, "why": t.aim.why, "most": t.aim.most} if t.tuned and t.aim else None,
     )  # fmt: skip
+
+
+def _asks(w: Work) -> list[dict[str, Any]]:
+    t = w.thing
+    goals = {g.label.lower(): c for i, g in enumerate(t.goals) for c in w.checks if c.id == f"goal_{i}"}
+
+    def state(a: Any) -> str:
+        if a.unmet or (g := goals.get(a.by.lower())) and g.status == "FAIL":
+            return "unmet"
+        return "met" if a.by.lower() in goals or a.by in w.numbers else "open" if a.by == "open" or not (a.by or a.code) else "code" if a.code else "part"
+
+    def how(a: Any) -> str:
+        return a.how or (goals[a.by.lower()].detail if a.by.lower() in goals else "")
+
+    return [{"words": a.words, "how": how(a), "state": state(a), "expert": a.expert} for a in t.asks]
+
+
+def _sources(w: Work) -> list[dict[str, Any]]:
+    t = w.thing
+    use = [(s.source, s.label) for s in [*t.sizes, *t.goals, *(t.circuit.devices if t.circuit else [])] if s.source]
+    use += [(id, "Why it is built like this") for id in (t.concept.sources if t.concept else [])]
+    out = []
+    for s in t.sources:
+        done = proof.get("source", [s.quote, s.url])
+        out.append(s.model_dump(exclude={"id"}) | {"uses": list(dict.fromkeys(label for id, label in use if id == s.id)), "found": done[0] if done else ""})
+    return out
+
+
+def _circuit(w: Work) -> dict[str, Any] | None:
+    if not (c := w.thing.circuit):
+        return None
+    from ..library import get
+
+    found, label = look_at(c), {d.id: d.label for d in c.devices}
+    devices = []
+    for d in c.devices:
+        i = get(d.part) if d.part else None
+        devices.append({"label": d.label, "value": d.value, "does": d.does, "url": i.url if i and i.url.startswith("https://") else ""})
+    wires = [{"id": n.wire.id, "kind": n.kind, "note": n.wire.note, "pins": [f"{label[d.id]}, {p.name}" for d, p in n.pins]} for n in found.nets]
+    return {"devices": devices, "wires": wires, "notes": c.notes}
+
+
+def _program(w: Work) -> dict[str, Any] | None:
+    from ..program import board_name
+
+    c, p = w.thing.circuit, w.thing.program
+    return {"board": board_name(c), "libs": p.libs, "use": p.use, "lines": p.main.count("\n") + 1} if p and c else None
 
 
 def _num(v: Any, known: dict[str, float]) -> float:
@@ -183,6 +274,11 @@ def _changes(spec: RequirementsSpec, b: VerifiedBuild, limit: int = 4) -> list[R
 def _allow(b: VerifiedBuild) -> list[Relaxation]:
     """The limit itself, when nothing else is wrong."""
     bad = [c for c in b.checks if c.status == "FAIL"]
+    if (wish := b.spec.object) and wish.drawn and bad and all((c.requirement or "").startswith("ask:") for c in bad):
+        gone = {(c.requirement or "")[4:] for c in bad}
+        less = wish.model_copy(update={"drawn": wish.drawn.model_copy(update={"asks": [a for a in wish.drawn.asks if a.id not in gone]})})
+        text = "Do without " + _and([f"“{a.words}”" for a in wish.drawn.asks if a.id in gone])
+        return [Relaxation(changes={"object": less.model_dump(mode="json")}, text=text, build_name=b.name)]
     say = {"max_budget_usd": "Spend up to ${:.2f} on it", "max_mass_g": "Allow {:g} g", "max_footprint_mm": "Allow {:g} mm"}
     if len(bad) != 1 or bad[0].requirement not in say or not bad[0].value:
         return []

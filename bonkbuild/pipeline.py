@@ -53,6 +53,7 @@ def save(r: Result, folder: Path, db: PartsDB | None = None) -> list[Path]:
     folder.mkdir(parents=True, exist_ok=True)
     out = []
     for name, text in (files(r.best, db) | {"report.md": r.report}).items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_text(text, encoding="utf-8")
         out.append(folder / name)
     return out

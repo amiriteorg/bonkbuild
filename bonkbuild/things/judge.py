@@ -13,7 +13,7 @@ from math import atan2, cos, degrees, hypot, radians, sin
 from typing import Any
 
 from ..schemas import Check, Status
-from . import kernel, ready
+from . import kernel, ready, water
 from .draw import Draw, Made
 from .kernel import Poly, Tri
 from .model import Load, Thing, Wish
@@ -128,6 +128,10 @@ def _judge(d: Draw, wish: Wish) -> Work:
     hours = sum(used(m) * len(m.placed) for m in made if m.piece.make == "print") / FLOW / 3600
     totals["hours"] = hours
 
+    if thing.water:
+        f = _floats(checks, d, made)  # what sinks has no draft. Its sums still have to work, and "Floats" says what is wrong
+        totals |= {"draft": f.draft, "deck": f.deck, "gm": f.gm, "drag": f.drag(value(thing.water.speed or 0, known))} if f else {
+            "draft": box[2], "deck": 0.0, "gm": 0.0, "drag": 1000.0}  # fmt: skip
     for i, g in enumerate(thing.goals):
         _goal(checks, i, g, known | {f"all_{q}": v for q, v in totals.items()})
     placed = [(m, i, s, k.tris(s)) for m in made for i, (s, _) in enumerate(m.placed)]
@@ -464,6 +468,59 @@ def hull2(points: list[Line2]) -> list[Line2]:
 def _inside(p: Line2, q: Line2, x: float, y: float) -> float:
     """How far a point lies on the left of the line from p to q."""
     return ((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) / (hypot(q[0] - p[0], q[1] - p[1]) or 1)
+
+
+def _middle(made: list[Made], known: dict[str, float], k: Any) -> tuple[float, float, float]:
+    """Where its whole weight pulls."""
+    mass, c = 0.0, [0.0, 0.0, 0.0]
+    for m in made:
+        for s, _ in m.placed:
+            g, mid = grams(m, known), kernel.volume(k.tris(s))[1]
+            mass += g
+            c = [a + g * b for a, b in zip(c, mid, strict=True)]
+    return tuple(x / (mass or 1) for x in c)  # type: ignore[return-value]
+
+
+def _floats(out: list[Check], d: Draw, made: list[Made]) -> water.Float | None:
+    w, known, k = d.thing.water, d.known, d.k
+    if not w:
+        return None
+    if gone := set(w.hull) - {p.id for p in d.thing.pieces}:
+        raise ValueError(f"`water` names no piece that exists: {', '.join(sorted(gone))}")
+    hull = [s for m in made if m.piece.id in w.hull for s, _ in m.placed]
+    total = sum(grams(m, known) * len(m.placed) for m in made)
+    f = water.floats(k, k.join(hull), total, _middle(made, known, k), w.salt) if hull else None
+    if not f:
+        _check(out, "floats", "physics", "Floats", "FAIL",
+               f"It sinks. All of its hull pushes away less water than the {total:.0f} g it weighs. Make the hull bigger or the rest lighter.")
+        return None
+    need = max(0.25 * (f.draft + f.deck), 0.03 * f.long)
+    _check(out, "floats", "physics", "Floats", "PASS" if f.deck >= need else "WARN",
+           f"It sits {f.draft:.0f} mm deep, and {f.deck:.0f} mm of the hull stay above the water."
+           + ("" if f.deck >= need else " Small waves wash over that. Make the sides higher."), value=round(f.deck, 1), limit=round(need, 1), unit="mm")
+    if f.gm <= 0:
+        _check(out, "upright", "physics", "Stays upright", "FAIL",
+               f"It turns over by itself: its weight is {-f.gm:.0f} mm too high. Put heavy things lower or make it wider.",
+               value=round(f.gm, 1), limit=0, unit="mm")
+    else:
+        good = f.gm >= 0.06 * f.wide and f.back >= 60
+        back = f"Tipped to about {f.back:.0f}°, it doesn't come back by itself." if f.back < 180 else "It comes back up from any angle, if no water gets in."
+        _check(out, "upright", "physics", "Stays upright", "PASS" if good else "WARN",
+               f"Its weight is {f.gm:.0f} mm below the point it swings around, with a waterline {f.wide:.0f} mm wide. {back}"
+               + ("" if good else " Waves or a fast turn can be too much for it."), value=round(f.gm, 1), limit=round(0.06 * f.wide, 1), unit="mm")
+    lean = max(f.trim, f.heel)
+    _check(out, "level", "physics", "Floats level", "PASS" if lean < 1.5 else "WARN" if lean < 6 else "FAIL",
+           f"It lies {f.trim:.1f}° down at one end and {f.heel:.1f}° to one side."
+           + ("" if lean < 1.5 else " Move the battery or another heavy part towards the high side."),
+           value=round(lean, 1), limit=1.5 if lean < 6 else 6, unit="°")
+    if w.speed is not None and (v := value(w.speed, known)) > 0:
+        fast, push, own = f.froude(v) > 0.42, f.drag(v), 0.4 * (9.81 * f.long / 1000) ** 0.5
+        limit = (f"A hull this long runs easily up to {own:.1f} m/s. Beyond that it climbs its own bow wave and needs far more power." if fast
+                 else f"A hull with a waterline of {f.long:.0f} mm runs easily up to {own:.1f} m/s.")  # fmt: skip
+        _check(out, "speed", "physics", f"Goes {v:.2g} m/s", "WARN" if fast else "PASS",
+               f"The water holds it back with about {push:.2g} N, so {push * v:.2g} W have to reach the water. {limit} The drag is a rough sum.",
+               value=round(v, 2), limit=round(own, 2), unit="m/s")
+    return f
 
 
 def _stands(out: list[Check], placed: list, thing: Thing, d: Draw, known: dict[str, float]) -> None:

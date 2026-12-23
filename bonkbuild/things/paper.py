@@ -7,13 +7,17 @@ import io
 import json
 from html import escape
 
+from .. import program
 from ..case import stl
 from ..schemas import VerifiedBuild
+from . import circuit
 from .judge import KERF, SHEET, STUFF, Work, sheets, work
 from .kernel import Poly
 
 INK, PALE = "#24313f", "#8a94a0"
 KIND = {"unproven": "Not shown yet", "maker": "Needs a maker with special machines", "law": "Needs approval", "danger": "Can hurt someone"}
+
+STATE = {"met": "worked out", "part": "there is a part for it", "code": "the program does it", "open": "only a test can show it", "unmet": "not met"}
 
 
 def files(b: VerifiedBuild) -> dict[str, str]:
@@ -30,6 +34,12 @@ def files(b: VerifiedBuild) -> dict[str, str]:
             out[f"{m.piece.id}.kicad_pcb"] = outline(w.flats[m.piece.id], m.size[2], m.piece.label)
     if good and any(m.piece.make == "cut" for m in w.made):
         out["cutting.svg"], out["cutting.csv"] = cutting(w), cut_list(b)
+    if c := w.thing.circuit:
+        out["circuit.svg"] = circuit.drawing(c, b.name)
+        if good:
+            out |= {"circuit.kicad_sch": circuit.schematic(c, b.name), "wiring.csv": circuit.wiring_csv(c)}
+            if w.thing.program:
+                out |= program.files(c, w.thing.program)
     out["thing.json"] = json.dumps(w.thing.model_dump(mode="json", exclude_defaults=True) | {"set": b.spec.object.own}, indent=1, ensure_ascii=False)
     return out | {"verified_build.json": b.model_dump_json(indent=2)}
 
@@ -70,6 +80,12 @@ def report(b: VerifiedBuild) -> str:
             f"| Material and bought parts | about ${p['cost_usd']:.2f}, without screws, glue and shipping |"]  # fmt: skip
     if p.get("print_h"):
         out.append(f"| Printing | about {p['print_h']:g} hours |")
+    if t.asks:
+        out += ["", "## What you asked for", ""] + [f"- “{a['words']}”: {STATE[a['state']]}. {a['how']}".rstrip() for a in t.asks]
+    if t.tuned and t.tuned["sizes"]:
+        u = t.tuned
+        out += ["", "## Better sizes", "", f"Code tried {u['tries']} versions. {u['label']}: {u['before']:g} → {u['after']:g} {u['unit']}. {u['why']}", ""]
+        out += [f"- {s}" for s in u["sizes"]]
     if t.open:
         out += ["", "## Not proven yet", ""] + [f"- **{KIND[o['kind']]}.** {o['what']} How to find out: {o['test']}" for o in t.open]
     if t.plan:
@@ -83,6 +99,12 @@ def report(b: VerifiedBuild) -> str:
         out.append(f"| {x.n} × {name} | {x.material} | {' × '.join(f'{v:g}' for v in x.size)} | {weight(x.grams)}, ${x.usd:.2f} |")
     if t.buy:
         out += ["", "Also needed:", ""] + [f"- {x['n']} × {x['name']}" + (f". {x['why']}" if x["why"] else "") for x in t.buy]
+    if t.circuit:
+        out += ["", "## Circuit", "", "| Connection | Pins |", "|---|---|"] + [f"| {x['id']} | {_cell('; '.join(x['pins']))} |" for x in t.circuit["wires"]]
+        out += [""] + [f"- {n}" for n in t.circuit["notes"]] if t.circuit["notes"] else []
+    if t.program:
+        out += ["", "## Program", "", f"For the {t.program['board']}, in `firmware/`. Plug the board in, then `pio run -t upload` with PlatformIO.", ""]
+        out += [f"- {x}" for x in t.program["use"]]
     out += ["", "## Checks"]
     for g, title in GROUPS:
         if cs := [c for c in b.checks if c.group == g]:
@@ -90,6 +112,11 @@ def report(b: VerifiedBuild) -> str:
     if b.spec.assumptions_made:
         out += ["", "## What we assumed", ""] + [f"- {a}" for a in b.spec.assumptions_made]
     out += ["", "## Making it", ""] + [f"{i + 1}. **{s['title']}.** {s['text']}" for i, s in enumerate(steps(b))]
+    if t.sources:
+        out += ["", "## Where the numbers are from", ""]
+        for s in t.sources:
+            when = f"found on the page on {s['found']}" if s["found"] else "not checked on this computer"
+            out.append(f"- {s['says']} “{s['quote']}” <{s['url']}>, {when}." + (f" Used for: {', '.join(s['uses'])}." if s["uses"] else ""))
     out += ["", "Strength is beam theory with careful figures for the material. It doesn't see sharp corners, bad prints or impact. "
             "Test anything that carries a person, or hangs over one, with more than it has to hold."]  # fmt: skip
     return "\n".join(out) + "\n"

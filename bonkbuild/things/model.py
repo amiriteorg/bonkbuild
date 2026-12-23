@@ -27,7 +27,8 @@ Point = tuple[Num, Num]
 Spot = tuple[Num, Num, Num]
 
 GIVEN = {"g": 9.81, "gap": 0.3, "pla": 15.0, "wood": 10.0}  # g; room around a printed part that has to slide in; what we load a material with, in MPa
-WHOLE = ("all_grams", "all_usd", "all_long", "all_wide", "all_high")  # what the drawing comes to, for goals
+WET = ("all_draft", "all_deck", "all_gm", "all_drag")  # and what the water does to it: mm, mm, mm, N at its speed
+WHOLE = ("all_grams", "all_usd", "all_long", "all_wide", "all_high", *WET)  # what the drawing comes to, for goals
 
 
 class Size(Strict):
@@ -48,6 +49,10 @@ class Size(Strict):
     why: Line = Field("", description="what it does and what happens when it changes, in one or two plain sentences")
     say: Annotated[str, Field(max_length=200)] = Field("", description="words in a goal that this number belongs to")
     turn_on: Annotated[str, Field(max_length=200)] = Field("", description="for a switch, from 0 to 1: words that turn it on")
+    tune: bool = Field(
+        False, description="only engineering decides it, such as a wall, a rib or a ratio, so the program may look for a better value between min and max"
+    )
+    source: Id | None = Field(None, description="the id of the fact this number is from")
 
 
 class Shape(Strict):
@@ -127,12 +132,14 @@ class Goal(Strict):
 
     label: Word
     value: Num = Field(
-        description="the sum that says what this thing reaches, from the sizes and from all_grams, all_usd, all_long, all_wide and all_high of the whole thing"
+        description="the sum that says what this thing reaches, from the sizes and all_grams, all_usd, all_long, all_wide and all_high of the whole thing. "
+        "With `water` also all_draft, all_deck, all_gm in mm and all_drag in N at its speed"
     )
     at_least: Num | None = None
     at_most: Num | None = None
     unit: Annotated[str, Field(max_length=12)] = ""
     why: Line = Field("", description="the reasoning in plain words, and what was left out of the sum")
+    source: Id | None = Field(None, description="the id of the fact the sum rests on")
 
     @model_validator(mode="after")
     def _one(self) -> Goal:
@@ -161,10 +168,128 @@ class Stage(Strict):
     shows: Line = Field("", description="what is known after it that wasn't before")
 
 
+class Ask(Strict):
+    """One thing the user asked for, in their own words, and what becomes of it."""
+
+    id: Id
+    words: Line = Field(description="copied from the goal, word for word")
+    means: Line = Field("", description="what that means for the design, as something one can check")
+    by: Annotated[str, Field(max_length=60)] = Field("", description="what answers it: the label of a goal, or the id of a size, a piece or a device")
+    how: Line = Field("", description="how, in one sentence. If it isn't met, why not")
+    code: bool = Field(False, description="the program of the controller does it, or a part of it")
+    unmet: bool = Field(False, description="this design doesn't do it")
+    expert: bool = Field(False, description="nobody asked for it, but whoever knows such things would look at it")
+
+
+class Source(Strict):
+    """A fact that was looked up, with the words of the page that say it."""
+
+    id: Id
+    says: Line
+    quote: Line
+    url: Annotated[str, Field(pattern=r"^https://[^\s<>\"']{4,300}$")]
+
+
+class Pin(Strict):
+    name: Annotated[str, BeforeValidator(_plain), Field(min_length=1, max_length=24)] = Field(description="as it is printed on the part or in its data sheet")
+    does: Literal["power_in", "power_out", "ground", "io", "in", "out", "passive"]
+    low: float | None = Field(None, description="power_in: least volts it works with. power_out: least volts it gives")
+    high: float | None = Field(None, description="power_in and in: most volts it survives. power_out, out and io: most volts it gives")
+    ma: float | None = Field(None, ge=0, description="power_in: most it draws. power_out: most it can give")
+    gpio: Annotated[int, Field(ge=0, le=120)] | None = Field(None, description="controller only: the number the program uses for it")
+
+
+class Device(Strict):
+    """One part of the circuit."""
+
+    id: Id
+    label: Word
+    part: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,79}$")] | None = Field(None, description="its id in the parts list")
+    value: Annotated[str, BeforeValidator(_plain), Field(max_length=24)] = Field("", description="for a resistor, a capacitor or a fuse: 10 kΩ, 100 µF, 5 A")
+    does: Line = Field("", description="what it is there for")
+    pins: Annotated[list[Pin], Field(min_length=1, max_length=48)] = Field(description="only the pins that are connected")
+    through: list[tuple[str, str]] = Field([], max_length=8, description="pairs of pins that current passes between, as in a switch, a fuse, a diode or a coil")
+    address: Annotated[str, Field(pattern=r"^0x[0-9A-Fa-f]{2}$")] | None = Field(None, description="its address on an I2C bus")
+    source: Id | None = Field(None, description="the id of the fact its pins or its circuit are from")
+
+
+class Wire(Strict):
+    """Pins that are connected with each other."""
+
+    id: Id = Field(description="short and telling, such as BAT, V3V3, GND, SDA or MOTOR_L_PWM. A signal of the controller gets this name in the program")
+    pins: Annotated[list[Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,23}\..{1,24}$")]], Field(min_length=2, max_length=24)] = Field(
+        description="device.pin, such as `mcu.3V3`"
+    )
+    note: Line = Field("", description="wire thickness for large currents, or what to watch out for")
+
+
+class Circuit(Strict):
+    devices: Annotated[list[Device], Field(min_length=1, max_length=28)]
+    wires: Annotated[list[Wire], Field(max_length=60)]
+    controller: Id | None = Field(None, description="the device that runs the program")
+    board: Annotated[str, Field(pattern=r"^[a-z0-9_-]{2,40}$")] | None = Field(None, description="which board the program is compiled for")
+    notes: Annotated[list[Line], Field(max_length=8)] = []
+
+
+class Program(Strict):
+    """The sketch for the controller. pins.h and platformio.ini are written by code, from the circuit."""
+
+    main: Annotated[str, Field(min_length=20, max_length=40_000)] = Field(description="src/main.cpp")
+    libs: Annotated[list[Annotated[str, Field(pattern=r"^[\w.-]{1,60}/[\w .+-]{1,60}@\^?\d[\w.+-]{0,20}$")]], Field(max_length=12)] = Field(
+        [], description="libraries, such as `adafruit/Adafruit NeoPixel@^1.12.0`"
+    )
+    use: Annotated[list[Line], Field(max_length=10)] = Field([], description="how to use it once it runs: buttons, lights, commands")
+
+
+class Aim(Strict):
+    """What a better design has less of, or more of, when everything asked for is met."""
+
+    value: Num = Field(description="a sum such as all_grams, all_usd or `hours`")
+    most: bool = Field(False, description="more is better")
+    label: Word
+    unit: Annotated[str, Field(max_length=12)] = ""
+    why: Line = Field("", description="which words of the user ask for this, or why it is a sensible aim here")
+
+
+class Water(Strict):
+    """For everything that floats. Code puts the drawn hull into water: how deep it sits, whether it stays upright and level, and its drag."""
+
+    hull: Annotated[list[Id], Field(min_length=1, max_length=16)] = Field(description="the pieces that keep the water out, with the deck")
+    speed: Num | None = Field(None, description="m/s it has to go")
+    salt: bool = False
+
+
+class Option(Strict):
+    """One way to build it that was weighed up."""
+
+    name: Word
+    good: Line
+    bad: Line
+
+
+class Concept(Strict):
+    """Why it is built like this and not differently."""
+
+    options: Annotated[list[Option], Field(min_length=2, max_length=4)] = Field(description="ways that really differ, with their numbers from the facts")
+    chosen: Word = Field(description="the name of one of them")
+    why: Line = Field(description="what decided it for this brief, with numbers")
+    sources: Annotated[list[Id], Field(max_length=8)] = Field([], description="ids of the facts that decided it")
+
+
+class Tuned(Strict):
+    """What the search for better sizes changed. Written by the program."""
+
+    before: float
+    after: float
+    tries: int
+    sizes: list[Line] = []
+
+
 class Thing(Strict):
     name: Word
     new: bool = Field(False, description="an invention: it can't be made from this alone, or whether it works isn't known")
     about: Line = Field("", description="what it is and the idea behind it, in one or two sentences")
+    concept: Concept | None = Field(None, description="decide this first, before any size")
     sizes: Annotated[list[Size], Field(max_length=24)] = []
     pieces: Annotated[list[Piece], Field(min_length=1, max_length=40)]
     goals: Annotated[list[Goal], Field(max_length=16)] = []
@@ -175,6 +300,13 @@ class Thing(Strict):
     steps: Annotated[list[Line], Field(max_length=16)] = Field([], description="how to put it together, after the pieces are made")
     stands: bool = Field(True, description="it stands on z = 0 by itself. False for what is screwed on, hung up or held")
     care: Annotated[list[Line], Field(max_length=6)] = Field([], description="what can go wrong or hurt someone")
+    water: Water | None = Field(None, description="only for what floats")
+    aim: Aim | None = None
+    asks: Annotated[list[Ask], Field(max_length=32)] = Field([], description="every request you were given, with what answers it")
+    sources: Annotated[list[Source], Field(max_length=40)] = Field([], description="leave this out, the program fills it in")
+    circuit: Circuit | None = Field(None, description="leave this out, it is made separately")
+    program: Program | None = Field(None, description="leave this out, it is made separately")
+    tuned: Tuned | None = Field(None, description="leave this out, the program fills it in")
 
     @model_validator(mode="after")
     def _names(self) -> Thing:
