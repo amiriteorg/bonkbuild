@@ -64,6 +64,13 @@
       <p id="hover" class="hover" hidden></p>
       <div class="foot" id="foot">
         <dl id="numbers" class="numbers"></dl>
+        <div class="tools" id="motion" hidden>
+          <label for="way">Move</label>
+          <select id="which-move" aria-label="Which move"></select>
+          <input id="way" type="range" min="0" max="1000" value="0">
+          <output id="far" class="step" for="way"></output>
+          <button type="button" id="go-round">Play</button>
+        </div>
         <div class="tools">
           <label for="explode">Take apart</label>
           <input id="explode" type="range" min="0" max="100" value="0">

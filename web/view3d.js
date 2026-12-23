@@ -4,6 +4,7 @@ import { OrbitControls } from "./vendor/three/OrbitControls.js";
 import { RoomEnvironment } from "./vendor/three/RoomEnvironment.js";
 import { build, material } from "./shapes.js";
 
+const LAP = 4000; // how long a move takes, there and back or once around
 const SETTLE = 480, APART = 0.16; // how long a new machine takes to close up, and from how far apart
 const STEPS = [1, 2, 5, 10], INK = 0x24313f;
 /** The biggest round number up to `x`, like the scale bar on a map. */
@@ -67,9 +68,9 @@ export class View {
       }
       if (i.spin && this.spin) this.props.push([body, i.spin]);
       g.add(body); g.rotation.set(...(i.turn ?? [0, 0, 0]).map((d) => (d * Math.PI) / 180)); g.userData = { part: i.part, label: i.label, from: model.shape_from[i.src] };
-      this.root.add(g); const pos = new THREE.Vector3(...i.pos); this.items.push({ g, mats, look: "", pos, mid: pos.clone().add(new THREE.Vector3(0, 0, i.mid ?? 0)), part: i.part, label: i.label, lift: i.lift });
+      this.root.add(g); const pos = new THREE.Vector3(...i.pos); this.items.push({ g, mats, look: "", pos, rest: g.quaternion.clone(), mid: pos.clone().add(new THREE.Vector3(0, 0, i.mid ?? 0)), part: i.part, label: i.label, lift: i.lift });
     }
-    this.base = () => ""; this.view = model.view; this.k = 0; this.wide = 0; this.sized = sized; this.fit(); this.react(works); return true;
+    this.base = () => ""; this.view = model.view; this.k = 0; this.wide = 0; this.sized = sized; this.moves = model.moves ?? []; this.way = this.playing = null; this.fit(); this.react(works); return true;
   }
 
   /** Bonk comes to stand next to the machine for scale, or leaves. He is only loaded when somebody asks for him. */
@@ -96,9 +97,23 @@ export class View {
 
   settle(now) { const x = Math.min(1, (now - this.settling) / SETTLE); this.k = x < 1 ? APART * (1 - x) ** 3 : 0; this.place(); if (x === 1) this.settling = 0; return x < 1; }
 
+  /** Shows the nth move, `x` of the way from 0 to 1. Without arguments everything goes back to where it is drawn. */
+  move(n, x) { this.way = n == null ? null : [n, x]; this.items.forEach((i) => { i.now = null; }); if (this.way) this.pose(n, x); this.settling = 0; this.place(); if (this.k < 0.001 && !this.way) this.gauge(); }
+  /** Starts the nth move, or stops it where it is. `told` hears how far it is. */
+  play(n, told) { this.playing = n == null ? null : { n, told, from: performance.now(), at: this.way?.[0] === n ? this.way[1] : 0 }; this.wake(); }
+  /** Puts the pieces between two of the places that code worked out. */
+  pose(n, x) {
+    const m = this.moves[n]; for (const [i, places] of Object.entries(m.items)) {
+      const f = Math.min(1, Math.max(0, x)) * (places.length - 1), a = places[Math.floor(f)], b = places[Math.ceil(f)], t = f % 1, q = (v) => new THREE.Quaternion(...v.slice(3));
+      this.items[i].now = { pos: new THREE.Vector3(...a).lerp(new THREE.Vector3(...b), t), turn: q(a).slerp(q(b), t) };
+    }
+  }
+  lap(now) { const p = this.playing, loop = this.moves[p.n].loop, t = (now - p.from) / LAP; const x = loop ? (p.at + t) % 1 : 0.5 - 0.5 * Math.cos(2 * Math.PI * t + Math.acos(1 - 2 * p.at)); this.move(p.n, x); p.told(x); return true; }
+
   place() {
     const c = this.mid;
-    for (const { g, pos, mid, lift } of this.items) if (lift !== undefined) g.position.set(pos.x, pos.y, pos.z + lift * this.k); else g.position.set(pos.x + (mid.x - c.x) * 0.55 * this.k, pos.y + (mid.y - c.y) * 0.55 * this.k, pos.z + (mid.z - c.z) * 2.6 * this.k);
+    for (const { g, pos: rest, rest: turn, now, mid, lift } of this.items) { const pos = now?.pos ?? rest; g.quaternion.copy(now?.turn ?? turn); if (lift !== undefined) g.position.set(pos.x, pos.y, pos.z + lift * this.k); else g.position.set(pos.x + (mid.x - c.x) * 0.55 * this.k, pos.y + (mid.y - c.y) * 0.55 * this.k, pos.z + (mid.z - c.z) * 2.6 * this.k); }
+    if (this.way) { this.root.updateMatrixWorld(true); this.wake(); return; } // the floor stays where it is
     this.root.position.z = 0; this.root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(this.root); this.root.position.z = -b.min.z; this.root.updateMatrixWorld(true); this.box = this.items.length ? b.translate(this.root.position) : new THREE.Box3(new THREE.Vector3(-60, -60, 0), new THREE.Vector3(60, 60, 60)); this.stand(); this.wake();
   }
 
@@ -111,7 +126,7 @@ export class View {
 
   /** Dimension lines along the two lower edges nearest to you and up the corner on the right. They move over as you turn the machine. */
   rule() {
-    const on = !!(this.measure && this.body && this.k < 0.001 && !this.ghosts && this.labels.length); this.lines.visible = on; this.labels.forEach((l) => { l.hidden = !on; }); if (!on) return;
+    const on = !!(this.measure && this.body && this.k < 0.001 && !this.way && !this.ghosts && this.labels.length); this.lines.visible = on; this.labels.forEach((l) => { l.hidden = !on; }); if (!on) return;
     const { min, max } = this.body, eye = this.camera.position, X = eye.x > (min.x + max.x) / 2 ? 1 : -1, Y = eye.y > (min.y + max.y) / 2 ? 1 : -1, off = this.radius * 0.16, tick = off * 0.22, x = X > 0 ? max.x : min.x, y = Y > 0 ? max.y : min.y;
     const flip = X * Y > 0, cx = flip ? (X > 0 ? min.x : max.x) : x, cy = flip ? y : Y > 0 ? min.y : max.y, ox = flip ? -X : X, oy = flip ? Y : -Y; // the corner on the right as seen from here
     const fx = x + X * off, fy = y + Y * off, hx = cx + ox * off * 0.75, hy = cy + oy * off * 0.75, z = 0.2, key = `${X}${Y}`;
@@ -192,7 +207,7 @@ export class View {
   wake() { this.until = performance.now() + 600; if (!this.running && !document.hidden) { this.running = true; requestAnimationFrame(this.frame); } }
 
   frame(now) {
-    this.controls.update(); const turn = this.k < 0.02 && this.props.length && !this.settling, moves = (this.settling && this.settle(now)) | !!this.bonk?.update(now, !this.spin);
+    this.controls.update(); const turn = this.k < 0.02 && this.props.length && !this.settling, moves = (this.settling && this.settle(now)) | (this.playing && this.lap(now)) | !!this.bonk?.update(now, !this.spin);
     if (turn) this.props.forEach(([p, way]) => (p.rotation.z += way * 0.02));
     this.rule(); this.renderer.render(this.scene, this.camera);
     const seen = this.canvas.getBoundingClientRect(), visible = seen.bottom > 0 && seen.top < innerHeight;

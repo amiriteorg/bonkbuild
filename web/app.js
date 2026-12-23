@@ -200,8 +200,19 @@ async function draw(b, made = null) {
     const model = made?.model ?? b.model;
     if (b === state.builds[state.at]) renderSteps(b, made);
     await studio();
-    if (b === state.builds[state.at] && (await view.show(model, b.status === "FEASIBLE" && !state.spec.beyond, sized(b)))) { $("step").textContent = `Grid ${size(view.step)}`; $("measure").parentNode.hidden = !view.body; view.mascot($("bonk").getAttribute("aria-pressed") === "true"); view.explode($("explode").value / 100); if (step >= 0) go(step); }
+    if (b === state.builds[state.at] && (await view.show(model, b.status === "FEASIBLE" && !state.spec.beyond, sized(b)))) { $("step").textContent = `Grid ${size(view.step)}`; $("measure").parentNode.hidden = !view.body; view.mascot($("bonk").getAttribute("aria-pressed") === "true"); view.explode($("explode").value / 100); motion(model.moves ?? []); if (step >= 0) go(step); }
   } catch (e) { console.error(e); $("hover").hidden = false; $("hover").textContent = view ? `The 3D model didn’t load: ${e.message}` : "3D needs WebGL, which this browser has turned off."; }
+}
+/** The row that shows how it moves. Only for things that do. */
+function motion(moves) {
+  const pick = $("which-move"), way = $("way"), far = $("far"), play = $("go-round"), n = () => +pick.value, stopped = () => { view.play(null); play.textContent = "Play"; };
+  $("motion").hidden = !moves.length; if (!moves.length) return;
+  pick.replaceChildren(...moves.map((m, i) => h("option", { value: i }, m.label))); pick.hidden = moves.length < 2; $("motion").querySelector("label").textContent = moves.length < 2 ? moves[0].label : "Move"; play.textContent = "Play";
+  const told = (x) => { const m = moves[n()], f = x * (m.far.length - 1), a = m.far[Math.floor(f)], v = a + (m.far[Math.ceil(f)] - a) * (f % 1); way.value = x * 1000; far.textContent = `${Math.round(v)}${m.unit}`; }; told(0);
+  pick.onchange = () => { stopped(); view.move(null); told(0); };
+  way.oninput = () => { stopped(); view.move(n(), way.value / 1000); told(way.value / 1000); };
+  view.unmoved = () => { play.textContent = "Play"; told(0); };
+  play.onclick = () => { if (view.playing) return stopped(); play.textContent = "Stop"; view.play(n(), told); };
 }
 const nameOf = (x) => { if (x.bonk) return `Bonk, ${size(x.wide)} wide, for scale`; const p = state.builds[state.at].bom.find((y) => y.part_id === x.part)?.name; return !p || p.toLowerCase().includes(x.label.toLowerCase()) ? p ?? x.label : `${x.label}: ${p}`; };
 function light(part, model = true) { document.querySelectorAll("tr[data-part]").forEach((r) => r.classList.toggle("lit", !!part && r.dataset.part === part)); if (model) view?.light(part ?? null); }
@@ -356,7 +367,7 @@ $("goalForm").addEventListener("submit", (e) => { e.preventDefault(); const g = 
 $("goal").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("goalForm").requestSubmit(); });
 $("explode").addEventListener("input", (e) => view?.explode(e.target.value / 100));
 $("measure").addEventListener("change", (e) => { if (!view) return; view.measure = e.target.checked; if (view.still) view.fit(); else view.wake(); });
-$("home").addEventListener("click", () => { $("explode").value = 0; if (view) { view.k = 0; view.fit(); } });
+$("home").addEventListener("click", () => { $("explode").value = 0; if (view) { view.k = 0; if (view.way) { view.play(null); view.move(null); view.unmoved(); } view.fit(); } });
 
 const roomy = matchMedia("(min-width: 1181px) and (min-height: 600px)"), tabs = [...document.querySelectorAll("[role=tab]")];
 function show(id, focus = false) {

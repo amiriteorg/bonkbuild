@@ -133,6 +133,10 @@ try {
   await until("and one click makes it possible", `document.querySelector("h1").textContent === "This can be made" && document.getElementById("filesBody").textContent.includes("hook.stl")`);
   await js(`{ const e = document.getElementById("size-reach"); e.value = 60; e.dispatchEvent(new Event("change", { bubbles: true })); }`);
   await until("a size can be changed, and the others follow", `document.getElementById("size-reach").value === "60" && document.querySelector("h1").textContent === "This can be made" && document.getElementById("size-arm").classList.contains("follows")`);
+  await egg("Gears"); await until("what turns can be played", `document.getElementById("motion").offsetHeight > 0 && document.querySelector("#motion label").textContent === "Turning"`);
+  await js(`document.getElementById("go-round").click()`); await until("and it goes round", `document.getElementById("go-round").textContent === "Stop" && parseInt(document.getElementById("far").textContent) > 20`);
+  await js(`document.getElementById("home").click()`); await until("and back to where it was drawn", `document.getElementById("go-round").textContent === "Play" && document.getElementById("far").textContent === "0°"`);
+  await egg("Stool"); await until("what stands still has no such row", `document.getElementById("machine").textContent.includes("Stool") && document.getElementById("motion").hidden`);
   await egg("Desk arm"); await until("an arm has no fixed size, so none is claimed", `document.getElementById("machine").textContent.includes("SO-101") && document.getElementById("measure").parentNode.hidden && ${sizes} === ""`);
   await js(`document.getElementById("library").click()`);
   await until("the parts list opens", `/^[\\d,]+ parts\\./.test(document.querySelector("dialog.library [role=status]").textContent)`);
