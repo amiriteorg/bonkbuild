@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from bonkbuild.things import air, water
+from bonkbuild.things import air, ground, water
 from bonkbuild.things.judge import STUFF
 
 HERE = Path(__file__).parent / "measured"
@@ -13,7 +13,7 @@ HERE = Path(__file__).parent / "measured"
 
 def rows(name):
     lines = [x for x in (HERE / name).read_text(encoding="utf-8").splitlines() if not x.startswith("#")]
-    return [{k: v if k in ("hull", "name") else float(v or "nan") for k, v in r.items()} for r in csv.DictReader(lines)]
+    return [{k: v if k in ("hull", "name", "part") else float(v or "nan") for k, v in r.items()} for r in csv.DictReader(lines)]
 
 
 def between(ratios, low, high, middle=0.1):
@@ -78,6 +78,16 @@ def test_a_plane_that_flies_level():
         if r["speed"] >= air.EASY * plane.stall:
             ratios.append(r["watts"] / drive.needs(plane.drag(r["speed"]), r["speed"])[0])
     assert len(ratios) == 8 and 0.8 < min(ratios) and max(ratios) < 1.45, ratios
+
+
+def test_gearmotors_under_load():
+    """A straight line from running free to standing still. It takes the current a little too high, which is the careful side."""
+    speed, current = [], []
+    for r in rows("gearmotors.csv"):
+        m, load = ground.Motor(r["rpm"], r["stop_kgcm"], r["stop_a"], r["idle_a"], r["volts"]), r["load_kgcm"] / r["stop_kgcm"]
+        speed.append(m.rpm * (1 - load) / r["load_rpm"])
+        current.append((m.idle + (m.amps - m.idle) * load) / r["load_a"])
+    assert between(speed, 0.94, 1.06, 0.02) == between(current, 0.98, 1.26, 0.15) == 202
 
 
 def test_we_load_nothing_with_more_than_two_fifths_of_what_broke_it():

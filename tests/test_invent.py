@@ -187,8 +187,38 @@ def test_a_part_without_a_price_or_weight_is_not_free():
     assert by["budget"].status == "WARN" and "at least $" in b.summary and "at least $" in report(b)
 
 
+def test_a_motor_that_drives_gets_its_numbers_from_the_data_sheet(monkeypatch):
+    shops = [{"No-load speed @ 6V": "100 rpm", "No-load speed @ 12V": "200 rpm", "Stall torque @ 12V": "10 kg·cm", "Stall current @ 12V": "2 A",
+              "No-load current @ 12V": "0.1 A"},  # Pololu
+             {"No-Load Speed @ 12VDC": "200 RPM", "Stall Torque @12VDC": "10 kg.cm (139 oz-in)", "Stall Current @12VDC": "2.0A", "No-Load Current @12VDC": "100mA",
+              "No-Load Speed @ 12VDC (Theoretical)": "230 RPM"},  # goBILDA
+             {"Speed (No Load @ 12VDC)": "200 rpm", "Torque (Stall @ 12VDC)": "139 oz-in (10 kgf-cm)", "Current (Stall @ 12VDC)": "2A",
+              "Current (No Load @ 12VDC)": "0.1A"}]  # ServoCity  # fmt: skip
+    for specs in shops:
+        motor = Item(id="m", name="M", kind="gearmotor", grams=94, usd=45, specs=specs)
+        got = invent._geared(motor, 9.0)
+        assert (got["rpm"], got["amps"], got["idle"]) == (150, 1.5, 0.1) and got["nm"] == pytest.approx(0.7355, rel=0.002), specs
+    assert invent._geared(motor, None) == {} and invent._geared(Item(id="s", name="S", kind="servo", specs=shops[0]), 9) == {}
+    monkeypatch.setattr(invent, "get", {"m": motor}.get)
+    pieces = [{"id": i, "label": i, "make": "buy", "part": i, "shapes": [{"kind": "cylinder", "d": 25, "h": 9}]} for i in ("m",)]
+    drawn = {"name": "F", "sizes": [{"id": "cells", "label": "Cells", "value": 3}], "pieces": pieces,
+             "ground": {"wheels": [{"piece": "m", "motor": "m", "volts": "cells * 4", "rpm": 1, "nm": 1}]}}  # fmt: skip
+    thing, bad = invent.fill(Thing.model_validate(drawn))
+    assert thing.ground.wheels[0].rpm == 200 and not bad
+    drawn["sizes"][0]["value"] = 6
+    assert "is a motor for 12 V and gets 24 V" in invent.fill(Thing.model_validate(drawn))[1][0]
+    drawn["ground"]["wheels"][0]["volts"] = "cels * 4"
+    assert invent.fill(Thing.model_validate(drawn))[0].ground.wheels[0].rpm == 1
+
+
+def test_a_correction_can_change_how_it_flies_and_drives():
+    was = Thing.model_validate({"name": "F", "pieces": [{"id": "p", "label": "P", "shapes": [{"kind": "ball", "d": 9}]}], "air": {"wings": ["p"], "speed": 5}})
+    now = invent.fixed(was, invent.Fix.model_validate({"air": {"wings": ["p"], "speed": 9}, "ground": {"wheels": [{"piece": "p"}]}}))
+    assert now.air.speed == 9 and now.ground.wheels[0].piece == "p" and invent.fixed(now, invent.Fix()) == now
+
+
 def test_a_motor_that_flies_gets_its_numbers_from_the_data_sheet(monkeypatch):
-    prop = Item(id="p", name="P", kind="propeller", specs={"Diameter": "10 in", "Pitch": "4.7 in"}, size_mm=[254, 254, 10], grams=9, usd=3)
+    prop = Item(id="p", name="P", kind="propeller", specs={"Diameter": "10 in", "Pitch": "4.7 in", "Blades": "3"}, size_mm=[254, 254, 10], grams=9, usd=3)
     motor = Item(id="m", name="M", kind="bldc", grams=94, usd=45,
                  specs={"KV": "950 KV", "Internal Resistance": "38±2mΩ", "Idle Current (10V)": "1.8A", "Peak Current (180s)": "45A"})  # fmt: skip
     monkeypatch.setattr(invent, "get", {"p": prop, "m": motor}.get)
@@ -196,4 +226,4 @@ def test_a_motor_that_flies_gets_its_numbers_from_the_data_sheet(monkeypatch):
     rotor = {"piece": "p", "motor": "m", "d": 200, "pitch": 100, "volts": 14.4, "kv": 1}
     thing, bad = invent.fill(Thing.model_validate({"name": "F", "pieces": pieces, "air": {"rotors": [rotor]}}))
     r = thing.air.rotors[0]
-    assert not bad and (r.d, r.pitch, r.kv, r.ohm, r.idle, r.amps, r.volts) == (254, 119.4, 950, 0.038, 1.8, 45, 14.4)
+    assert not bad and (r.d, r.pitch, r.kv, r.ohm, r.idle, r.amps, r.volts, r.blades) == (254, 119.4, 950, 0.038, 1.8, 45, 14.4, 3)

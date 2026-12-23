@@ -19,7 +19,7 @@ Only a simple object made of wood or plastic alone can do without them.
 `papers`: what to look for in research papers, up to 5 entries, each 3 to 6 words the way titles of such papers have them: `vibrotactile spatial acuity wrist`, `Savonius rotor power coefficient experiment`, `FDM PLA interlayer tensile strength`. The most important word first. Only where measurements by researchers decide something about this thing: how a shape performs, how strong something is, what people can feel or see. A simple object needs none, and nobody writes papers about how to wire a module.
 
 `parts`: what has to be bought.
-- The list has motors, gearmotors, servos, steppers, brushless motors, ESCs, motor drivers, encoders, batteries, chargers, voltage regulators, propellers, controller boards, radio modules, chips, sensors, displays, LEDs, buzzers, relays, switches, connectors, resistors and the like, screws, nuts, washers, threaded inserts, bearings, retaining rings, O-rings, wheels, shaft hubs, gears, belts and brackets.
+- The list has motors, gearmotors, servos, steppers, brushless motors, actuators for robot joints, underwater thrusters, ESCs, flight controllers, motor drivers, encoders, batteries, chargers, voltage regulators, propellers, controller boards, radio modules, chips, sensors, displays, LEDs, fans, Peltier coolers, speakers, buzzers, relays, switches, connectors, resistors and the like, screws, nuts, washers, threaded inserts, bearings, retaining rings, O-rings, wheels, shaft hubs, gears, belts and brackets.
 - One entry per kind of part, 14 at most, the ones that decide the size and the price first. Leave out glue, solder and single resistors.
 - `search` is short: the kind of part and the numbers that matter, such as `gearmotor 12V 100 rpm 10 kg·cm`, `LiPo battery 2000 mAh`, `M3x10 countersunk screw`, `bearing 8 mm bore 22 mm outside`. Work the numbers out from the goal: torque from weight and lever, capacity from power and time. Add reserve.
 - `why` says in one plain sentence what the part does here and how you got the number.
@@ -27,7 +27,7 @@ Only a simple object made of wood or plastic alone can do without them.
 - If the user names a part or a product, search for that one by its name.
 - If it needs a controller, search for a ready board that fits, such as `XIAO ESP32S3 board` or `Raspberry Pi Pico 2 W`.
 
-`circuit`: true when electricity flows in it. `program`: true when a controller has to run a program. `floats`: true when it swims on water or dives. `flies`: true when propellers or wings hold it in the air.
+`circuit`: true when electricity flows in it. `program`: true when a controller has to run a program. `floats`: true when it swims on water or dives. `flies`: true when propellers or wings hold it in the air. `drives`: true when motors turn wheels or tracks on the ground.
 
 `aim`: what a better version has less or more of, once everything asked for is met. Take it from the user's words ("light", "cheap", "as long as possible"). If they say nothing about it, choose what matters most for this kind of thing and say so.
 

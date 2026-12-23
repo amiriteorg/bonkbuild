@@ -29,7 +29,8 @@ Spot = tuple[Num, Num, Num]
 GIVEN = {"g": 9.81, "gap": 0.3, "pla": 15.0, "wood": 10.0}  # g; room around a printed part that has to slide in; what we load a material with, in MPa
 WET = ("all_draft", "all_deck", "all_gm", "all_drag", "all_lift")  # and what the water does to it: mm, mm, mm, N at its speed, g
 FLIES = ("all_hover", "all_cruise", "all_spare", "all_stall")  # W to hover, W to fly level, full thrust in times its weight, m/s it needs at least
-WHOLE = ("all_grams", "all_usd", "all_long", "all_wide", "all_high", *WET, *FLIES)  # what the drawing comes to, for goals
+DRIVES = ("all_drive", "all_fast", "all_climb")  # W to drive on the flat, m/s at full power, degrees it can climb
+WHOLE = ("all_grams", "all_usd", "all_long", "all_wide", "all_high", *WET, *FLIES, *DRIVES)  # what the drawing comes to, for goals
 
 
 class Size(Strict):
@@ -161,7 +162,8 @@ class Goal(Strict):
     value: Num = Field(
         description="the sum that says what this thing reaches, from the sizes and all_grams, all_usd, all_long, all_wide and all_high of the whole thing. "
         "With `water` also all_draft, all_deck, all_gm in mm and all_drag in N at its speed. With `depth` all_lift: grams it floats up with, below 0 it sinks. "
-        "With `air` all_hover and all_cruise: W from the battery to hover and to fly level, all_spare: its full thrust in times its weight, all_stall in m/s"
+        "With `air` all_hover and all_cruise: W from the battery to hover and to fly level, all_spare: its full thrust in times its weight, all_stall in m/s. "
+        "With `ground` all_drive: W from the battery to drive on the flat, all_fast: its highest speed in m/s, all_climb: the steepest slope in degrees"
     )
     at_least: Num | None = None
     at_most: Num | None = None
@@ -319,6 +321,30 @@ class Air(Strict):
         return self
 
 
+class Wheel(Strict):
+    """A wheel, a caster or a sprocket under a track. All copies of the piece count, and each driven one has its own motor."""
+
+    piece: Id = Field(description="drawn in its real size, touching the ground")
+    motor: Id | None = Field(None, description="the piece of its motor. With a `part` the program takes rpm, nm, amps and idle from its data sheet")
+    volts: Num | None = Field(None, description="driven wheels: V the motor gets at most")
+    rpm: Num | None = Field(None, description="turns per minute of the motor's shaft with nothing to do, behind its own gears. Not for a wheel that only rolls")
+    nm: Num | None = Field(None, description="N·m that stop that shaft")
+    amps: Num | None = Field(None, description="A the motor takes when it is stopped")
+    idle: Num | None = Field(None, description="A it takes with nothing to do")
+    ratio: Num = Field(1.0, description="turns of that shaft for one turn of the wheel, if there are belts or gears between them")
+
+
+class Ground(Strict):
+    """For everything that drives. Code works out speed, slope, grip and power from the drawn wheels and the weight."""
+
+    wheels: Annotated[list[Wheel], Field(min_length=1, max_length=6)] = Field(description="everything it stands on, also what isn't driven")
+    speed: Num | None = Field(None, description="m/s it has to reach. x points forward")
+    slope: Num | None = Field(None, description="degrees it has to climb. A ramp for wheelchairs has 5, a steep street 9")
+    floor: Literal["hard", "carpet", "packed", "grass", "gravel", "sand"] = Field("hard", description="the worst it has to drive on. packed: firm earth")
+    pull: Num | None = Field(None, description="N it drags or pushes besides its own weight")
+    steers: bool = Field(False, description="wheels turn to steer it, or it has wheels with rollers. False: the wheels of one side run faster")
+
+
 class Option(Strict):
     """One way to build it that was weighed up."""
 
@@ -363,6 +389,7 @@ class Thing(Strict):
     care: Annotated[list[Line], Field(max_length=6)] = Field([], description="what can go wrong or hurt someone")
     water: Water | None = Field(None, description="only for what floats")
     air: Air | None = Field(None, description="only for what flies")
+    ground: Ground | None = Field(None, description="only for what drives with motors")
     aim: Aim | None = None
     asks: Annotated[list[Ask], Field(max_length=32)] = Field([], description="every request you were given, with what answers it")
     sources: Annotated[list[Source], Field(max_length=40)] = Field([], description="leave this out, the program fills it in")

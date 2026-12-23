@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, ValidationError
 from . import doing, proof
 from .library import Item, get
 from .library.find import fits, kinds, rated
+from .library.item import amounts
 from .library.scout import scout
 from .schemas import RequirementsSpec
 from .study import numbers, pins, study, together
@@ -23,8 +24,8 @@ from .things import ready
 from .things.build import _limits
 from .things.circuit import BOARDS, look, pins_h
 from .things.judge import work
-from .things.model import Aim, Ask, Buy, Circuit, Concept, Goal, Load, Move, Open, Piece, Program, Size, Source, Stage, Thing, Water, Wish
-from .things.sums import names
+from .things.model import Aim, Air, Ask, Buy, Circuit, Concept, Goal, Ground, Load, Move, Open, Piece, Program, Size, Source, Stage, Thing, Water, Wish
+from .things.sums import names, value
 
 TRIES = 5
 ENOUGH = 1200  # seconds. After that a drawing that isn't perfect is better than another try
@@ -53,6 +54,7 @@ class Shopping(BaseModel):
     program: bool = False
     floats: bool = False
     flies: bool = False
+    drives: bool = False
     aim: str = Field("", max_length=200)
     cant: str = Field("", max_length=300)
 
@@ -110,12 +112,25 @@ def fill(thing: Thing) -> tuple[Thing, list[str]]:
         out.append(p.model_copy(update={
             "url": i.url if i.url.startswith("https://") else None, "note": _join(f"{i.name}.", p.note, say),
             "grams": i.grams if i.grams is not None else p.grams, "usd": i.usd if i.usd is not None else p.usd,
+            "wet_grams": next((g for what, g, _ in amounts(i.specs.get("Weight in water", "")) if what == "g"), p.wet_grams),
         }))  # fmt: skip
     parts = {p.id: get(p.part) for p in out if p.part}
     if air := thing.air:
         rotors = [r.model_copy(update=_sheet(parts.get(r.piece), parts.get(r.motor or ""))) for r in air.rotors]
         air = air.model_copy(update={"rotors": rotors})
-    return thing.model_copy(update={"pieces": out, "air": air}), bad
+    if ground := thing.ground:
+        wheels = []
+        for w in ground.wheels:
+            try:
+                volts = value(w.volts, thing.numbers()) if w.volts is not None else None
+            except ValueError:  # a sum that doesn't work out. `wrong` says so
+                volts = None
+            sheet, motor = _geared(parts.get(w.motor or ""), volts), parts.get(w.motor or "")
+            wheels.append(w.model_copy(update=sheet))
+            if sheet and volts > 1.3 * (most := max(float(v) for k in motor.specs for v in re.findall(r"([\d.]+) ?V(?:DC)?\b", k))):
+                bad.append(f"`{w.motor}` is a motor for {most:g} V and gets {volts:g} V. It burns out. Take one for that voltage, or a lower voltage.")
+        ground = ground.model_copy(update={"wheels": wheels})
+    return thing.model_copy(update={"pieces": out, "air": air, "ground": ground}), bad
 
 
 MOTOR = {"kv": r"^(?:motor )?kv\b", "ohm": r"(?:phase|internal) resistance", "idle": r"^(?:.dle|no.load) current", "amps": r"^(?:peak|max).*(?:current|amps)"}
@@ -128,11 +143,34 @@ def _sheet(prop: Item | None, motor: Item | None) -> dict[str, float]:
         v = next((v for k, v in prop.specs.items() if re.match(rx, k, re.I)), "") if prop and prop.kind == "propeller" else ""
         if m := re.match(r"([\d.]+) ?(in|mm)\b", v):
             out[name] = round(float(m[1]) * (25.4 if m[2] == "in" else 1), 1)
+    if prop and (m := re.match(r"([2-6])\b", prop.specs.get("Blades", ""))):
+        out["blades"] = float(m[1])
     for name, rx in MOTOR.items() if motor and motor.kind == "bldc" else ():
         v = next((v for k, v in motor.specs.items() if re.search(rx, k, re.I)), "")
         if m := re.match(r"[^\d]{0,2}(\d+(?:\.\d+)?)(?: ?[±-] ?[\d.]+)? ?(mΩ|Ω|A|KV)?", v):
             out[name] = float(m[1]) / (1000 if m[2] == "mΩ" else 1)
     return {k: v for k, v in out.items() if v > 0 and not (k == "ohm" and v > 20)}
+
+
+def _geared(motor: Item | None, volts: float | None) -> dict[str, float]:
+    """What the data sheet says about a motor with a shaft, for the sums of `ground`. At other volts all of it goes up or down with them."""
+    if not motor or motor.kind not in ("gearmotor", "motor") or not volts:
+        return {}
+    said: dict[str, list[tuple[float, float]]] = {}  # name: (volts, value)
+    for k, v in motor.specs.items():
+        free, stop = re.search(r"no.?load", k, re.I), re.search(r"stall", k, re.I)
+        name = ("rpm" if re.search("speed", k, re.I) else "idle" if re.search("current", k, re.I) else "") if free else (
+            ("nm" if re.search("torque", k, re.I) else "amps" if re.search("current", k, re.I) else "") if stop else "")  # fmt: skip
+        what = {"rpm": "rpm", "nm": "Nm", "idle": "A", "amps": "A"}.get(name)
+        at = re.search(r"([\d.]+) ?V", k)
+        got = next((x for u, x, _ in amounts(v) if u == what and x > 0), None) if at else None
+        if got and at and not re.search(r"theor", k, re.I):
+            said.setdefault(name, []).append((float(at[1]), got))
+    out = {}
+    for name, all_ in said.items():
+        own, x = min(all_, key=lambda p: abs(p[0] - volts))
+        out[name] = float(f"{x * (1 if name == 'idle' else volts / own):.4g}")
+    return out if "rpm" in out and "nm" in out else {}
 
 
 def _join(*text: str) -> str:
@@ -157,13 +195,17 @@ def wrong(thing: Thing, wish: Wish, first: bool = True, spec: RequirementsSpec |
         if c.status == "FAIL":
             more = " If no honest design reaches this, leave the goal as it is and say so in its `why`." if c.id.startswith("goal_") else ""
             out.append(f"{c.label}: {c.detail}{more}")
-        elif first and c.status == "WARN" and c.id in ("loose", "thin", "stands", "floats", "upright", "level", "speed", "wet", "lifts", "balance", "climbs"):
+        elif first and c.status == "WARN" and c.id in WORTH:
             out.append(f"{c.label}: {c.detail}")
     if thing.new and not (thing.open and thing.plan):
         out.append("It is `new`, so `open` and `plan` can't be empty.")
     if not thing.goals and not thing.loads and first:
         out.append("It has no `goals` and no `loads`. Turn what the user asked for into sums that can be checked, or say in `about` why nothing can.")
     return out
+
+
+WORTH = {"loose", "thin", "stands", "floats", "upright", "level", "speed", "wet", "lifts", "balance", "climbs", "clearance", "drives", "pulls", "slope",
+         "turns", "steers"}  # warnings that are worth one more round  # fmt: skip
 
 
 def _fits(drawn: list[float], real: list[float]) -> bool:
@@ -448,7 +490,7 @@ def change(goal: str, words: str, wish: Wish, model: Any = None, spec: Requireme
         doing.say("Changing the circuit")
         before = f"\n\nThe circuit it has now. Keep what the change doesn't touch:\n{circuit.model_dump_json(exclude_defaults=True)}" if circuit else ""
         circuit = wire(told + before, parts, facts, model, plan.program or sketch is not None) or circuit
-    now = Shopping(floats=was.water is not None, flies=was.air is not None)
+    now = Shopping(floats=was.water is not None, flies=was.air is not None, drives=was.ground is not None)
     jobs = [lambda: _draw(told, wish, parts, asks, facts, circuit, now, model, spec, (was, words))]
     if circuit and circuit.controller and circuit.board in BOARDS and not look(circuit).wrong and (plan.program or sketch and circuit != was.circuit):
         before = f"\n\nThe program it has now. Keep what the change doesn't touch:\n{sketch.model_dump_json(exclude_defaults=True)}" if sketch else ""
@@ -476,6 +518,8 @@ class Fix(BaseModel):
     about: str | None = Field(None, max_length=400)
     concept: Concept | None = None
     water: Water | None = None
+    air: Air | None = None
+    ground: Ground | None = None
     aim: Aim | None = None
     loads: list[Load] | None = Field(None, description="all of them")
     moves: list[Move] | None = Field(None, description="all of them")
@@ -487,7 +531,7 @@ class Fix(BaseModel):
     stands: bool | None = None
 
 
-WHOLE = ("about", "concept", "water", "aim", "loads", "moves", "open", "plan", "buy", "steps", "care", "stands")
+WHOLE = ("about", "concept", "water", "air", "ground", "aim", "loads", "moves", "open", "plan", "buy", "steps", "care", "stands")
 
 
 def fixed(thing: Thing, f: Fix) -> Thing:
@@ -532,6 +576,8 @@ def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source
             bad.append("It floats or dives, so `water` can't be empty. Name the pieces of the hull, its speed, and for what dives its `depth`.")
         if brief.flies and not thing.air:
             bad.append("It flies, so `air` can't be empty. Fill in its `rotors`, its `wings` if it has any, and the `speed` it flies at with them.")
+        if brief.drives and not thing.ground:
+            bad.append("It drives, so `ground` can't be empty. Name its wheels and their motors, the `speed` and `slope` it has to manage, and the `floor`.")
         if first and thing.sizes and not any(s.tune for s in thing.sizes):
             bad.append("No size has `tune: true`. Mark the ones that only engineering decides, so that code can look for better values.")
         sums = wrong(thing, wish.model_copy(update={"drawn": thing, "ready": None}), first, spec)

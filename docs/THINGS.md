@@ -59,6 +59,7 @@ If you can't buy it like this, or nobody knows whether it works, the headline is
 | Program | Uses every signal of the circuit, only libraries from known makers, and compiles for that board |
 | Boats | See below |
 | What flies | See below |
+| What drives | See below |
 
 The strengths we count on are our own, low on purpose, and not measured on your material:
 
@@ -115,6 +116,19 @@ How far that can be trusted:
 That last line holds from 1.4 times the slowest speed on. Closer to it the real plane needed up to three times as much, so the page warns there. That a small wing carries a lift coefficient of 1.0 with a profile and 0.7 without is our own figure, on the careful side. Drag along the skin (0.010) comes from two small planes: that one, and [another in free flight](https://hal-enac.archives-ouvertes.fr/hal-01333870).
 
 Not in it: how it steers, spins and lands, whether its tail and fin keep it straight, flutter, gusts, what a body under the propellers costs, propellers above each other, helicopters, balloons and flapping wings. Try it low, over grass, and look up what the law allows where you live.
+
+### Things that drive
+
+A drawing names what it stands on, which of those wheels have a motor, how fast and how steep it has to go, and the worst floor. Code reads the size and the place of each wheel from what is drawn, shares the weight between them, and works out the speed at full power, how much of their strength the motors need on the flat, the steepest slope and what stops it there (motors, grip or tipping over backwards), the force to turn on the spot, the room under it, and the power from the battery. A motor from the parts list brings its own numbers, turned into the voltage it gets.
+
+| | Measured by | What we work out |
+|---|---|---|
+| Speed of a gearmotor under load | [Pololu](https://www.pololu.com), 202 gearmotors | nine of ten within 6 % |
+| Its current under load | the same | nine of ten between right and 26 % too high |
+| Rolling on hard floors: 1.5 % of the weight | [solid rubber wheels of 125 mm](https://doi.org/10.1142/S1758825121501167): 0.9 to 1.4 %. [Wheelchair wheels](https://www.resna.org/sites/default/files/conference/2018/wheelchair_seating/Dickey.html): 0.8 and 1.5 % | |
+| On carpet 4.5 %, on firm earth 5 %, for a wheel of 125 mm | the same wheelchair wheels of about 60 cm: up to 2 and 2.3 %. A small wheel sinks in deeper, so we count one over the root of its size | |
+
+Grass (10 %), gravel (10 %) and sand (25 %), how well rubber grips, and that a motor can do a quarter of what stops it for hours and half of it on a slope are our own figures. Wet leaves and mud aren't in it. Neither are kerbs, holes, braking, how it behaves in a fast curve, and whether it finds its way.
 
 ## What moves
 

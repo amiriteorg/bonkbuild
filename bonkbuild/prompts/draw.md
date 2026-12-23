@@ -53,6 +53,13 @@ What flies:
 - Draw a wing half as an `outline` of its profile, 8 to 12 % thick with its underside nearly flat, pulled up by the length of the half and laid on its side in `at`, or as a `loft` when it gets narrower. Printed wings are thin shells and heavy, so think of foam board or balsa as bought sheets too. Split what is longer than the printer. The wing gets a `load` at half the span with three times the weight it carries.
 - Whoever flies outdoors has rules to follow: add an `open` question with `kind: law`. Spinning propellers cut, so `care` says so. How it steers, whether it swings by itself and how it lands is not checked: those are open questions too.
 
+What drives:
+- Fill in `ground`. x points forward, z up. `wheels` lists everything it stands on, casters and idle wheels too, drawn in their real size and all touching the ground. A driven wheel names the piece of its `motor` and the `volts` it gets: speed, torque and current then come from the data sheet if that motor is from the list. If not, give `rpm`, `nm` and `amps` of its shaft yourself, and `ratio` if belts or gears of yours come after it.
+- `speed` is what it has to reach, `slope` what it has to climb, and `floor` the worst it drives on. A rug, a door sill and a ramp count too, even when nobody mentioned them.
+- Code works out the speed at full power, the steepest slope and what stops it there, whether the motors stay cool, and the power. Use `all_drive` (W from the battery on the flat) in goals: hours are 0.8 × Wh / (`all_drive` + W of the electronics). `all_fast` is its highest speed in m/s, `all_climb` its steepest slope in degrees. Never guess them.
+- A free speed of about 1.5 times what is needed leaves room to steer. The driven wheels carry 60 to 80 % of the weight. Two driven wheels and a caster turn on the spot with little force. Four driven wheels far apart along x slide when they turn, and that takes strong motors.
+- `steers` is true when wheels turn to steer, or have rollers. Whether it finds its way or stops in front of things is up to its program and sensors.
+
 What it must do:
 - Every number the user gave becomes a `goal` with a sum that works it out from the sizes: hours from capacity and power, speed from rpm and wheel, thickness from the layers. `why` says how it was worked out and what was left out. Never write the wanted number itself as the result. If the goal can't be reached, let it fail and say what the best is. Honest numbers matter more than a passed check. A limit you only set yourself to see how good it is gets `target: true`.
 - Whatever carries weight gets a `load`: a person counts as 1.5 times their weight. `held` and `pulls` are points inside the material of the finished thing.

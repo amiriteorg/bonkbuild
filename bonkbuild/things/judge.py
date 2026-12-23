@@ -9,11 +9,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from functools import lru_cache
 from itertools import combinations
-from math import atan2, cos, degrees, hypot, radians, sin
+from math import atan2, cos, degrees, hypot, radians, sin, tan
 from typing import Any
 
 from ..schemas import Check, Status
-from . import air, kernel, moves, ready, water
+from . import air, ground, kernel, moves, ready, water
 from .draw import Draw, Made
 from .kernel import Poly, Tri
 from .model import Load, Thing, Wish
@@ -159,6 +159,8 @@ def _judge(d: Draw, wish: Wish) -> Work:
         totals["lift"] = 0.0
     if thing.air:
         totals |= _flies(checks, d, body)
+    if thing.ground:
+        totals |= _drives(checks, d, body)
     for i, g in enumerate(thing.goals):
         _goal(checks, i, g, known | {f"all_{q}": v for q, v in totals.items()})
     placed = [(m, i, s, k.tris(s)) for m in made for i, (s, _) in enumerate(m.placed)]
@@ -808,6 +810,89 @@ def _soars(out: list[Check], d: Draw, p: air.Plane, ahead: list, low: tuple[floa
                f"About {watts:.0f} W from the battery at {v:.3g} m/s. A small plane that others measured "
                "needed 0.8 to 1.4 times this sum. Wheels and struts cost more.", value=round(watts, 1), unit="W")  # fmt: skip
     return {"stall": slow, "cruise": watts}
+
+
+def _drives(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:
+    """Its wheels on the ground, against its weight and what their motors give."""
+    a, known, k = d.thing.ground, d.known, d.k
+    assert a
+    if gone := ({w.piece for w in a.wheels} | {w.motor for w in a.wheels if w.motor}) - {p.id for p in d.thing.pieces}:
+        raise ValueError(f"`ground` names no piece that exists: {', '.join(sorted(gone))}")
+    get = lambda v: None if v is None else value(v, known)  # noqa: E731
+    all_low = min(k.bounds(s)[2] for m in made for s, _ in m.placed)
+    wheels, high = [], []
+    for w in a.wheels:
+        rpm, nm, volts, ratio = get(w.rpm), get(w.nm), get(w.volts), value(w.ratio, known)
+        motor = None
+        if w.motor or rpm is not None or nm is not None:
+            if not (rpm and nm and volts) or min(rpm, nm, volts, ratio) <= 0:
+                raise ValueError(f"the wheel `{w.piece}` has a motor, so it needs volts, rpm and nm above 0")
+            amps = get(w.amps) or rpm / 60 * 6.283 * nm / volts / 0.5  # half of it gets lost, a little more than in most gearmotors of Pololu
+            motor = ground.Motor(rpm / ratio, nm * ratio * (0.9 if ratio != 1 else 1), amps, get(w.idle) or 0.06 * amps, volts)
+        for m in made:
+            for s, _ in m.placed if m.piece.id == w.piece else []:
+                b = k.bounds(s)
+                wheels.append(ground.Wheel(((b[0] + b[3]) / 2, (b[1] + b[4]) / 2), b[5] - b[2], motor))
+                high.append((b[2] - all_low, m.piece.label))
+    if not any(w.motor for w in wheels):
+        raise ValueError("nothing in `ground` drives it: at least one of its wheels needs a motor")
+    total, mid = sum(grams(m, known) * len(m.placed) for m in made), _middle(made, known, k)
+    cart = ground.Cart(wheels, total / 1000 * ground.G, (mid[0], mid[1], mid[2] - all_low), a.floor, get(a.pull) or 0.0)
+    floor = {"hard": "a hard floor", "carpet": "carpet", "packed": "firm earth"}.get(a.floor, a.floor)
+
+    up, what = max(high)
+    if up > 2:
+        _check(out, "grounded", "physics", "All wheels touch the ground", "FAIL",
+               f"{what} hangs {up:.0f} mm above the ground. Whatever touches it first drags, so put all wheels at the same height.",
+               value=round(up, 1), limit=2, unit="mm")
+    own = {w.piece for w in a.wheels}
+    under = min(((k.bounds(s)[2] - all_low, m.piece.label) for m in made if m.piece.id not in own for s, _ in m.placed), default=(999.0, ""))
+    need = ground.FLOORS[a.floor][2]
+    if under[0] < need:
+        _check(out, "clearance", "physics", "Room under it", "WARN",
+               f"{under[1]} hangs {under[0]:.0f} mm above the ground. On {floor} it should have {need:.0f} mm, or it gets stuck.",
+               value=round(under[0], 1), limit=need, unit="mm")
+    if len({(round(w.at[0]), round(w.at[1])) for w in wheels}) < 3:
+        _check(out, "balances", "physics", "Keeps its balance", "WARN",
+               "On two wheels it falls over unless its program balances it all the time. That needs a motion sensor and fast motors. Nothing here checks it.")
+
+    fast, flat = cart.fastest, cart.share()
+    v = get(a.speed)
+    if v:
+        _check(out, "drives", "physics", f"Drives {v:.2g} m/s", "PASS" if fast >= 1.1 * v else "WARN" if fast >= v else "FAIL",
+               f"At full power it reaches about {fast:.2g} m/s on {floor}."
+               + ("" if fast >= 1.1 * v else " Take a motor that turns faster, larger wheels, or less weight."),
+               value=round(fast, 2), limit=round(v, 2), unit="m/s")  # fmt: skip
+    ok = flat <= ground.STEADY
+    _check(out, "pulls", "physics", "Motors on the flat", "PASS" if ok else "WARN" if flat <= 0.4 else "FAIL",
+           f"Rolling its {total:.0f} g over {floor} takes about {cart.drag():.2g} N. That is {100 * flat:.0f} % of what stops its motors. "
+           + ("Up to 25 % they can do for hours." if ok else "Above 25 % they get hot. Take stronger ones, more gears or smaller wheels."),
+           value=round(100 * flat), limit=25, unit="%")  # fmt: skip
+    steep, why = cart.steepest
+    if (slope := get(a.slope)) is not None and slope > 0:
+        stop = {"motors": "Then its motors need more than half of what stops them.", "grip": "Then its driven wheels slip.",
+                "tips": "Then it tips over backwards."}.get(why, "")  # fmt: skip
+        more = {"motors": " Take stronger motors, more gears or smaller wheels.", "grip": " Drive more of its wheels, or put more weight on the driven ones.",
+                "tips": " Put its weight lower or further forward."}.get(why, "")  # fmt: skip
+        _check(out, "slope", "physics", f"Climbs {slope:.3g}°", "PASS" if steep >= 1.15 * slope else "WARN" if steep >= slope else "FAIL",
+               f"It gets up {steep:.0f}°, {100 * tan(radians(steep)):.0f} m on 100 m. {stop}" + ("" if steep >= 1.15 * slope else more),
+               value=round(steep, 1), limit=round(slope, 1), unit="°")  # fmt: skip
+    drives = [w for w in wheels if w.motor]
+    if not a.steers and len(wheels) > 2:
+        turn = cart.turning()
+        if turn > ground.SHORT:
+            _check(out, "turns", "physics", "Turns on the spot", "WARN" if turn < 0.9 else "FAIL",
+                   f"Its wheels have to slide sideways to turn it, and that takes {100 * turn:.0f} % of what stops its motors. "
+                   "Move the driven wheels closer together along x, make it wider, or use casters or wheels with rollers.",
+                   value=round(100 * turn), limit=50, unit="%")  # fmt: skip
+        if len({w.at[1] > mid[1] for w in drives}) < 2:
+            _check(out, "steers", "physics", "Turns", "WARN", "Only one side of it is driven and nothing steers it, so it drives in circles.")
+    pace = min(v, fast) if v else 0.7 * fast
+    watts = cart.watts(pace)
+    _check(out, "driving", "physics", "Power to drive", "PASS",
+           f"About {watts:.2g} W from the battery at {pace:.2g} m/s on {floor}, without the electronics. Turns, bumps and starts cost more.",
+           value=round(watts, 2), unit="W")  # fmt: skip
+    return {"drive": watts, "fast": fast, "climb": steep}
 
 
 def _stands(out: list[Check], placed: list, thing: Thing, d: Draw, known: dict[str, float]) -> None:
