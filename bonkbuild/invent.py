@@ -412,6 +412,14 @@ def fixed(thing: Thing, f: Fix) -> Thing:
     return Thing.model_validate(out | {k: v for k in WHOLE if (v := f.model_dump()[k]) is not None})
 
 
+def _hub(c: Circuit) -> list[str]:
+    try:
+        from .things import hub
+    except ImportError:  # laying copper needs numpy
+        return []
+    return [x] if (x := hub.size(c)) else []
+
+
 def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source], circuit: Circuit | None, brief: Shopping, model: Any,
           spec: RequirementsSpec | None) -> Thing:  # fmt: skip
     from pydantic_ai import ModelRetry, RunContext
@@ -450,6 +458,7 @@ def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source
         ask.append(f"Proposal for `aim`: {brief.aim}")
     if circuit:
         ask.append(f"The circuit:\n{circuit.model_dump_json(exclude_defaults=True)}")
+        ask += _hub(circuit)
     try:
         now, bad = judged(_agent("draw", Thing, model, examples(), retries=3).run_sync("\n\n".join(ask)).output)
     except UnexpectedModelBehavior as e:

@@ -92,6 +92,13 @@ def test_its_files_and_where_it_goes():
     assert f["hub_board/hub_board.svg"].count("<title>THROTTLE") >= 2 and not re.search(r"&(?!amp;|lt;|gt;|quot;|#)", f["hub_board/hub_board.svg"])
 
 
+def test_whoever_draws_it_hears_its_size():
+    from bonkbuild.invent import _hub
+
+    w, h = hub.made(boat(), "x").outline[2]
+    assert f"{2 * w:g} × {2 * h:g} × 1.6 mm" in _hub(boat())[0] and f"±{w - 4:g}, ±{h - 4:g}" in _hub(boat())[0]
+
+
 def test_nothing_to_join():
     c = Circuit.model_validate({"devices": [
         {"id": "bat", "label": "Battery", "pins": [pin("+", "power_out", 2, 3, 500), pin("-", "ground")]},

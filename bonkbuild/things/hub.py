@@ -245,6 +245,17 @@ def picture(b: Board) -> str:
             f'<g stroke="#f4f7f2" stroke-width=".35" paint-order="stroke" stroke-linejoin="round">{"".join(over)}</g></svg>')  # fmt: skip
 
 
+def size(c: Circuit) -> str:
+    """For whoever draws the thing: what to leave room for. Empty when there is no such board."""
+    b = made(c, "the circuit")
+    if not b or missing(c, b) or too_close(b):
+        return ""
+    (w, h), (x, y, d) = b.outline[2], b.holes[-1]
+    return (f"Code has made a circuit board that joins these parts by plug: {2 * w:g} × {2 * h:g} × 1.6 mm, a {d:g} mm hole at ±{x:g}, ±{y:g} from its middle, "
+            "and 20 mm above it for plugs and their cables. Draw it as a `make: board` piece where there is room. Leave it out if the thing has to be smaller, "
+            "and say in `open` how the parts are joined then.")  # fmt: skip
+
+
 def _place(b: Board, places: list[tuple[str, float, float]]) -> str:
     """Whether a circuit board that is in the drawing leaves room for this one."""
     (w, h), size = b.outline[2], lambda x, y: f"{x:.0f} × {y:.0f} mm"
