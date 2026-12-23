@@ -77,6 +77,12 @@ def test_picks_the_passages_with_numbers_and_leaves_out_the_references():
     assert papers.look_up(["printed PLA layers"], Fake(), seconds=0) == [[]]
 
 
+def test_a_page_that_asks_whether_you_are_a_person_is_no_paper():
+    p = papers.Paper("PLA", 2020, "https://x.org/1", "https://x.org/1.pdf", "We load PLA.")
+    page = type("W", (), {"get": lambda self, url: b"<html>Prove that you are a person. 12 MPa</html>"})()
+    assert papers.load(p, page) == "We load PLA."
+
+
 def test_a_pdf_reads_like_text():
     page = "The lay-\ners broke at\n22 MPa.\nNext\nReferences\n[1] PLA 1999"
     assert papers._pages(page).startswith("The layers broke at 22 MPa.\nNext") and "1999" not in papers._pages(page)

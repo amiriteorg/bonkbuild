@@ -156,8 +156,10 @@ def load(p: Paper, web: Web) -> str:
     if not p.text:
         p.text = p.abstract
         try:
-            if p.read and public(p.read):
-                p.text = f"{p.abstract}\n\n{_jats(web.text(p.read)) if p.read.startswith(EPMC) else _pages(text_of(p.read, web))}"
+            if p.read.startswith(EPMC):
+                p.text = f"{p.abstract}\n\n{_jats(web.text(p.read))}"
+            elif p.read and public(p.read) and web.get(p.read)[:5] == b"%PDF-":  # some send a page that asks whether you are a person
+                p.text = f"{p.abstract}\n\n{_pages(text_of(p.read, web))}"
         except TROUBLE:
             pass
     return p.text
