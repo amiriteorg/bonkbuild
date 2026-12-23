@@ -90,7 +90,7 @@ try {
   await js(`document.getElementById("measure").click(); document.getElementById("fold").click()`); await until("the details can make room for the machine", `document.getElementById("bench").offsetWidth === 0 && document.getElementById("fold").textContent === "Show details"`);
   await js(`document.getElementById("fold").click()`); await until("and come back", `document.getElementById("bench").offsetWidth > 300`);
   await js(`document.getElementById("goal").value = "make me coffee"; document.getElementById("go").click()`);
-  await until("a goal with nothing to build asks for more", `document.querySelector("h1").textContent.startsWith("Say what it must") && document.getElementById("bench").hidden && !document.getElementById("foot").offsetHeight`);
+  await until("a goal with nothing to build asks for more", `document.querySelector("h1").textContent === "We don't know how to build that yet" && document.getElementById("bench").hidden && !document.getElementById("foot").offsetHeight`);
   await js(`document.getElementById("bonk").click()`); await until("the logo is a switch", `document.getElementById("bonk").getAttribute("aria-pressed") === "true"`);
   await until("every id is used once", `(() => { const ids = [...document.querySelectorAll("[id]")].map((e) => e.id); return ids.length === new Set(ids).size; })()`);
   const type = (goal) => js(`document.getElementById("goal").value = ${JSON.stringify(goal)}; document.getElementById("go").click()`);
@@ -100,6 +100,16 @@ try {
   await until("the next goal can be built as soon as this one shows", `window.dead === false`);
   await type("FPV racing drone 5 inch, under 250 grams");
   await until("what wasn't used is said", `document.querySelector("h1").textContent.includes("without live video") && document.querySelector(".unread")?.textContent.includes("racing, 5 inch") && document.getElementById("max_mass_g").value === "250"`);
+  await egg("Phone");
+  await until("something new is called new, with what isn't proven", `document.querySelector("h1").textContent.startsWith("New.") && document.querySelectorAll("#checksBody .OPEN").length === 6 && document.querySelectorAll(".plan-steps li").length === 6 && document.getElementById("filesBody").textContent.includes("main.kicad_pcb")`);
+  await until("and shows its drawing", `(() => { const i = document.querySelector("#wiringBody img"); i?.scrollIntoView(); return i?.naturalWidth > 0; })()`);
+  await js(`document.getElementById("tab-wiring").click()`);
+  await type("A wall hook that holds 60 kg");
+  await until("more than a design can do is refused", `document.querySelector("h1").textContent.startsWith("Not quite: 25 kg is the most") && !document.getElementById("filesBody").textContent.includes(".stl")`);
+  await js(`document.querySelector("#fixes button").click()`);
+  await until("and one click makes it possible", `document.querySelector("h1").textContent === "This can be made" && document.getElementById("filesBody").textContent.includes("hook.stl")`);
+  await js(`{ const e = document.getElementById("size-reach"); e.value = 60; e.dispatchEvent(new Event("change", { bubbles: true })); }`);
+  await until("a size can be changed, and the others follow", `document.getElementById("size-reach").value === "60" && document.querySelector("h1").textContent === "This can be made" && document.getElementById("size-arm").classList.contains("follows")`);
   await egg("Desk arm"); await until("an arm has no fixed size, so none is claimed", `document.getElementById("machine").textContent.includes("SO-101") && document.getElementById("measure").parentNode.hidden && ${sizes} === ""`);
   if (await js(`/^(false|null|undefined)+$/m.test(document.body.innerText)`)) throw new Error("a stray false or null is on the page");
   if (problems.length) throw new Error(`the console reported:\n${problems.join("\n")}`);

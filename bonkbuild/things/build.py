@@ -38,7 +38,7 @@ def judge(spec: RequirementsSpec) -> VerifiedBuild:
     wish = spec.object
     assert wish
     w = work(wish)
-    checks = [*_limits(spec, w), *w.checks]
+    checks = [*_range(w, wish), *_limits(spec, w), *w.checks]
     ok = not any(c.status == "FAIL" for c in checks)
     t, n = w.totals, spec.fleet_size
     physics = {"cost_usd": round(t["usd"], 2), "fleet_usd": round(t["usd"] * n, 2), "auw_g": round(t["grams"], 1), "long_mm": round(t["long"], 1),
@@ -49,6 +49,19 @@ def judge(spec: RequirementsSpec) -> VerifiedBuild:
         summary=f"{size} mm, {weight(t['grams'])}, about ${t['usd']:.2f}", thing=_shown(w, wish), made=_made(w), searched=0,
         warnings=[f"{c.label}: {c.detail}" for c in checks if c.status in ("WARN", "UNKNOWN")],
     )  # fmt: skip
+
+
+def _range(w: Work, wish: Wish) -> list[Check]:
+    """A size that was asked for and that this drawing can't have. It is drawn with the nearest one."""
+    out = []
+    for s in w.thing.sizes:
+        want, got = wish.own.get(s.id), w.numbers[s.id]
+        if want is None or s.result or abs(want - got) <= (0.5 if s.whole else 1e-6):
+            continue
+        unit = f" {s.unit}" if s.unit else ""
+        out.append(Check(id=f"range_{s.id}", group="mission", label=s.label, status="FAIL", value=round(want, 3), limit=got, unit=s.unit,
+                         detail=f"You asked for {want:g}{unit}. This design goes {'up' if want > got else 'down'} to {got:g}{unit}, so it is drawn with that."))
+    return out
 
 
 def weight(g: float) -> str:
@@ -135,6 +148,12 @@ def _changes(spec: RequirementsSpec, b: VerifiedBuild, limit: int = 4) -> list[R
     own: dict[str, float] = {}
     said: list[str] = []
     now = b
+    if far := [c for c in b.checks if c.id.startswith("range_")]:
+        own = {c.id.removeprefix("range_"): c.limit for c in far if c.limit is not None}
+        said = [f"{c.label}: {c.limit:g} instead of {c.value:g} {c.unit}".strip() for c in far]
+        now = judge(_with(spec, own))
+        if now.status == "FEASIBLE":
+            return [Relaxation(changes={"object": now.spec.object.model_dump(mode="json")}, text=" and ".join(said), build_name=b.name)]
     for _ in range(3):
         if found := _single(now.spec, now, [tries]):
             if own:

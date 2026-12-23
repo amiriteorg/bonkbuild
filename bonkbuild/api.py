@@ -15,6 +15,7 @@ from .report import verdict
 from .schemas import RequirementsSpec, VerifiedBuild
 from .solver import rebuild, solve
 from .steps import as_data
+from .things.ready import all_ready
 
 MAX_GOAL = 2000
 
@@ -46,6 +47,8 @@ def handle(req: dict[str, Any]) -> dict[str, Any]:
         spec = RequirementsSpec.model_validate(req["spec"])
         b = rebuild(spec, list(req["key"]), db)
         return {"model": scene(b, db), "steps": as_data(b, db)}
+    if op == "things":
+        return {"things": sorted(({"id": r.id, "name": r.thing.name, "new": r.thing.new} for r in all_ready().values()), key=lambda r: r["name"])}
     if op == "functions":
         return catalogue()
     raise ValueError(f"unknown op {op!r}")

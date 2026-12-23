@@ -230,8 +230,10 @@ def test_reads_how_many_what_for_and_the_printer():
 
 
 def test_a_size_out_of_range_is_said():
-    s = parse_goal("A vase 5 m tall")
-    assert any("We go down to" in a for a in s.assumptions_made)
+    b = build.solve(parse_goal("A wall hook that holds 60 kg"))
+    assert b.status == "INFEASIBLE" and "You asked for 60 kg. This design goes up to 25 kg" in b.checks[0].detail
+    assert b.relaxations[0].text == "Holds: 25 instead of 60 kg"
+    assert build.solve(RequirementsSpec.model_validate(b.spec.model_dump() | b.relaxations[0].changes)).status == "FEASIBLE"
 
 
 # ------------------------------------------------------------------------------------ files

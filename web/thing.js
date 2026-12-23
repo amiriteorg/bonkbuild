@@ -1,0 +1,65 @@
+/** Things that are printed, sawn or new: the sizes you can change, the pieces, what isn't proven, and the drawings. */
+
+const g = (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)} kg` : `${v < 10 ? +v.toFixed(1) : Math.round(v)} g`);
+const usd = (v) => `$${v < 100 ? v.toFixed(2) : Math.round(v)}`;
+const by = (a) => a.map((v) => (v >= 100 ? Math.round(v) : +v.toFixed(1))).join(" × ");
+const HOW = { print: "3D printed", cut: "sawn", buy: "bought", board: "circuit board" };
+const KIND = { unproven: "Not shown yet", maker: "Needs a factory", law: "Needs approval", danger: "Can hurt someone" };
+
+/** Short words for what fails, for the headline. */
+export function why(c) {
+  const id = c.id.replace(/_[a-z0-9]+$/, (x) => (/^_\d+$/.test(x) ? "" : x)), low = c.label[0].toLowerCase() + c.label.slice(1);
+  if (c.id.startsWith("range_")) return `${c.limit}${c.unit && ` ${c.unit}`} is the ${c.value > c.limit ? "most" : "least"} for “${c.label}”`;
+  return { hold: "it isn’t strong enough", stands: "it tips over", bed: "it is too big for the printer", sheet: "a board is bigger than a sheet", clash: "two pieces are in the same place", budget: "it costs too much", mass: "it is too heavy", footprint: "it is too big", goal: `${low} isn’t reached` }[id]
+    ?? (c.id.startsWith("whole_") ? "a piece falls apart" : c.id.startsWith("inside_") ? low.replace("fits inside", "doesn’t fit inside") : low);
+}
+
+export const headline = (b, listed) => {
+  const bad = [...new Set(b.checks.filter((c) => c.status === "FAIL").map(why))];
+  return bad.length ? `Not quite: ${listed(bad.slice(0, 3))}` : b.thing.new ? "New. The sums work out, but nobody has built it" : "This can be made";
+};
+
+/** The numbers under the picture. */
+export const numbers = (p) => [["Material and parts", usd(p.cost_usd), "max_budget_usd"], ["Weight", g(p.auw_g), "max_mass_g"], ["Size in mm", by([p.long_mm, p.wide_mm, p.high_mm]), "max_footprint_mm"], p.print_h > 0 && ["Printing", p.print_h < 1.4 ? `${Math.round(p.print_h * 60)} min` : `${p.print_h.toFixed(p.print_h < 10 ? 1 : 0)} h`]].filter(Boolean);
+
+/** The form: which thing, every size with what it does, the printer. */
+export function editor(h, s, b, change, ready) {
+  const o = s.object, t = b?.thing;
+  const field = (id, label, input) => h("div", { className: "field" }, h("label", { htmlFor: id }, label), input);
+  const which = field("which", "Which", h("select", { id: "which", onchange: (e) => change((x) => { x.object = { ...x.object, ready: e.target.value, drawn: null, own: {} }; }) },
+    o?.drawn && h("option", { value: "", selected: true }, o.drawn.name), !o && h("option", { value: "" }, "Choose one"), ready.map((r) => h("option", { value: r.id, selected: r.id === o?.ready }, r.name))));
+  if (!t) return [which];
+  const set = (z, v) => change((x) => { if (v == null || Number.isNaN(v)) delete x.object.own[z.id]; else x.object.own[z.id] = v; });
+  const one = (z) => {
+    const id = `size-${z.id}`;
+    if (z.result) return h("div", { className: "known" }, h("p", {}, z.label, h("b", {}, `${+z.value.toFixed(z.value < 10 ? 2 : 1)} ${z.unit}`)), z.why && h("p", { className: "why" }, z.why));
+    if (z.whole && z.min === 0 && z.max === 1) return h("div", {}, h("label", { className: "tick" }, h("input", { type: "checkbox", id, checked: z.value > 0, onchange: (e) => set(z, e.target.checked ? 1 : 0) }), z.label), z.why && h("p", { className: "why" }, z.why));
+    return h("div", {}, field(id, z.label, h("div", { className: "unit" }, h("input", { id, type: "number", step: z.whole ? 1 : "any", inputMode: "decimal", min: z.min, max: z.max, value: +z.value.toFixed(z.follows ? 1 : 2), className: z.follows ? "follows" : "",
+      onchange: (e) => { if (e.target.validity.badInput) return; const v = e.target.valueAsNumber; set(z, Number.isNaN(v) ? null : Math.min(z.max ?? v, Math.max(z.min ?? v, v))); } }), h("span", {}, z.unit))),
+      (z.why || z.follows) && h("p", { className: "why" }, z.why, z.follows && " Follows the others until you set it."));
+  };
+  const prints = t.pieces.some((p) => p.make === "print"), printer = (i, name) => h("input", { type: "number", min: 50, max: 2000, value: o.printer_mm[i], "aria-label": `Printer, ${name} in mm`, onchange: (e) => e.target.validity.valid && e.target.value && change((x) => { x.object.printer_mm[i] = e.target.valueAsNumber; }) });
+  return [which, h("fieldset", { className: "dims" }, h("legend", {}, "Sizes"), t.sizes.map(one), Object.keys(o.own).length > 0 && h("button", { type: "button", className: "link", onclick: () => change((x) => { x.object.own = {}; }) }, "Back to the usual sizes")),
+    prints && h("fieldset", {}, h("legend", {}, "Your printer"), h("div", { className: "bed" }, printer(0, "width"), "×", printer(1, "depth"), "×", printer(2, "height"), "mm"),
+      field("plastic", "Prints in", h("select", { id: "plastic", onchange: (e) => change((x) => { x.object.plastic = e.target.value || null; }) }, [["", "What suits it"], ["pla", "PLA"], ["petg", "PETG, for sun and warmth"]].map(([k, l]) => h("option", { value: k, selected: k === (o.plastic ?? "") }, l)))))].filter(Boolean);
+}
+
+/** What it is made of. */
+export function pieces(h, b, light) {
+  const t = b.thing, link = (x) => (/^https:\/\//.test(x.url ?? "") ? h("a", { href: x.url, target: "_blank", rel: "noopener noreferrer" }, x.label) : h("b", {}, x.label));
+  return [h("p", { className: "lead" }, t.about), h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Piece"), h("th", { className: "n" }, "All of them"))), h("tbody", {}, t.pieces.map((x) => h("tr", { "data-part": x.id, onpointerenter: () => light(x.id), onpointerleave: () => light(null), onfocusin: () => light(x.id), onfocusout: () => light(null) },
+    h("td", {}, x.n > 1 && `${x.n} × `, link(x), h("p", { className: "quiet" }, `${x.make === "buy" || x.make === "board" ? HOW[x.make] : `${x.material}, ${HOW[x.make]}`}, ${by(x.size)} mm, ${g(x.grams)}${x.n > 1 ? " each" : ""}`), x.note && h("p", { className: "quiet" }, x.note)),
+    h("td", { className: "n" }, x.usd ? usd(x.usd * x.n) : "")))), h("tfoot", {}, h("tr", {}, h("td", {}, "Total"), h("td", { className: "n" }, usd(b.physics.cost_usd))))),
+  t.buy.length > 0 && h("h2", {}, "Also needed"), t.buy.length > 0 && h("ul", { className: "needs" }, t.buy.map((x) => h("li", {}, `${x.n > 1 ? `${x.n} × ` : ""}${x.name}`, x.why && h("span", { className: "quiet" }, ` ${x.why}`)))),
+  h("p", { className: "quiet" }, t.pieces.some((x) => x.make === "buy") ? "Prices are rough and can change. Screws, glue, tools and shipping come on top." : "Counted with $20 for a kilo of filament and usual prices for board. Screws, glue and whole sheets come on top.")].filter(Boolean);
+}
+
+/** What nobody has shown yet. It comes before the checks, because no check can answer it. */
+export const open = (h, b) => (b.thing?.open.length ? [h("h2", {}, "Not proven yet"), h("p", { className: "quiet above" }, "No calculation answers these. Every one has a test that does."), ...b.thing.open.map((o) => h("div", { className: "check OPEN" }, h("span", { className: "mark" }, KIND[o.kind]), h("b", {}, o.what), h("span", {}, o.test)))] : []);
+
+/** The prototypes on the way to something new. */
+export const plan = (h, b) => (b.thing?.plan.length ? [h("h2", {}, "From idea to thing"), h("ol", { className: "plan-steps" }, b.thing.plan.map((s) => h("li", {}, h("b", {}, s.title), h("p", {}, s.text), s.shows && h("p", { className: "quiet" }, "Then you know: ", s.shows[0].toLowerCase() + s.shows.slice(1))))), h("h2", {}, "Building the first one")] : []);
+
+const ENDS = { stl: "For a 3D printer, already the right way up", dxf: "The outline, for a laser, a router or a CAD program", kicad_pcb: "The board’s outline for KiCad. The circuit is still to be drawn" };
+const FILES = { "report.md": "Everything on this page as text", "drawing.svg": "All sides with their sizes, to print", "cutting.svg": "How to saw the boards out of whole sheets", "cutting.csv": "Every board with its size", "shopping.csv": "What to buy", "thing.json": "The drawing itself: every shape and every sum", "verified_build.json": "All data, for other programs" };
+export const about = (n) => FILES[n] ?? ENDS[n.split(".").pop()];

@@ -2,6 +2,7 @@ import { design } from "./design.js";
 import { call, warm } from "./engine.js";
 import { prose, reader, readers } from "./reader.js";
 import { editor } from "./system.js";
+import * as thing from "./thing.js";
 
 const $ = (id) => document.getElementById(id);
 /** Build DOM from strings as text, never as HTML: part names and quotes come from contributors and shops. */
@@ -28,7 +29,7 @@ function busy(on) { document.body.classList.toggle("busy", on); $("go").disabled
 /** `keep` leaves the address alone: when it is the address that asked. */
 async function solve(req, keep = false) {
   const mine = ++turn;
-  busy(true); view?.think(); say("Comparing every combination");
+  busy(true); view?.think(); say("Working it out");
   try {
     const r = await call({ op: "solve", exclude: state.out, ...req }, say);
     if (mine !== turn) return true;
@@ -59,7 +60,7 @@ async function open(hash) {
   try {
     const [, kind, x] = hash.match(OURS);
     if (kind === "goal") { ask(decodeURIComponent(x).slice(0, 2000), true); return true; }
-    const { g, s, o } = unpack(x.slice(0, 12000));
+    const { g, s, o } = unpack(x.slice(0, 90000));
     if (!s) return false;
     Object.assign(state, { goal: String(g).slice(0, 2000), out: [o ?? []].flat().map(String).slice(0, 50), edited: true }); $("goal").value = state.goal;
     return await solve({ spec: s }, true);
@@ -76,36 +77,38 @@ const LIMITS = [
 const SENSES = [["optical_flow", "Optical flow"], ["tof", "Range sensor"], ["gps", "GPS"], ["lidar", "Lidar"], ["mocap", "Motion capture"]];
 const RADIOS = [["esp_now", "ESP-NOW"], ["wifi", "Wi-Fi"], ["elrs", "RC remote"], ["mavlink", "MAVLink"], ["ros2_dds", "ROS 2"]];
 
-let words = null; // what a system can do, asked for once
+let words = null, ready = null; // what a system can do and which things are drawn already, asked for once
 async function renderSpec() {
-  const s = state.spec, c = s.constraints, v = s.vehicle_type, flies = v === "multirotor", free = v === "system";
+  const s = state.spec, c = s.constraints, v = s.vehicle_type, flies = v === "multirotor", free = v === "system", made = v === "object", b = state.builds[state.at];
+  if (made && !ready) { try { ready = (await call({ op: "things" }, () => {})).things; } catch (e) { return say(e.message, true); } if (s !== state.spec) return; }
   if (free && !words) { try { words = await call({ op: "functions" }, () => {}); } catch (e) { return say(e.message, true); } if (s !== state.spec) return; }
   const pick = (id, label, value, options, set) => h("div", { className: "field" }, h("label", { htmlFor: id }, label),
     h("select", { id, onchange: (e) => change((x) => set(x, e.target.value)) }, options.map(([k, t]) => h("option", { value: k, selected: k === value }, t))));
   const tick = (label, on, set) => h("label", { className: "tick" }, h("input", { type: "checkbox", checked: on, onchange: (e) => change((x) => set(x, e.target.checked)) }), label);
   const many = (name, list) => h("div", { className: "ticks" }, list.map(([k, t]) => tick(t, c[name].includes(k), (x, on) => { const a = x.constraints[name].filter((y) => y !== k); x.constraints[name] = on ? [...a, k] : a; })));
-  const limit = ([k, label, unit, only]) => (!only || only === v || (only === "moves" && !free)) && h("div", { className: "field" }, h("label", { htmlFor: k }, label), h("div", { className: "unit" },
+  const limit = ([k, label, unit, only]) => (!only || only === v || (only === "moves" && !free && !made)) && h("div", { className: "field" }, h("label", { htmlFor: k }, label), h("div", { className: "unit" },
     h("input", { id: k, type: "number", min: k === "min_thrust_to_weight" ? 1 : 0, step: "any", inputMode: "decimal", placeholder: "any", value: c[k] || "",
       onchange: (e) => { const n = e.target.valueAsNumber; if (e.target.validity.valid) change((x) => { x.constraints[k] = n > 0 ? n : k === "payload_mass_g" ? 0 : k === "min_thrust_to_weight" ? 1 : null; }); } }), h("span", {}, unit)));
   const day = (id, label, value, scale, unit, set) => h("div", { className: "field" }, h("label", { htmlFor: id }, label), h("div", { className: "unit" }, h("input", { id, type: "number", min: 0, step: "any", inputMode: "decimal", placeholder: "any", value: value ? +value.toFixed(2) : "",
     onchange: (e) => e.target.validity.valid && change((x) => set(x, e.target.valueAsNumber > 0 ? e.target.valueAsNumber * scale : null)) }), h("span", {}, unit)));
   $("spec").replaceChildren(...[
     h("fieldset", {},
-      pick("vehicle", "Machine", v, [["multirotor", "Quadcopter"], ["rover", "Rover"], ["fixed_wing", "Plane"], ["manipulator", "Robot arm"], ["system", "Anything else"]], (x, y) => { x.beyond = null; if (free !== (y === "system")) { x.constraints = {}; x.mission_tags = []; } x.vehicle_type = y; }),
+      pick("vehicle", "Kind", v, [["multirotor", "Quadcopter"], ["rover", "Rover"], ["fixed_wing", "Plane"], ["manipulator", "Robot arm"], ["system", "Electronics"], ["object", "Print or saw"]], (x, y) => { x.beyond = null; x.missing = []; if (y === "object") x.object ??= { ready: "box", own: {} }; if (free || made || y === "system" || y === "object") { x.constraints = {}; x.mission_tags = []; } x.vehicle_type = y; }),
+      ...(made ? thing.editor(h, s, b, change, ready) : [
       pick("place", "Where", s.environment, [["indoor", "Indoors"], ["outdoor", "Outdoors"], ["mixed", "Both"]], (x, y) => { x.environment = y; }),
-      pick("best", "Best means", s.optimize, [["balanced", "Balanced"], ["cost", "Cheapest"], ["endurance", "Runs longest"], ["light", "Lightest"]], (x, y) => { x.optimize = y; }),
+      pick("best", "Best means", s.optimize, [["balanced", "Balanced"], ["cost", "Cheapest"], ["endurance", "Runs longest"], ["light", "Lightest"]], (x, y) => { x.optimize = y; })]),
       h("div", { className: "field" }, h("label", { htmlFor: "fleet" }, "How many"), h("input", { id: "fleet", type: "number", min: 1, max: 500, value: s.fleet_size, onchange: (e) => e.target.validity.valid && change((x) => { x.fleet_size = e.target.valueAsNumber || 1; }) }))),
     ...(free ? editor(h, s, change, words, say) : []),
     free && h("fieldset", {}, h("legend", {}, "Power"), pick("power", "Runs on", s.power, [["any", "Either"], ["battery", "A battery"], ["plug", "A plug"], ["solar", "The sun"]], (x, y) => { x.power = y; }),
       day("report", "Reports every", s.report_every_min, 1, "min", (x, n) => { x.report_every_min = n; }), day("lasts", "Lasts at least", c.min_flight_time_min && c.min_flight_time_min / 1440, 1440, "days", (x, n) => { x.constraints.min_flight_time_min = n; })),
     h("fieldset", {}, h("legend", {}, "Limits"), LIMITS.map(limit)),
-    v !== "manipulator" && !free && h("fieldset", {}, h("legend", {}, "Must have"),
+    v !== "manipulator" && !free && !made && h("fieldset", {}, h("legend", {}, "Must have"),
       flies && tick("Prop guards", c.prop_guards_required, (x, on) => { x.constraints.prop_guards_required = on; }),
       flies && tick("Holds position by itself", c.position_hold, (x, on) => { x.constraints.position_hold = on; }),
       tick("One radio network for the swarm", s.mission_tags.includes("swarm"), (x, on) => { x.mission_tags = x.mission_tags.filter((t) => t !== "swarm").concat(on ? ["swarm"] : []); })),
     flies && h("fieldset", {}, h("legend", {}, "In your workshop"), tick("A 3D printer, to print the frame", c.can_print, (x, on) => { x.constraints.can_print = on; })),
-    v !== "manipulator" && !free && h("fieldset", {}, h("legend", {}, "Senses"), many("localization", SENSES)),
-    v !== "manipulator" && !free && h("fieldset", {}, h("legend", {}, "Talks over"), many("comms_protocol", RADIOS)),
+    v !== "manipulator" && !free && !made && h("fieldset", {}, h("legend", {}, "Senses"), many("localization", SENSES)),
+    v !== "manipulator" && !free && !made && h("fieldset", {}, h("legend", {}, "Talks over"), many("comms_protocol", RADIOS)),
     s.assumptions_made.length > 0 && h("div", {}, h("h2", {}, "What we assumed"), h("ul", { className: "said" }, s.assumptions_made.map((t) => h("li", {}, t)))),
     s.clarifying_questions.length > 0 && h("div", {}, h("h2", {}, "Worth answering"), h("ul", { className: "said" }, s.clarifying_questions.map((t) => h("li", {}, t)))),
   ].filter(Boolean));
@@ -127,23 +130,32 @@ function render() {
   renderSpec();
   const bad = b.checks.filter((x) => x.requirement && (x.status === "FAIL" || x.status === "UNKNOWN"));
   const watch = b.checks.filter((x) => x.status === "WARN").length;
-  const { beyond, unread = [] } = state.spec;
-  $("verdict").textContent = beyond ? `We can’t build ${beyond} yet` : b.status === "FEASIBLE" ? `This can be built${state.spec.missing.length ? `, but without ${listed(state.spec.missing.map(soft))}` : ""}` : b.bom.length ? `Not quite: ${listed(bad.map((x) => WHY[x.id] ?? (x.id.startsWith("need_") ? `${soft(x.label)} isn’t enough` : `no ${soft(x.label)}`)))}` : b.summary;
-  $("machine").replaceChildren(...(b.bom.length ? [beyond ? "Only this part of it: " : "", h("b", {}, b.name), b.status === "FEASIBLE" ? ". " : ` comes closest. ${bad.map((x) => x.detail).join(" ")} `,
-    b.status === "FEASIBLE" && watch ? h("button", { type: "button", className: "link", onclick: () => show("checks") }, `${watch} ${watch > 1 ? "things" : "thing"} to check while building`) : "",
+  const { beyond, unread = [] } = state.spec, t = b.thing, some = b.bom.length || t;
+  $("verdict").textContent = t ? thing.headline(b, listed) : beyond ? `We can’t build ${beyond} yet` : b.status === "FEASIBLE" ? `This can be built${state.spec.missing.length ? `, but without ${listed(state.spec.missing.map(soft))}` : ""}` : b.bom.length ? `Not quite: ${listed(bad.map((x) => WHY[x.id] ?? (x.id.startsWith("need_") ? `${soft(x.label)} isn’t enough` : `no ${soft(x.label)}`)))}` : b.summary;
+  const look = b.status === "FEASIBLE" && watch ? h("button", { type: "button", className: "link", onclick: () => show("checks") }, `${watch} ${watch > 1 ? "things" : "thing"} to ${t ? "look at" : "check while building"}`) : "";
+  $("machine").replaceChildren(...(t ? [h("b", {}, b.name), ". ", ...bad.length || b.status !== "FEASIBLE" ? [b.checks.filter((x) => x.status === "FAIL").map((x) => x.detail).join(" "), " "] : [], t.open.length ? h("button", { type: "button", className: "link", onclick: () => show("checks") }, `${t.open.length} open question${t.open.length > 1 ? "s" : ""}`) : "", look, h("button", { type: "button", className: "link", onclick: (e) => copy(e.target) }, "Copy link")].filter(Boolean) : b.bom.length ? [beyond ? "Only this part of it: " : "", h("b", {}, b.name), b.status === "FEASIBLE" ? ". " : ` comes closest. ${bad.map((x) => x.detail).join(" ")} `,
+    look,
     h("button", { type: "button", className: "link", onclick: (e) => copy(e.target) }, "Copy link")].filter(Boolean) : []), ...(unread.length ? [h("span", { className: "unread" }, `Not used from what you wrote: ${unread.join(", ")}.`)] : []));
-  $("tab-checks").textContent = b.checks.length && watch + bad.length ? `Checks ${watch + bad.length}` : "Checks"; $("tab-others").hidden = state.builds.length < 2; $("bench").hidden = !b.key.length; $("result").classList.toggle("none", !b.key.length); $("tab-design").hidden = b.vehicle_type === "system";
+  $("tab-checks").textContent = b.checks.length && watch + bad.length ? `Checks ${watch + bad.length}` : "Checks"; $("tab-others").hidden = state.builds.length < 2; $("bench").hidden = !b.key.length; $("result").classList.toggle("none", !b.key.length); $("tab-design").hidden = b.vehicle_type === "system" || b.vehicle_type === "object"; $("tab-wiring").textContent = t ? "Drawing" : "Wiring"; $("tab-parts").textContent = t ? "Pieces" : "Parts"; $("tab-build").textContent = t?.plan.length ? "Plan" : "Build";
   if (document.querySelector("[role=tab][aria-selected=true]").hidden) show("parts");
-  document.title = b.bom.length ? `${b.name}. Bonkbuild` : "Bonkbuild"; step = -1; stop();
-  $("fixes").replaceChildren(...(b.relaxations.length ? [h("p", {}, "Change one of these and it works:"), ...b.relaxations.map((r) => h("button", { type: "button", title: r.build_name, onclick: () => change((s) => { for (const [k, v] of Object.entries(r.changes)) (k in s.constraints ? s.constraints : s)[k] = v; }) }, r.text))] : []));
+  document.title = some ? `${b.name}. Bonkbuild` : "Bonkbuild"; step = -1; stop();
+  $("fixes").replaceChildren(...(b.relaxations.length ? [h("p", {}, "Change one of these and it works:"), ...b.relaxations.map((r) => h("button", { type: "button", title: r.build_name, onclick: () => change((s) => { for (const [k, v] of Object.entries(r.changes)) (k in s.constraints ? s.constraints : s)[k] = v; }) }, r.text))] : some || beyond || state.spec.functions.length ? [] : lost()));
   numbers(p, new Set(bad.map((x) => x.requirement)));
   renderParts(b); renderChecks(b); renderOthers(); renderFiles();
   state.drawn = draw(b);
   design($("designBody"), h, { spec: state.spec, build: b, onDone: (d) => { if (b !== state.builds[state.at]) return; numbers(d?.physics ?? p, new Set()); state.drawn = draw(b, d); } }).catch((e) => $("designBody").replaceChildren(h("p", { className: "quiet" }, e.message)));
 }
 
+/** Nothing came of it: what there is to start from. */
+function lost() {
+  const some = ["Bookshelf", "Box with a lid", "Phone", "Pair of gears", "Plant pot with a saucer", "Stool", "Wall hook"];
+  call({ op: "things" }, () => {}).then(({ things }) => { ready = things; const row = $("fixes").querySelector("span"); row?.replaceChildren(...things.filter((x) => some.includes(x.name)).map((x) => h("button", { type: "button", onclick: () => { state.edited = true; solve({ spec: { vehicle_type: "object", object: { ready: x.id } } }); } }, x.name))); }).catch(() => {});
+  return [h("p", {}, "Start from something that is drawn already, or let your Claude or ChatGPT plan draw it. That works on your own computer, see “Use your Claude or ChatGPT plan”."), h("span", { className: "row" })];
+}
+
 function numbers(p, miss) {
   const c = state.spec.constraints;
+  if (state.spec.vehicle_type === "object") return $("numbers").replaceChildren(...(p.auw_g ? thing.numbers(p) : []).map(([k, v, r]) => h("div", { className: miss.has(r) ? "miss" : "" }, h("dt", {}, k), h("dd", {}, v))));
   const n = [["cost_usd", "Each", (v) => money(v), "max_budget_usd"], ["time_min", { rover: "Driving", system: "On one charge" }[state.spec.vehicle_type] ?? "In the air", span, "min_flight_time_min"],
     ["auw_g", "Weight", (v) => `${Math.round(v)} g`, "max_mass_g"], ["footprint_mm", "Across", (v) => `${Math.round(v)} mm`, "max_footprint_mm"], ["twr", "Thrust to weight", (v) => `${v.toFixed(1)}×`, "min_thrust_to_weight"],
     ["speed_mps", "Speed", (v) => `${v.toFixed(v < 3 ? 2 : 0)} m/s`, "min_speed_mps"], ["max_slope_deg", "Climbs", (v) => `${v}°`, "max_slope_deg"], ["reach_mm", "Reach", (v) => `${v} mm`, "min_reach_mm"],
@@ -181,6 +193,7 @@ const nameOf = (x) => { if (x.bonk) return `Bonk, ${size(x.wide)} wide, for scal
 function light(part, model = true) { document.querySelectorAll("tr[data-part]").forEach((r) => r.classList.toggle("lit", !!part && r.dataset.part === part)); if (model) view?.light(part ?? null); }
 
 function renderParts(b) {
+  if (b.thing) return $("partsBody").replaceChildren(...thing.pieces(h, b, light));
   const fleet = state.spec.fleet_size, rows = b.bom.map((x) => {
     const guesses = Object.entries(x.assumed);
     return h("tr", { "data-part": x.part_id, onpointerenter: () => light(x.part_id), onpointerleave: () => light(null), onfocusin: () => light(x.part_id), onfocusout: () => light(null) },
@@ -201,7 +214,7 @@ function renderChecks(b) {
   const groups = [["mission", "What you asked for"], ["mechanical", "Fit"], ["electrical", "Electronics"], ["physics", "Physics"]], rank = { FAIL: 0, UNKNOWN: 1, WARN: 2 };
   const row = (x) => h("div", { className: `check ${x.status}` }, h("span", { className: "mark" }, MARK[x.status]), h("b", {}, x.label), h("span", {}, x.detail.split("`").map((t, i) => (i % 2 ? h("code", {}, t) : t))));
   const open = b.checks.filter((x) => x.status !== "PASS").sort((x, y) => rank[x.status] - rank[y.status]), fine = b.checks.filter((x) => x.status === "PASS");
-  $("checksBody").replaceChildren(...[explain(b), open.length && h("h2", {}, b.status === "FEASIBLE" ? "Look at these while building" : "Not solved yet"), ...open.map(row), fine.length && h("h2", {}, `${fine.length} checks passed`),
+  $("checksBody").replaceChildren(...[explain(b), ...thing.open(h, b), open.length && h("h2", {}, b.status === "FEASIBLE" ? (b.thing ? "Look at these" : "Look at these while building") : "Not solved yet"), ...open.map(row), fine.length && h("h2", {}, `${fine.length} checks passed`),
     ...groups.flatMap(([g, t]) => { const list = fine.filter((x) => x.group === g); return list.length ? [h("h3", {}, t), ...list.map(row)] : []; })].filter(Boolean));
 }
 
@@ -227,7 +240,7 @@ function renderSteps(b, made) {
   const all = [...new Set(order.flatMap((s) => s.parts))]; placed = (i) => [...all.filter((id) => from(id) <= i), ...(wired >= 0 && wired <= i ? ["wiring"] : [])];
   const slot = `built ${b.key.join(" ")}`, done = new Set(recall(slot)), count = h("span", { className: "quiet" });
   const tally = () => { count.textContent = done.size ? `${done.size} of ${order.length} done` : ""; };
-  $("buildBody").replaceChildren(h("p", { className: "play" }, h("button", { type: "button", id: "play", onclick: () => (playing ? stop() : play()) }, "Play the build"), count),
+  $("buildBody").replaceChildren(...thing.plan(h, b), h("p", { className: "play" }, h("button", { type: "button", id: "play", onclick: () => (playing ? stop() : play()) }, "Play the build"), count),
     h("ol", { className: "steps" }, order.map((s, i) => h("li", { onclick: (e) => { if (!e.target.closest("a, input, label, details")) { stop(); go(i === step ? -1 : i); } } },
       h("button", { type: "button", className: "name", "aria-pressed": "false" }, s.title),
       h("label", { className: "tick" }, h("input", { type: "checkbox", checked: done.has(s.title), onchange: (e) => { done[e.target.checked ? "add" : "delete"](s.title); remember(slot, [...done]); tally(); } }), "Done"),
@@ -267,12 +280,20 @@ let drawing = null;
 function renderFiles() {
   const b = state.builds[state.at], f = state.files;
   if (!f) { $("filesBody").replaceChildren(h("p", { className: "quiet" }, "Writing the files")); $("wiringBody").replaceChildren(h("p", { className: "quiet" }, "Drawing the wiring")); return; }
-  $("filesBody").replaceChildren(h("ul", { className: "files" }, Object.keys(f).map((n) => h("li", {}, h("button", { type: "button", onclick: () => save(n, f[n]) }, n), h("p", {}, ABOUT[n] ?? ""))), b.key.length ? h("li", {}, h("button", { type: "button", id: "glb", onclick: async () => { await state.drawn; if (view?.items.length) save("machine.glb", await view.save(), "model/gltf-binary"); } }, "machine.glb"), h("p", {}, "The 3D model, for Blender and most viewers")) : ""), Object.keys(f).length ? h("button", { type: "button", onclick: () => save("bonkbuild.zip", zip(f), "application/zip") }, "Download all") : "");
+  $("filesBody").replaceChildren(h("ul", { className: "files" }, Object.keys(f).map((n) => h("li", {}, h("button", { type: "button", onclick: () => save(n, f[n]) }, n), h("p", {}, (b.thing && thing.about(n)) ?? ABOUT[n] ?? ""))), b.key.length ? h("li", {}, h("button", { type: "button", id: "glb", onclick: async () => { await state.drawn; if (view?.items.length) save("machine.glb", await view.save(), "model/gltf-binary"); } }, "machine.glb"), h("p", {}, "The 3D model, for Blender and most viewers")) : ""), Object.keys(f).length ? h("button", { type: "button", onclick: () => save("bonkbuild.zip", zip(f), "application/zip") }, "Download all") : "");
+  if (b.thing) return sheets(f, b);
   if (drawing) URL.revokeObjectURL(drawing);
   drawing = f["wiring.svg"] ? URL.createObjectURL(new Blob([f["wiring.svg"]], { type: "image/svg+xml" })) : null;
   const names = Object.fromEntries(b.bom.map((x) => [x.part_id, x.name])), name = (id) => names[id] ?? "Drive motors";
   $("wiringBody").replaceChildren(b.firmware ? h("p", {}, `Runs ${FIRMWARE[b.firmware] ?? b.firmware}.`) : "", drawing ? h("button", { type: "button", className: "sheet", "aria-label": "Open the wiring drawing in full size", onclick: () => full(drawing, `Wiring of ${b.name}`) }, h("img", { src: drawing, alt: `Wiring of ${b.name}. The table below lists every wire.` }), h("span", {}, "Open full size")) : "",
     b.nets.length ? h("div", { className: "scroll" }, h("h2", {}, `${b.nets.length} connections`), h("table", {}, h("thead", {}, h("tr", {}, ["From", "To"].map((t) => h("th", {}, t)))), h("tbody", {}, b.nets.map((x) => h("tr", {}, h("td", {}, `${name(x.from_part)}, `, h("b", {}, x.from_pin), h("p", { className: "quiet" }, x.net)), h("td", {}, `${name(x.to_part)}, `, h("b", {}, x.to_pin), x.note && h("p", { className: "quiet" }, x.note))))))) : "");
+}
+
+/** The paper drawings of a thing, in place of the wiring. */
+let papers = [];
+function sheets(f, b) {
+  papers.forEach((u) => URL.revokeObjectURL(u)); papers = [];
+  $("wiringBody").replaceChildren(...[["drawing.svg", `${b.name} from the front, the side and above, with its sizes`], ["cutting.svg", `How to saw ${b.name.toLowerCase()} out of whole sheets`]].filter(([n]) => f[n]).map(([n, alt]) => { const src = URL.createObjectURL(new Blob([f[n]], { type: "image/svg+xml" })); papers.push(src); return h("button", { type: "button", className: "sheet", "aria-label": `Open in full size: ${alt}`, onclick: () => full(src, alt) }, h("img", { src, alt }), h("span", {}, "Open full size")); }));
 }
 
 function full(src, alt) {

@@ -163,7 +163,7 @@ def drawing(w: Work, name: str) -> str:
         box[v] = (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
     wide = [box[v][2] - box[v][0] for v in ("front", "side", "top")]
     high = [box[v][3] - box[v][1] for v in ("front", "side", "top")]
-    k = min(620 / (max(wide[0], wide[2]) + wide[1]), 560 / (max(high[0], high[1]) + high[2]))
+    k = min(430 / (max(wide[0], wide[2]) + wide[1]), 560 / (max(high[0], high[1]) + high[2]))
     left, top, gap = 90.0, 90.0, 90.0
     a, c = max(wide[0], wide[2]) * k, max(high[0], high[1]) * k
     spots = {"front": (left, top), "side": (left + a + gap, top), "top": (left, top + c + gap)}

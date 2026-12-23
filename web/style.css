@@ -79,6 +79,14 @@ button:disabled { opacity: .55; cursor: progress; }
 .unit { position: relative; }
 .field .unit input { padding-right: 46px; }
 .unit span { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); color: var(--dim); font-size: 13px; pointer-events: none; }
+.dims > div { margin-bottom: 14px; }
+.dims .field { margin-bottom: 0; }
+.dims .follows { color: var(--dim); }
+.why { color: var(--dim); font-size: 13px; line-height: 1.4; margin-top: 3px; text-wrap: pretty; }
+.known p:first-child { display: flex; justify-content: space-between; gap: 10px; }
+.known b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.bed { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--dim); }
+.bed input { color: var(--ink); padding-inline: 8px; }
 .list { list-style: none; margin: 0 0 8px; padding: 0; }
 .does { display: grid; grid-template-columns: 1fr 58px auto; align-items: center; gap: 10px; margin-bottom: 7px; }
 .lack { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; margin: 10px 0; }
@@ -165,11 +173,18 @@ td .link { display: block; }
 td.n .link { margin-left: auto; }
 tr.lit td { background: linear-gradient(var(--lit), var(--lit)); box-shadow: -10px 0 var(--lit), 10px 0 var(--lit); }
 .quiet { color: var(--dim); font-size: 14px; }
+.quiet.above { margin-bottom: 12px; }
 details { margin-top: 3px; }
 summary { cursor: pointer; color: var(--dim); font-size: 14px; }
 details p { font-size: 14px; color: var(--dim); max-width: 68ch; margin-top: 4px; }
 tfoot td { font-weight: 700; font-size: 17px; }
 
+.lead { max-width: 60ch; margin: 6px 0 12px; text-wrap: pretty; }
+.needs { padding-left: 18px; margin: 0 0 14px; }
+.plan-steps { padding-left: 24px; margin: 0 0 8px; max-width: 64ch; }
+.plan-steps li { padding: 0 0 12px 4px; }
+.plan-steps li::marker { color: var(--dim); font-variant-numeric: tabular-nums; }
+.fixes .row { display: flex; flex-wrap: wrap; gap: 6px; }
 .check { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .check b { font-weight: 650; }
 .check > :nth-child(n+3) { grid-column: 2; }

@@ -50,7 +50,7 @@ try {
   await until("the rover's design finishes", `!!document.querySelector(".state")`, 600000);
   console.log("     state:", await js(`document.querySelector(".state").textContent + " | " + [...document.querySelectorAll("#designBody .check")].map((e) => e.children[0].textContent + " " + e.children[1].textContent).join("; ")`));
   await js(`scrollTo(0, 0)`); await shot("rover");
-  await js(`[...document.querySelectorAll("#examples button")].find((b) => b.textContent === "Print the frame").click()`);
+  await js(`document.getElementById("goal").value = "Indoor swarm drone under 120 mm, more than 7 min of flight, under $160 each, optical flow and ToF, ESP-NOW, 10 drones. I have a 3D printer"; document.getElementById("go").click()`);
   await until("the printed frame is part of the offer", `document.querySelector(".looks p")?.textContent.includes("frame has to be printed")`);
   await js(`document.querySelector(".looks button").click()`);
   await until("the design with a printed frame finishes", `!!document.querySelector(".state")`, 600000);

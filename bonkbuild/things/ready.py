@@ -125,11 +125,7 @@ def read(r: Ready, t: str, at: int = 0) -> tuple[Wish, int, list[str], list[str]
         v = float(number.replace(",", "."))
         table = UNITS.get(s.unit, ("", {}))[1]
         v *= table.get((unit or "").strip(), 1)
-        lo, hi = s.min, s.max
-        own[s.id] = v
-        if (lo is not None and v < lo) or (hi is not None and v > hi):
-            own[s.id] = min(max(v, lo if lo is not None else v), hi if hi is not None else v)
-            said.append(f"{s.label}: you wrote {v:g} {s.unit}. We go {'up' if v < own[s.id] else 'down'} to {own[s.id]:g} {s.unit}.".replace(" .", "."))
+        own[s.id] = v  # also when it is more than the drawing can do. Then the checks say so
         left = left.replace(text, " ", 1)
         used.extend((re.escape(text), rf"\b(?:{s.say})\w*" if s.say else "(?!)"))
 

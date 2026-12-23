@@ -1,12 +1,17 @@
 [
   {"label": "Indoor swarm", "goal": "Small research drone for an indoor swarm of 5, safe around people, ESP-NOW, ROS 2 friendly"},
+  {"label": "Phone", "goal": "I want a phone with a 6.25 inch screen, a 5000 mAh battery and one camera"},
   {"label": "Plant waterer", "goal": "Water my tomato plants on the balcony when the soil is dry. It runs on a battery and lasts a month"},
+  {"label": "Bookshelf", "goal": "A bookshelf 800 mm wide and 1800 mm high with 4 shelves"},
   {"label": "CO2 monitor", "goal": "A CO2 monitor for my classroom that shows the value on a screen and lights up red above 1200 ppm"},
   {"label": "Keypad lock", "goal": "A door lock that opens with a code on a keypad and beeps, under $90"},
+  {"label": "Wall hook", "goal": "A wall hook that holds 5 kg"},
   {"label": "Mapping rover", "goal": "Rover that maps my office with a lidar, runs 2 hours, under $250, Wi-Fi"},
+  {"label": "Stool", "goal": "A stool 440 mm high for somebody who weighs 110 kg"},
   {"label": "Desk arm", "goal": "Robot arm that can lift 40 g with 40 cm of reach"},
   {"label": "Coop door", "goal": "Open the chicken coop door when it gets light, 200 mm of travel and 10 kg"},
+  {"label": "Gears", "goal": "A pair of gears with 24 teeth, module 1.5 and a 5 mm bore"},
   {"label": "Survey plane", "goal": "Plane that flies 45 minutes over a field by GPS"},
-  {"label": "Tight budget", "goal": "Indoor swarm drone under 120 mm, more than 5 min of flight, under $150 each, optical flow and ToF, ESP-NOW, 6 drones"},
-  {"label": "Print the frame", "goal": "Indoor swarm drone under 120 mm, more than 7 min of flight, under $160 each, optical flow and ToF, ESP-NOW, 10 drones. I have a 3D printer"}
+  {"label": "Plant pot", "goal": "A plant pot 140 mm wide with a saucer"},
+  {"label": "Tight budget", "goal": "Indoor swarm drone under 120 mm, more than 5 min of flight, under $150 each, optical flow and ToF, ESP-NOW, 6 drones"}
 ]
