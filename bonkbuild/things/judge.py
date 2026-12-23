@@ -533,9 +533,11 @@ def _floats(out: list[Check], d: Draw, made: list[Made]) -> water.Float | None:
                f"Its weight is {f.gm:.0f} mm below the point it swings around, with a waterline {f.wide:.0f} mm wide. {back}"
                + ("" if good else " Waves or a fast turn can be too much for it."), value=round(f.gm, 1), limit=round(0.06 * f.wide, 1), unit="mm")
     lean = max(f.trim, f.heel)
+    far, side = max((abs(v), ("-" if v < 0 else "+") + "xy"[i]) for i, v in enumerate(f.off))
     _check(out, "level", "physics", "Floats level", "PASS" if lean < 1.5 else "WARN" if lean < 6 else "FAIL",
            f"It lies {f.trim:.1f}° down at one end and {f.heel:.1f}° to one side."
-           + ("" if lean < 1.5 else " Move the battery or another heavy part towards the high side."),
+           + ("" if lean < 1.5 else f" Its weight sits {far:.0f} mm too far towards {side}, so move something heavy the other way: "
+                                      f"{max(1, total / 4):.0f} g by {4 * far:.0f} mm, or twice that by half as much."),
            value=round(lean, 1), limit=1.5 if lean < 6 else 6, unit="°")
     if w.speed is not None and (v := value(w.speed, known)) > 0:
         fast, push, own = f.froude(v) > 0.42, f.drag(v), 0.4 * (9.81 * f.long / 1000) ** 0.5

@@ -35,7 +35,7 @@ What floats on water:
 - Fill in `water`: `hull` lists every piece that keeps water out, with the deck and hatches, and `speed` is the speed it has to reach in m/s, in still water. `stands` is false.
 - Code then puts the drawn hull into water and works out how deep it sits, whether it stays upright and level, and its drag. Use its results in goals: `all_draft`, `all_deck` (what stays above the water) and `all_gm` in mm, `all_drag` in N at `speed`. Power for the motor is `all_drag * speed` divided by what propeller, shaft and motor lose together: often only 0.2 to 0.35 of the electric power reaches the water with small propellers. Never guess the draft or the drag.
 - Along its length 3 to 7 times as long as wide is usual. Up to 0.4 × √(9.81 × length in m) m/s a slim round hull with a fine bow needs the least power. Faster than that it needs a flat stern to plane on.
-- Batteries and motors belong low and near the middle of the length. Move the battery until it floats level.
+- Batteries and motors belong low and near the middle of the length. Make the battery's place along the length a size with `tune: true` and use it in its `at`, so that code can move it until the boat floats level. Leave room for that in the hull. A propeller, a motor and a rudder pull the stern down, so the battery usually goes forward.
 - Draw a hull that looks and moves like one, with `loft`, from 5 to 8 stations along its length: thin `outline`s (h 0.5) that are its cross-section there, narrow and V-shaped at the bow, fullest behind the middle, with a bottom that rises again to the stern. Never a box with a point. Cut the inside with a second loft whose stations are smaller by the wall.
 - A hull longer than the printer is split across its length, with a wall at each joint that keeps water out. Draw each section standing on that wall, its stations one above the other along z, because it prints best like that, and turn it in `at`: [x, y, z, 0, 90, 0] lays its z along x.
 
@@ -51,7 +51,7 @@ Something new:
 - Then `plan` lists 3 to 6 prototypes, the riskiest question first and on the table, not in the final shape.
 - Never present a guess as a fact. What isn't known goes into `open`, not into `about`.
 
-Write short, plain sentences for people who aren't engineers. No advertising words. Say what was wrong and redraw all of it when the checks send it back.
+Write short, plain sentences for people who aren't engineers. No advertising words.
 
 Two finished drawings, so you see how it is written:
 

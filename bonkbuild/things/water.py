@@ -36,6 +36,7 @@ class Float:
     wide: float
     wet: float  # mm² of hull that touch water
     sunk: float  # mm³ under water
+    off: tuple[float, float] = (0.0, 0.0)  # mm along x and y from the middle of what holds it up to the middle of its weight
 
     def froude(self, speed: float) -> float:
         return speed / (9.81 * self.long / 1000) ** 0.5
@@ -142,7 +143,8 @@ def floats(k: Any, hull: Any, grams: float, weight: tuple[float, float, float], 
                 back = float(tilt)
                 break
     return Float(draft=s.z - b[2], deck=b[5] - s.z, gm=gm, trim=degrees(atan2(abs(off[1]), max(gl, 0.1))), heel=degrees(atan2(abs(off[0]), max(gm, 0.1))),
-                 back=back, long=max(size), wide=min(size), wet=s.wet, sunk=volume)  # fmt: skip
+                 back=back, long=max(size), wide=min(size), wet=s.wet, sunk=volume,
+                 off=(weight[0] - s.at[0], weight[1] - s.at[1]))  # fmt: skip
 
 
 def _arm(t: _Sunk, weight: tuple[float, float, float], tilt: float, side: int) -> float:

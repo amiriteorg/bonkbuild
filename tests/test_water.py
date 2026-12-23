@@ -108,3 +108,17 @@ def test_mistakes_in_water_are_named():
         work(changed(water={"hull": ["keel"]}))
     with pytest.raises(ValueError, match="only when `water` is filled in"):
         work(changed(water=None))
+
+
+def test_code_moves_the_battery_until_it_floats_level():
+    from bonkbuild.schemas import RequirementsSpec
+    from bonkbuild.things.tune import tune
+
+    lid = {"id": "deck", "label": "Deck", "shapes": [{"kind": "box", "size": [200, 100, 2]}], "at": [[0, 0, 50, 0, 0, 0]]}
+    motor = {"id": "motor", "label": "Motor", "make": "buy", "grams": 100, "usd": 9, "shapes": [{"kind": "box", "size": [30, 30, 30]}], "at": [[-75, 0, 3, 0, 0, 0]]}
+    bat = BOAT["pieces"][1] | {"at": [["bx", 0, 3, 0, 0, 0]]}
+    place = {"id": "bx", "label": "Battery forward", "value": -20, "min": -25, "max": 65, "tune": True}
+    wish = changed(pieces=[BOAT["pieces"][0], lid, motor, bat], sizes=[*BOAT["sizes"], place], water={"hull": ["hull", "deck"], "speed": 0.3})
+    level = lambda w: next(c for c in work(w).checks if c.id == "level")  # noqa: E731
+    assert level(wish).status != "PASS" and "too far towards -x" in level(wish).detail
+    assert level(tune(RequirementsSpec(vehicle_type="object", object=wish), 30).object).status == "PASS"

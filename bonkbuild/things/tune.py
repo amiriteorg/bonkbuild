@@ -1,7 +1,8 @@
 """Looks for better sizes. The drawing says which ones only engineering decides, and code tries them, with every check on every try.
 
 It walks one size at a time, in steps that get smaller, and keeps what is better. A try counts only when no check fails and none gets worse,
-so the reserve a sum had is still there afterwards. First it repairs what fails, then it improves the aim.
+so the reserve a sum had is still there afterwards. First it repairs what fails, then it improves the aim. A warning that goes away
+is worth up to 5 % of the aim.
 """
 
 from __future__ import annotations
@@ -76,7 +77,7 @@ def tune(spec: RequirementsSpec, seconds: float = 90, *, repair: bool = False, s
         if s[0] or how[0]:
             good = (s[0], round(s[1], 6)) < (how[0], round(how[1], 6))
         else:
-            good = s[2] <= how[2] and g < goal - abs(goal) * 0.001
+            good = s[2] <= how[2] and g < goal - abs(goal) * 0.001 or s[2] < how[2] and g < goal + abs(goal) * 0.05
         if good:
             how, goal = s, g
         return good
