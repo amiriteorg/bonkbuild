@@ -697,7 +697,7 @@ class ShownSize(Strict):
 class ShownPiece(Strict):
     id: str
     label: str
-    make: Literal["print", "cut", "buy", "board"]
+    make: Literal["print", "cut", "saw", "buy", "board"]
     material: str
     n: int
     size: tuple[float, float, float] = Field(description="one of them, in mm, the way it is made")

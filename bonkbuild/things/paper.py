@@ -11,7 +11,7 @@ from .. import program
 from ..case import stl
 from ..schemas import VerifiedBuild
 from . import circuit
-from .judge import KERF, SHEET, STUFF, Work, sheets, work
+from .judge import KERF, SHEET, STUFF, Work, _bar, bars, sheets, work
 from .kernel import Poly
 from .model import Circuit
 
@@ -36,6 +36,8 @@ def files(b: VerifiedBuild) -> dict[str, str]:
             out[f"{m.piece.id}.kicad_pcb"] = outline(w.flats[m.piece.id], m.size[2], m.piece.label)
     if good and any(m.piece.make == "cut" for m in w.made):
         out["cutting.svg"], out["cutting.csv"] = cutting(w), cut_list(b)
+    if good and any(m.piece.make == "saw" for m in w.made):
+        out["sawing.csv"] = saw_list(w)
     if c := w.thing.circuit:
         out["circuit.svg"] = circuit.drawing(c, b.name)
         if good:
@@ -159,6 +161,9 @@ def shopping(b: VerifiedBuild) -> str:
         w.writerow([f"{name} filament", f"{g:.0f} g", "", "", ""])
     for name, t, _ in _layout(b):
         w.writerow([f"{name} {t:g} mm, {SHEET[0]:.0f} × {SHEET[1]:.0f} mm", 1, "", "", "See cutting.svg"])
+    if b.spec.object and any(p.make == "saw" for p in b.thing.pieces):
+        for kind, on in _on_bars(work(b.spec.object)):
+            w.writerow([kind, f"{sum(v + KERF for _, v in on) / 1000:.2f} m", "", "", f"{len(on)} pieces, see sawing.csv"])
     for x in b.thing.buy:
         w.writerow([x["name"], x["n"], "", "", x["why"]])
     return f.getvalue()
@@ -173,6 +178,21 @@ def cut_list(b: VerifiedBuild) -> str:
         if p.make == "cut":
             w.writerow([p.label, p.n, f"{max(p.size[:2]):g}", f"{min(p.size[:2]):g}", f"{p.size[2]:g}", p.material])
     return f.getvalue()
+
+
+def saw_list(w: Work) -> str:
+    """Every bar with what is sawn off it, in that order."""
+    f, names = io.StringIO(), {m.piece.id: m.piece.label for m in w.made}
+    out = csv.writer(f)
+    out.writerow(["bar", "of", "piece", "long mm"])
+    for i, (kind, on) in enumerate(_on_bars(w), 1):
+        for id, long in on:
+            out.writerow([i, kind, names[id], f"{long:.1f}"])
+    return f.getvalue()
+
+
+def _on_bars(w: Work) -> list:
+    return bars([(m.piece.id, _bar(m), max(m.size), len(m.placed)) for m in w.made if m.piece.make == "saw"])
 
 
 def _layout(b: VerifiedBuild) -> list:

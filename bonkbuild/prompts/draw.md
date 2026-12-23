@@ -10,8 +10,10 @@ How to draw:
 - Give every number that a person may want to change a name in `sizes`, with sensible `min` and `max` and one plain sentence `why`. Then use that name in sums everywhere: `w / 2 - t`. Numbers that follow from others are sums themselves. Sizes are worked out from top to bottom, so a sum may only use names above it.
 - In sums you have + - * / % and ^ for powers, brackets, comparisons, `a if b else c`, min, max, abs, ceil, floor, round, sqrt, log10, sin, cos, tan (degrees). `gap` is 0.3 mm of air for printed parts that slide into each other. `g` is 9.81.
 - Pieces that are pushed together need air between them: `gap` on every side. Pieces that lie on each other may share a surface, but never the same room.
-- Walls that are printed are at least 1.6 mm, 2.4 mm where something pulls. A piece has to fit a printer for 220 × 220 × 250 mm, so split what is larger, or make it of plywood with `make: cut`.
+- Walls that are printed are at least 1.6 mm, 2.4 mm where something pulls. A piece has to fit a printer for 220 × 220 × 250 mm, so split what is larger, or make it of plywood with `make: cut`, or of metal.
 - Boards that are cut are flat, with their thickness along z. Shops sell plywood in 3, 4, 6, 9, 12, 15, 18, 21 and 24 mm.
+- Metal for what carries people, engines or a lot of weight, for long frames and for what gets hot. `make: saw` is a length of `steel` or `aluminium` tube, bar or section, with its id from the list in `part`. Draw it hollow with its real wall, because its weight and strength come from the drawing. A 2020 slot extrusion is drawn as a square tube with a wall of 1.5 mm, which is weaker than the real one. `make: cut` with `steel` or `aluminium` is a plate of 1 to 10 mm that a laser cuts from the .dxf, holes included. Draw bends as pieces of their own.
+- Say in `steps` how metal is joined: bolts through both, rivets, brackets, or welding. Never count on welding unless the user can weld. The checks don't cover joints, so say in `care` what a loose one would do, and weld aluminium only with twice the wall, because the heat makes it soft.
 
 - `apart: true` for what belongs to it but isn't in or on it, such as a remote control, a charger or a key. It costs money, but its weight and size don't count, and code puts it beside the thing.
 

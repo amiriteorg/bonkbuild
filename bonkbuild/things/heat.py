@@ -12,8 +12,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 GLOW = 5.67e-8 * 0.9  # W/m²K⁴, for paint, plastic and wood
-LEADS = {"pla": 0.15, "petg": 0.2, "plywood": 0.13, "pine": 0.12}  # W/mK
-SOFT = {"pla": 50.0, "petg": 65.0, "plywood": 80.0, "pine": 80.0}  # °C we let a wall get. PLA goes soft at 55 to 60, PETG at 70 to 80
+LEADS = {"pla": 0.15, "petg": 0.2, "plywood": 0.13, "pine": 0.12, "steel": 50.0, "aluminium": 200.0}  # W/mK
+SOFT = {"pla": 50.0, "petg": 65.0, "plywood": 80.0, "pine": 80.0, "steel": 250.0, "aluminium": 150.0}  # °C we let a wall get
+# PLA goes soft at 55 to 60 °C and PETG at 70 to 80
 SUN = 800.0  # W/m² on a clear summer day
 TAKES = {"white": 0.35, "black": 0.95, "gray": 0.7}  # of the sun, by color
 MOST = 250.0

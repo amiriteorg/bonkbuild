@@ -3,7 +3,7 @@
 const g = (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)} kg` : `${v < 10 ? +v.toFixed(1) : Math.round(v)} g`);
 const usd = (v) => `$${v < 100 ? v.toFixed(2) : Math.round(v)}`;
 const by = (a) => a.map((v) => (v >= 100 ? Math.round(v) : +v.toFixed(1))).join(" × ");
-const HOW = { print: "3D printed", cut: "sawn", buy: "bought", board: "circuit board" };
+const HOW = { print: "3D printed", cut: "cut to size", saw: "sawn off a bar", buy: "bought", board: "circuit board" };
 const KIND = { unproven: "Not shown yet", maker: "Needs a factory", law: "Needs approval", danger: "Can hurt someone" };
 
 /** Short words for what fails, for the headline. */
@@ -93,5 +93,5 @@ export function circuit(h, b, code) {
 }
 
 const ENDS = { stl: "For a 3D printer, already the right way up", dxf: "The outline, for a laser, a router or a CAD program", kicad_pcb: "The board’s outline for KiCad. Its parts and tracks are still to be placed" };
-const FILES = { "circuit.svg": "The circuit, to print", "circuit.kicad_sch": "The circuit for KiCad, to draw a board from", "hub_board/README.md": "A circuit board that joins the parts: what is on it, what stays a wire, and where it fits", "hub_board/hub_board.kicad_pro": "Open this folder in KiCad", "hub_board/parts.csv": "What to order for that board", "hub_board/hub_board.svg": "That board from above", "wiring.csv": "Every connection, pin to pin", "firmware/platformio.ini": "Open this folder in PlatformIO", "firmware/src/pins.h": "Which pin does what, written from the circuit", "firmware/src/main.cpp": "The program", "report.md": "Everything on this page as text", "drawing.svg": "All sides with their sizes, to print", "cutting.svg": "How to saw the boards out of whole sheets", "cutting.csv": "Every board with its size", "shopping.csv": "What to buy", "thing.json": "The drawing itself: every shape and every sum", "verified_build.json": "All data, for other programs" };
+const FILES = { "circuit.svg": "The circuit, to print", "circuit.kicad_sch": "The circuit for KiCad, to draw a board from", "hub_board/README.md": "A circuit board that joins the parts: what is on it, what stays a wire, and where it fits", "hub_board/hub_board.kicad_pro": "Open this folder in KiCad", "hub_board/parts.csv": "What to order for that board", "hub_board/hub_board.svg": "That board from above", "wiring.csv": "Every connection, pin to pin", "firmware/platformio.ini": "Open this folder in PlatformIO", "firmware/src/pins.h": "Which pin does what, written from the circuit", "firmware/src/main.cpp": "The program", "report.md": "Everything on this page as text", "drawing.svg": "All sides with their sizes, to print", "cutting.svg": "How to saw the boards out of whole sheets", "cutting.csv": "Every board with its size", "sawing.csv": "Which lengths to saw off which bar", "shopping.csv": "What to buy", "thing.json": "The drawing itself: every shape and every sum", "verified_build.json": "All data, for other programs" };
 export const about = (n, named = false) => FILES[n] ?? (named ? undefined : ENDS[n.split(".").pop()]);

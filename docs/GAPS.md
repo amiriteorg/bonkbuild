@@ -35,6 +35,7 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 
 - None of them has been made. The sums are simple ones, with strengths we chose ([THINGS.md](THINGS.md)).
 - For what a model draws new, only what can be calculated is checked: shapes, weight, printing, simple strength, standing, and the sums the model wrote for your numbers. Whether those are the right sums isn't. Read the "why" under each.
+- Metal is checked as a beam like wood. Welds, bolts, thin walls that buckle, and metal that tires from shaking are not. Its prices are rough figures of ours.
 - "Touch nothing" is a warning, not a mistake, so look at what holds each piece.
 - The circuit of something new is checked wire by wire, but only against what the model wrote about each pin. Where code didn't find the pin names on the maker's page, the page says so. Noise, inrush current and antennas aren't checked.
 - Its firmware was compiled at most, never run. The board that joins its parts takes ready modules by cable. It isn't one small board with bare chips on it, as a product from a shop has.

@@ -33,19 +33,23 @@ class Stuff:
     color: str
 
 
-PLA_KG = 20.0
+PLA_KG, STEEL_KG, ALU_KG = 20.0, 4.0, 12.0  # dollars, roughly, for small amounts
 STUFF = {
     "pla": Stuff("PLA", 1.24e-3, 15, 8, 1400, 1.24e-6 * PLA_KG, "pla_white"),
     "petg": Stuff("PETG", 1.27e-3, 13, 7, 1000, 1.27e-6 * PLA_KG, "pla_white"),
     "plywood": Stuff("Plywood", 0.65e-3, 10, 10, 6000, 2.0e-6, "plywood"),
     "pine": Stuff("Pine", 0.5e-3, 8, 8, 8000, 1.0e-6, "pine"),
+    "steel": Stuff("Steel", 7.85e-3, 120, 120, 210000, 7.85e-6 * STEEL_KG, "steel"),  # S235 gives way at 235 MPa
+    "aluminium": Stuff("Aluminium", 2.7e-3, 60, 60, 70000, 2.7e-6 * ALU_KG, "alu"),  # 6060 T5 gives way at 120 MPa
 }
+METAL = {"steel", "aluminium"}
 WALL, FILL, FLOW = 1.2, 0.25, 8.0  # printed walls in mm, how full the inside is, mm³ per second
 CREEP = 0.67  # of what we allow. Above that a printed part gets a warning, because plastic gives way slowly under a load that stays
 THIN = 0.8  # mm: two lines of a usual nozzle
 BRIDGE = 12.0  # mm that a printer spans in the air
 SHEET = (2440.0, 1220.0)
 KERF = 4.0
+BAR = 6000.0  # mm, the length tubes and sections are sold in
 Line2 = tuple[float, float]
 
 
@@ -60,6 +64,7 @@ class Beam:
     bend: float  # mm
     where: str
     plastic: bool = False  # it is printed, so it creeps
+    metal: bool = False
     pull: float | None = None  # N per screw
 
 
@@ -169,6 +174,7 @@ def _judge(d: Draw, wish: Wish) -> Work:
     _whole(checks, k, made)
     _printer(checks, k, made, wish)
     _boards(checks, made)
+    _bars(checks, made)
     clashes = _together(checks, k, placed)
     motions = moves.moved(k, thing, known, made, {m.piece.id: grams(m, known) for m in made})
     for i, q in enumerate(motions):
@@ -217,7 +223,7 @@ def _n(v: float) -> str:
 
 def _whole(out: list[Check], k: Any, made: list[Made]) -> None:
     for m in made:
-        if m.piece.make in ("print", "cut") and (n := k.pieces(m.solid)) > 1:
+        if m.piece.make in ("print", "cut", "saw") and (n := k.pieces(m.solid)) > 1:
             _check(out, f"whole_{m.piece.id}", "mechanical", f"{m.piece.label} in one piece", "FAIL",
                    f"It falls apart into {n} loose parts. Some shape doesn't touch the rest.")
 
@@ -304,6 +310,40 @@ def _boards(out: list[Check], made: list[Made]) -> None:
         _check(out, "sheet", "mechanical", "Fits a sheet", "PASS",
                f"All boards come out of {n} {'sheets' if n > 1 else 'sheet'} of {SHEET[0]:.0f} × {SHEET[1]:.0f} mm, with {KERF:.0f} mm for the saw"
                + (f". There are {len(kinds)} thicknesses." if len(kinds) > 1 else "."))
+
+
+def _bars(out: list[Check], made: list[Made]) -> None:
+    sawn = [m for m in made if m.piece.make == "saw"]
+    if not sawn:
+        return
+    if (m := max(sawn, key=lambda m: max(m.size))) and max(m.size) > BAR:
+        return _check(out, "bar", "mechanical", "Comes out of a bar", "FAIL",
+                      f"{m.piece.label} is {max(m.size):.0f} mm long. Tubes and sections are sold in {BAR / 1000:.0f} m, so join it from two.")
+    plan = bars([(m.piece.id, _bar(m), max(m.size), len(m.placed)) for m in sawn])
+    each = {k: sum(k == q for q, _ in plan) for k, _ in plan}
+    _check(out, "bar", "mechanical", "Comes out of a bar", "PASS",
+           f"It takes {' and '.join(f'{n} × {BAR / 1000:.0f} m of {k}' for k, n in each.items())}, with {KERF:.0f} mm for every saw cut.")
+
+
+def _bar(m: Made) -> str:
+    """What to ask for in the shop. The weight of a meter tells how thick its wall is."""
+    (a, b, long), stuff = sorted(m.size), STUFF[m.piece.material]
+    kg = kernel.volume(m.mesh)[0] / long * stuff.density
+    return f"{stuff.name.lower()} {b:g} × {a:g} mm with {kg:.1f} kg per meter" + (f" ({m.piece.part})" if m.piece.part else "")
+
+
+def bars(cuts: list[tuple[str, str, float, int]]) -> list[tuple[str, list[tuple[str, float]]]]:
+    """Lengths (piece, kind of bar, mm, how many) laid out on whole bars, the longest first."""
+    out: list[tuple[str, list[tuple[str, float]]]] = []
+    every = [(kind, id, long) for id, kind, long, n in cuts for _ in range(n)]
+    for kind, id, long in sorted(every, key=lambda c: (c[0], -c[2], c[1])):
+        for q, on in out:
+            if q == kind and sum(v + KERF for _, v in on) + long <= BAR:
+                on.append((id, long))
+                break
+        else:
+            out.append((kind, [(id, long)]))
+    return out
 
 
 Cut = tuple[str, float, float, float, float, bool]  # piece, x, y, wide, high on the sheet, and whether it lies turned
@@ -453,7 +493,8 @@ def _beam(d: Draw, q: Load, made: list[Made]) -> Beam | None:
         bend += moment * lever / ei * long / n
         if worst is None or mpa / limit > worst.stress:
             worst = Beam(q, force, long, mpa / limit, mpa, x, 0, "across the layers" if any(ways[id(m)] > 0.7 for m, _, _ in cut) else "",
-                         any(m.piece.make == "print" for m, _, _ in cut))  # fmt: skip
+                         any(m.piece.make == "print" for m, _, _ in cut),
+                         all(m.piece.material in METAL and m.piece.make in ("cut", "saw") for m, _, _ in cut))  # fmt: skip
     if worst is None:
         return None
     worst.bend = bend
@@ -515,7 +556,7 @@ def _holds(out: list[Check], i: int, b: Beam, q: Load, known: dict[str, float]) 
     if ok:
         _check(out, f"bend_{i}", "physics", "Bends", "PASS" if b.bend <= most else "WARN",
                f"About {b.bend:.1f} mm {'at its end' if q.how == 'arm' else 'in the middle'}. "
-               + ("You won't see that." if b.bend <= most else "You will see that, and it grows over the years."))
+               + ("You won't see that." if b.bend <= most else "You will see that" + (". It springs back." if b.metal else ", and it grows over the years.")))
     if b.pull is not None:
         _check(out, f"wall_{i}", "physics", "Screws in the wall", "PASS" if b.pull < 200 else "WARN",
                f"The weight tries to tip it off the wall. That pulls each upper screw out with about {b.pull:.0f} N, the weight of {b.pull / 9.81:.0f} kg. "
@@ -914,7 +955,7 @@ def _warms(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:
     size = [b[i + 3] - b[i] for i in range(3)]
     top, *sides = (_area(k.shadow(k.put(whole, way, (0, 0, 0)))) / 1e6 for way in ((0, 0, 0), (90, 0, 0), (0, -90, 0)))
     area = top * (1 if d.thing.stands else 2) + 2 * sum(sides)
-    printed = [m.piece for m, _ in parts if m.piece.make in ("print", "cut")]
+    printed = [m.piece for m, _ in parts if m.piece.make in ("print", "cut", "saw")]
     stuff = min((p.material for p in printed), key=lambda s: heat.SOFT[s], default=None)
     solid = sum(kernel.volume(k.tris(s))[0] for m, s in parts if m.piece in printed) / 1e9
     look = next((p.look for p in printed if p.look), None)

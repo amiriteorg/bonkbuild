@@ -20,7 +20,7 @@ from .library.item import amounts
 from .library.scout import scout
 from .schemas import RequirementsSpec
 from .study import numbers, pins, study, together
-from .things import ready
+from .things import kernel, ready
 from .things.build import _limits
 from .things.circuit import BOARDS, look, pins_h
 from .things.judge import work
@@ -97,7 +97,13 @@ def fill(thing: Thing) -> tuple[Thing, list[str]]:
     """Bought parts get their numbers from the library, and the rest is marked as an estimate. Also says which parts don't exist."""
     out, bad = [], []
     for p in thing.pieces:
+        if p.make == "saw" and (i := get(p.part) if p.part else None) and i.kind == "profile":
+            url = i.url if i.url.startswith("https://") else None
+            out.append(p.model_copy(update={"url": url, "note": _join(f"{i.name.removesuffix(', 1 m')}.", p.note)}))
+            continue
         if p.make not in ("buy", "board"):
+            if p.make == "saw" and p.part:
+                bad.append(f"`{p.part}` isn't a tube, bar or section in the parts list. Copy an id exactly, or leave `part` out.")
             out.append(p.model_copy(update={"part": None, "url": None}))
             continue
         i = get(p.part) if p.part else None
@@ -186,7 +192,13 @@ def wrong(thing: Thing, wish: Wish, first: bool = True, spec: RequirementsSpec |
     out = []
     for m in w.made:
         i = get(m.piece.part) if m.piece.part else None
-        if i and i.size_mm and not _fits(sorted(m.size), sorted(i.size_mm)):
+        if i and m.piece.make == "saw":
+            drawn, real = (kernel.volume(m.mesh)[0] / max(m.size), next((x for x in re.findall(r"^(\d+) mm²", i.specs.get("Steel in the section", ""))), 0))
+            if not _fits(sorted(m.size)[:2], sorted(i.size_mm)[:2]) or real and not 0.6 < drawn / float(real) < 1.15:
+                have, want = (" × ".join(f"{v:.0f}" for v in sorted(s)[:2]) for s in (m.size, i.size_mm))
+                out.append(f"`{m.piece.id}` is drawn {have} mm with {drawn:.0f} mm² of metal in its section, but {i.name} is {want} mm"
+                           + (f" with {real} mm². Draw it hollow, with its wall." if real else "."))
+        elif i and i.size_mm and not _fits(sorted(m.size), sorted(i.size_mm)):
             have, want = (" × ".join(f"{v:.0f}" for v in s) for s in (m.size, i.size_mm))
             out.append(f"`{m.piece.id}` is drawn {have} mm, but {i.name} is {want} mm.")
         if m.piece.make in ("buy", "board") and (m.piece.grams is None or m.piece.usd is None):
@@ -279,7 +291,7 @@ def answered(thing: Thing, asks: list[Ask], circuit: Circuit | None, first: bool
             continue
         if x.by.lower() not in goals and x.by not in things and x.by != "open":
             bad.append(f"Request `{a.id}`: `{x.by}` isn't the label of a goal or a move, or the id of a size, a piece or a device.")
-        elif first and re.search(r"\d", a.words) and x.by in {p.id for p in thing.pieces if p.make in ("print", "cut")}:
+        elif first and re.search(r"\d", a.words) and x.by in {p.id for p in thing.pieces if p.make in ("print", "cut", "saw")}:
             bad.append(f"Request `{a.id}`, \"{a.words}\", has a number. Answer it with a goal that works it out, not with a piece.")
     return thing.model_copy(update={"asks": out}), bad
 

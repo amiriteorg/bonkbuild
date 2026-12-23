@@ -1,6 +1,6 @@
 # Things, and things that don't exist yet
 
-A bookshelf, a wall hook, a wind turbine, a phone. Whatever isn't a drone, a robot we know or a small electronic system is a *thing*: pieces that are printed, sawn, bought or made as a circuit board, put together.
+A bookshelf, a wall hook, a wind turbine, a phone. Whatever isn't a drone, a robot we know or a small electronic system is a *thing*: pieces that are printed, sawn from wood or metal, cut by a laser, bought or made as a circuit board, put together.
 
 ```sh
 bonkbuild build "A bookshelf 80 cm wide and 1.8 m high for heavy books" -o shelf
@@ -70,6 +70,10 @@ The strengths we count on are our own, low on purpose, and not measured on your 
 | PETG | 1.27 g/cm³ | 13 MPa | 7 MPa | 1000 MPa |
 | Plywood | 0.65 g/cm³ | 10 MPa | 10 MPa | 6000 MPa |
 | Pine | 0.5 g/cm³ | 8 MPa | 8 MPa | 8000 MPa |
+| Steel | 7.85 g/cm³ | 120 MPa | | 210 000 MPa |
+| Aluminium | 2.7 g/cm³ | 60 MPa | | 70 000 MPa |
+
+Plain steel (S235) starts to stay bent at 235 MPa and soft aluminium (6060 T5) at 120 MPa, so half of that is left as reserve. The heat of a weld makes aluminium weaker than that. No check covers how pieces are joined: welds, bolts and rivets carry the load too, and thin walls can buckle.
 
 Samples in open papers broke at much more:
 
@@ -152,7 +156,7 @@ On the page you can move it with a slider or let it play. The ready hinge and th
 
 ## Files
 
-`report.md`, `drawing.svg` with all sizes, `shopping.csv`, one `.stl` for each printed piece, one `.dxf` for each sawn one with a cutting plan, `.kicad_pcb` with the outline of each circuit board, and `thing.json`, which is the drawing itself. With electronics also `circuit.svg`, `circuit.kicad_sch` for KiCad, `wiring.csv`, and `firmware/`, which PlatformIO opens.
+`report.md`, `drawing.svg` with all sizes, `shopping.csv`, one `.stl` for each printed piece, one `.dxf` for each board or metal plate with a cutting plan, `sawing.csv` with the lengths to saw off each bar of tube, `.kicad_pcb` with the outline of each circuit board, and `thing.json`, which is the drawing itself. With electronics also `circuit.svg`, `circuit.kicad_sch` for KiCad, `wiring.csv`, and `firmware/`, which PlatformIO opens.
 
 `thing.step` has every piece in its place as a CAD solid. Round is round there, so a workshop can measure it and a CAD program can change it. It is drawn a second time, with build123d, and each piece is compared with the mesh that was checked: its volume within 2 % and its size within 0.3 mm. What twists, lofts and free hulls make comes with flat faces, and the page names those pieces. It needs `pip install -e ".[design]"`, so the hosted page doesn't make it.
 

@@ -83,7 +83,7 @@ def test_every_ready_thing_passes_and_has_files(id):
     assert b.status == "FEASIBLE", [c.detail for c in b.checks if c.status == "FAIL"]
     f = paper.files(b)
     for m in work(b.spec.object).made:
-        assert m.piece.make == "buy" or f[{"print": f"{m.piece.id}.stl", "cut": f"{m.piece.id}.dxf", "board": f"{m.piece.id}.kicad_pcb"}[m.piece.make]]
+        assert m.piece.make == "buy" or f[{"print": f"{m.piece.id}.stl", "cut": f"{m.piece.id}.dxf", "saw": "sawing.csv", "board": f"{m.piece.id}.kicad_pcb"}[m.piece.make]]
     model = handle({"op": "model", "spec": b.spec.model_dump(mode="json"), "key": b.key})
     assert len(model["model"]["items"]) == sum(p.n for p in b.thing.pieces) and model["steps"]
 

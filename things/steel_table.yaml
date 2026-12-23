@@ -1,0 +1,54 @@
+words: '(?:\b(?:steel|metal) (?:coffee |dining |kitchen |side |garden |work |standing )?(?:tables?|desks?|work ?bench(?:es)?)\b|\b(?:tables?|desks?|work ?bench(?:es)?) (?:with|on) (?:a |four )?(?:steel|metal) (?:legs|frame))(?! (?:lamp|light|clock|organi|fan|arm|stand))'
+xyz: [l, w, h]
+thing:
+  name: Steel table
+  about: A frame of square steel tube with a wooden top. Thin legs carry a lot, because steel is much stiffer than wood.
+  sizes:
+    - {id: l, label: Length, value: 1600, min: 400, max: 3000, say: 'long|length|wide'}
+    - {id: w, label: Depth, value: 800, min: 300, max: 1200, say: 'deep|depth|width'}
+    - {id: h, label: Height, value: 740, min: 250, max: 1100, say: 'high|tall|height', why: '740 mm to eat and write, about 900 mm to work at, 1050 mm to stand at.'}
+    - {id: t, label: Top, value: 24, min: 12, max: 48, only: [12, 15, 18, 21, 24, 27, 30, 36, 40], say: 'thick|top'}
+    - {id: tube, label: Tube, value: 50, min: 20, max: 80, only: [20, 25, 30, 35, 40, 50, 60, 70, 80], say: 'tubes?|legs?', why: 'Its outside. Twice as wide is about eight times as stiff.'}
+    - {id: wall, label: Wall of the tube, value: 2, min: 1.5, max: 6, only: [1.5, 2, 2.6, 3.2, 4, 5], why: 'Under 2 mm is hard to weld without burning through.'}
+    - {id: kg, label: Holds in the middle, value: 150, min: 10, max: 2000, unit: kg, say: 'hold|carr|support', why: 'Two people will sit on it.'}
+  pieces:
+    - id: top
+      label: Top
+      make: cut
+      material: plywood
+      shapes: [{kind: box, size: [l, w, t], round: 8}]
+      at: [[0, 0, 'h - t', 0, 0, 0]]
+    - id: leg
+      label: Leg
+      make: saw
+      material: steel
+      shapes: [{kind: box, size: ['h - t', tube, tube]}, {do: cut, kind: box, size: ['h - t + 2', 'tube - 2 * wall', 'tube - 2 * wall'], at: [0, 0, wall]}]
+      at: [['l / 2 - 30', 'w / 2 - 30 - tube / 2', '(h - t) / 2', 0, -90, 0], ['30 + tube - l / 2', 'w / 2 - 30 - tube / 2', '(h - t) / 2', 0, -90, 0], ['l / 2 - 30', '30 + tube / 2 - w / 2', '(h - t) / 2', 0, -90, 0], ['30 + tube - l / 2', '30 + tube / 2 - w / 2', '(h - t) / 2', 0, -90, 0]]
+      note: Closed at the bottom with a plastic plug, so it stays dry and doesn't scratch the floor.
+    - id: long
+      label: Long rail
+      make: saw
+      material: steel
+      shapes: [{kind: box, size: ['l - 60 - 2 * tube', tube, tube]}, {do: cut, kind: box, size: ['l - 58 - 2 * tube', 'tube - 2 * wall', 'tube - 2 * wall'], at: [0, 0, wall]}]
+      at: [[0, 'w / 2 - 30 - tube / 2', 'h - t - tube', 0, 0, 0], [0, '30 + tube / 2 - w / 2', 'h - t - tube', 0, 0, 0]]
+      note: Drill three holes of 5 mm through it for the screws into the top.
+    - id: short
+      label: Short rail
+      make: saw
+      material: steel
+      shapes: [{kind: box, size: ['w - 60 - 2 * tube', tube, tube]}, {do: cut, kind: box, size: ['w - 58 - 2 * tube', 'tube - 2 * wall', 'tube - 2 * wall'], at: [0, 0, wall]}]
+      at: [['l / 2 - 30 - tube / 2', 0, 'h - t - tube', 0, 0, 90], ['30 + tube / 2 - l / 2', 0, 'h - t - tube', 0, 0, 90]]
+  loads:
+    - {kg: kg, label: A weight in the middle, how: span, piece: long, held: ['30 + tube - l / 2', 'w / 2 - 30 - tube / 2', 'h - t - tube / 2'], pulls: ['l / 2 - 30 - tube', 'w / 2 - 30 - tube / 2', 'h - t - tube / 2']}
+  buy:
+    - {name: 'Plastic plug for the end of the tube', n: 4}
+    - {name: 'Wood screw 4.5 mm, 15 mm longer than the tube', n: 6, why: Through the frame into the top}
+    - {name: 'Primer and paint for steel', why: Bare steel rusts}
+  care:
+    - The welds carry the whole load, and we don't check them. Weld all the way around each joint, or have a metal shop do it.
+    - Take the top off before you weld, and weld outside or with an extractor. Zinc on galvanized tube gives off poisonous smoke, so take plain steel.
+  steps:
+    - Tack the two long and the two short rails to the legs, upside down on a flat floor.
+    - Measure both diagonals. Pull until they are equal, then weld all joints around.
+    - Grind the welds, clean off the grease, and paint the frame.
+    - Push the plugs in and screw the top on from below.

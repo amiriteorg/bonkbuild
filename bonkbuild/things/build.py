@@ -9,14 +9,14 @@ from .. import proof
 from ..looks.kit import Pen, euler, on, rpy
 from ..schemas import Check, MadePart, Relaxation, RequirementsSpec, Shown, ShownPiece, ShownSize, VerifiedBuild
 from .circuit import look as look_at
-from .judge import FLOW, STUFF, Work, grams, usd, used, work
+from .judge import FLOW, METAL, STUFF, Work, grams, usd, used, work
 from .model import Piece, Size, Wish
 from .moves import Place
 from .ready import thing_of
 
 LOOK = {"white": "pla_white", "black": "satin", "gray": "grey", "metal": "alu", "glass": "glass", "green": "mask_green", "blue": "blue", "orange": "orange",
         "red": "red"}  # fmt: skip
-PROCESS = {"print": "3D print", "cut": "saw", "board": "circuit board"}
+PROCESS = {"print": "3D print", "cut": "saw", "saw": "saw", "board": "circuit board"}
 TRIES = 40  # how many changed things are judged to find what to change
 NEVER = "INFEASIBLE"
 UNTRIED = {
@@ -441,7 +441,15 @@ def steps(b: VerifiedBuild) -> list[dict[str, Any]]:
             out.append((f"Have the {p.label.lower()} made", f"{each}{size} mm. {p.note}", [p.id]))
         elif p.make == "buy":
             out.append((f"Get the {p.label.lower()}", f"{each}{p.note}", [p.id]))
-    if cut := [p for p in b.thing.pieces if p.make == "cut"]:
+    if sawn := [p for p in b.thing.pieces if p.make == "saw"]:
+        text = "The saw list is in the files. " + " ".join(f"{p.label}: {p.n} × {max(p.size):g} mm." for p in sawn)
+        text += " Take the burr off with a file. Metal shops saw it for you if you bring the list."
+        out.append(("Saw the metal to length", text + "".join(f" {p.label}: {p.note}" for p in sawn if p.note), [p.id for p in sawn]))
+    metal = {STUFF[k].name for k in METAL}
+    if plates := [p for p in b.thing.pieces if p.make == "cut" and p.material in metal]:
+        text = "Send the .dxf files to a laser cutter. " + " ".join(f"{p.label}: {p.n} × {p.size[2]:g} mm {p.material.lower()}." for p in plates)
+        out.append(("Have the metal plates cut", text + "".join(f" {p.label}: {p.note}" for p in plates if p.note), [p.id for p in plates]))
+    if cut := [p for p in b.thing.pieces if p.make == "cut" and p.material not in metal]:
         text = "The cutting plan is in the files. " + " ".join(f"{p.label}: {p.n} × {p.size[0]:g} × {p.size[1]:g} mm." for p in cut)
         out.append(("Cut the boards", text + "".join(f" {p.label}: {p.note}" for p in cut if p.note), [p.id for p in cut]))
     for line in thing_of(b.spec.object).steps:

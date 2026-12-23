@@ -90,10 +90,12 @@ class Piece(Strict):
 
     id: Id
     label: Word
-    make: Literal["print", "cut", "buy", "board"] = Field(
-        "print", description="cut: a flat board of wood, its thickness along z. buy: something from a shop, drawn as the room it takes. board: a circuit board"
+    make: Literal["print", "cut", "saw", "buy", "board"] = Field(
+        "print",
+        description="cut: a flat board of wood or plate of metal, its thickness along z. saw: a length of metal tube, bar or section. "
+        "buy: something from a shop, drawn as the room it takes. board: a circuit board",
     )
-    material: Literal["pla", "petg", "plywood", "pine"] = Field("pla", description="for print and cut")
+    material: Literal["pla", "petg", "plywood", "pine", "steel", "aluminium"] = Field("pla", description="for print, cut and saw")
     grams: Num | None = Field(None, description="buy, board: what one weighs")
     usd: Num | None = Field(None, description="buy, board: what one costs, roughly")
     wet_grams: Num | None = Field(None, description="buy, outside the hull of what dives: what one weighs under water. Below 0: it floats")
@@ -107,7 +109,7 @@ class Piece(Strict):
     apart: bool = Field(False, description="it belongs to the thing but isn't in or on it, such as a remote control, a charger or a tool")
     inside: Id | None = Field(None, description="the piece it has to stay within, such as the housing")
     note: Line = Field("", description="what to watch out for when making it, or what exactly to buy")
-    part: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,79}$")] | None = Field(None, description="buy: its id in the parts list")
+    part: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,79}$")] | None = Field(None, description="buy, saw: its id in the parts list")
     url: Annotated[str, Field(pattern=r"^https://[^\s<>\"']{4,300}$")] | None = Field(None, description="leave this out, the program fills it in")
 
 
