@@ -312,7 +312,6 @@ def wire(told: str, parts: str, facts: list[Source], model: Any, program: bool =
 def code(told: str, c: Circuit, model: Any) -> Program | None:
     """The program for the controller. It counts as compiled only when it was, on this computer."""
     from pydantic_ai import ModelRetry, RunContext
-    from pydantic_ai.exceptions import UnexpectedModelBehavior
 
     from . import program
     from .agents import _agent
@@ -338,7 +337,9 @@ def code(told: str, c: Circuit, model: Any) -> Program | None:
 
     try:
         return agent.run_sync(f"{told}\n\nThe circuit:\n{c.model_dump_json(exclude_defaults=True)}\n\npins.h:\n{pins_h(c)}").output
-    except UnexpectedModelBehavior:
+    except doing.Stopped:
+        raise
+    except RuntimeError:  # without a program the design still says what has to be built
         return last[-1] if last else None
 
 
@@ -472,7 +473,11 @@ def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source
         drawing = now.model_dump_json(exclude_defaults=True, exclude={"sources"})
         try:
             f = agent.run_sync("\n\n".join([*ask, f"Your drawing:\n{drawing}", f"The checks found this. Correct it:\n{says}"])).output
-        except UnexpectedModelBehavior:
+        except doing.Stopped:
+            raise
+        except RuntimeError as e:  # a plan's limit, a broken line or a useless answer. What is drawn already is worth more than nothing
+            if spec and not isinstance(e, UnexpectedModelBehavior):
+                spec.assumptions_made.append(f"The corrections ended early, so what still fails may have an easy answer. {e}")
             break
         now, bad = judged(fixed(now, f))
     if not best:

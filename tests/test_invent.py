@@ -6,7 +6,8 @@ pytest.importorskip("pydantic_ai")
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
-from bonkbuild import agents, invent, pipeline
+from bonkbuild import agents, doing, invent, pipeline
+from bonkbuild.schemas import RequirementsSpec
 from bonkbuild.things.model import Thing, Wish
 
 BOX = {
@@ -138,3 +139,35 @@ def test_a_correction_that_breaks_the_drawing_is_sent_back():
 
     thing = invent.draw("a box", Wish(), FunctionModel(reply)).drawn
     assert thing.sizes[0].value == 60 and len(thing.pieces) == 2 and "isn't valid any more" in seen[3]
+
+
+def test_a_model_that_gives_up_halfway_does_not_cost_the_drawing():
+    """A plan's limit, a broken line or an answer that takes too long. What is drawn already stays, and it says why it isn't finished."""
+    wide, spec = BOX | {"sizes": [BOX["sizes"][0] | {"value": 100, "min": 100}]}, RequirementsSpec(vehicle_type="object")
+    left: list = [wide]
+
+    def reply(messages, info):
+        if "cant" in info.output_tools[0].parameters_json_schema["properties"]:
+            return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"parts": []})])
+        if not left:
+            raise RuntimeError("Claude Code says: You've hit your weekly limit")
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, left.pop(0))])
+
+    thing = invent.draw("a box", Wish(), FunctionModel(reply), spec).drawn
+    assert thing.sizes[0].value == 100 and "weekly limit" in spec.assumptions_made[0]
+    with pytest.raises(RuntimeError, match="weekly limit"):  # nothing is drawn yet, so there is nothing to keep
+        invent.draw("a box", Wish(), FunctionModel(reply), spec)
+
+
+def test_stop_still_stops_a_correction():
+    left: list = [BOX | {"sizes": [BOX["sizes"][0] | {"value": 100, "min": 100}]}]
+
+    def reply(messages, info):
+        if "cant" in info.output_tools[0].parameters_json_schema["properties"]:
+            return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"parts": []})])
+        if not left:
+            raise doing.Stopped
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, left.pop(0))])
+
+    with pytest.raises(doing.Stopped):
+        invent.draw("a box", Wish(), FunctionModel(reply))
