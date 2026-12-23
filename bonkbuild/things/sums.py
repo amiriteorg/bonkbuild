@@ -18,6 +18,7 @@ CALLS: dict[str, Callable] = {
     "min": min, "max": max, "abs": abs, "ceil": math.ceil, "floor": math.floor, "round": round, "sqrt": math.sqrt,
     "sin": lambda a: math.sin(math.radians(a)), "cos": lambda a: math.cos(math.radians(a)), "tan": lambda a: math.tan(math.radians(a)),
     "atan": lambda a: math.degrees(math.atan(a)), "log10": math.log10,
+    "asin": lambda a: math.degrees(math.asin(a)), "acos": lambda a: math.degrees(math.acos(a)), "atan2": lambda y, x: math.degrees(math.atan2(y, x)),
 }  # fmt: skip
 
 
@@ -69,5 +70,9 @@ def _go(n: ast.AST, known: Mapping[str, float]) -> float:
     if isinstance(n, ast.IfExp):
         return _go(n.body if _go(n.test, known) else n.orelse, known)
     if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in CALLS and not n.keywords and 1 <= len(n.args) <= 8:
-        return CALLS[n.func.id](*(_go(a, known) for a in n.args))
+        args = [_go(a, known) for a in n.args]
+        try:
+            return CALLS[n.func.id](*args)
+        except ValueError as e:
+            raise ValueError(f"there is no {n.func.id} of {', '.join(f'{a:g}' for a in args)}") from e
     raise ValueError("a sum may use + - * / % ^, brackets, comparisons and " + ", ".join(CALLS))

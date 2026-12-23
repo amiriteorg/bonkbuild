@@ -13,7 +13,7 @@ from math import atan2, cos, degrees, hypot, radians, sin
 from typing import Any
 
 from ..schemas import Check, Status
-from . import kernel, ready, water
+from . import kernel, moves, ready, water
 from .draw import Draw, Made
 from .kernel import Poly, Tri
 from .model import Load, Thing, Wish
@@ -89,6 +89,7 @@ class Work:
     flats: dict[str, list[Poly]] = field(default_factory=dict)  # outline of each board
     placed: list[tuple[str, str, Tri]] = field(default_factory=list)  # piece, label, mesh in place
     clashes: list[Clash] = field(default_factory=list)
+    moves: list[moves.Motion] = field(default_factory=list)
 
 
 def _check(out: list[Check], id: str, group: str, label: str, status: Status, detail: str, **kw: Any) -> None:
@@ -161,6 +162,9 @@ def _judge(d: Draw, wish: Wish) -> Work:
     _printer(checks, k, made, wish)
     _boards(checks, made)
     clashes = _together(checks, k, placed)
+    motions = moves.moved(k, thing, known, made, {m.piece.id: grams(m, known) for m in made})
+    for i, q in enumerate(motions):
+        _moves(checks, i, q)
     beams = []
     for i, q in enumerate(thing.loads):
         if beam := _beam(d, q, made):
@@ -171,7 +175,7 @@ def _judge(d: Draw, wish: Wish) -> Work:
     for i, c in enumerate(thing.care):
         _check(checks, f"care_{i}", "mission", "Safety", "WARN", c)
 
-    out = Work(thing, known, made, checks, totals, beams, clashes=clashes)
+    out = Work(thing, known, made, checks, totals, beams, clashes=clashes, moves=motions)
     out.placed = [(m.piece.id, m.piece.label + (f" {i + 1}" if len(m.placed) > 1 else ""), t) for m, i, _, t in placed]
     for name, turn in (("front", (-90, 0, 0)), ("side", (-90, -90, 0)), ("top", (0, 0, 0))):
         out.views[name] = [(m.piece.id, k.shadow(k.put(s, turn, (0, 0, 0)) if any(turn) else s)) for m, _, s, _ in placed if not m.piece.apart]
@@ -367,6 +371,32 @@ def _together(out: list[Check], k: Any, placed: list) -> list[Clash]:
                        f"It sticks out by {far:.1f} mm towards {side}.", value=round(far, 1), limit=0, unit="mm")
     mid = [tuple((q[r] + q[r + 3]) / 2 for r in range(3)) for q in box]
     return [Clash(v, a.id, placed[i][1], b.id, placed[j][1], q, mid[i], mid[j]) for v, a, b, q, i, j in clash]
+
+
+def _moves(out: list[Check], i: int, m: moves.Motion) -> None:
+    unit = lambda v: f"{round(v) + 0}{m.unit}"  # noqa: E731
+    whole = f"from {unit(m.span[0])} to {unit(m.span[1])}"
+    if m.hit:
+        far, a, b, deep, q = m.hit
+        _check(out, f"move_{i}", "mechanical", f"Moves: {m.label}", "FAIL",
+               f"It goes {whole}. At {unit(far)}, {a} and {b.lower()} are in the same place, about {deep:.1f} mm deep, around x {(q[0] + q[3]) / 2:.0f}, "
+               f"y {(q[1] + q[4]) / 2:.0f}, z {(q[2] + q[5]) / 2:.0f}. That is so in {m.hits} of the {m.steps} places we looked at.",
+               value=round(deep, 2), limit=0, unit="mm")  # fmt: skip
+    elif m.skipped:
+        _check(out, f"move_{i}", "mechanical", f"Moves: {m.label}", "UNKNOWN", "Too many pieces are near each other for us to follow all of the way.")
+    else:
+        _check(out, f"move_{i}", "mechanical", f"Moves: {m.label}", "PASS",
+               f"It goes {whole} and nothing is in the way. We looked at {m.steps} places, up to {m.hop:.1f} mm apart.")
+    for n, (j, need, has) in enumerate(m.needs):
+        unit = "N" if j.how == "slide" else "N·m"
+        what = f"{m.label}, joint {n + 1}" if len(m.needs) > 1 else m.label
+        if has is None or need < 1e-4:
+            continue
+        ok = has >= need
+        _check(out, f"push_{i}_{n}", "mechanical", f"Strong enough: {what}", "PASS" if has >= need * moves.SPARE else "WARN" if ok else "FAIL",
+               f"It takes {_n(need)} {unit} to hold it at its worst place, and it has {_n(has)}."
+               + ("" if has >= need * moves.SPARE else " Friction and getting it going come on top, so plan for half as much again." if ok else ""),
+               value=round(has, 4), limit=round(need, 4), unit=unit)  # fmt: skip
 
 
 # ------------------------------------------------------------------------------------------- strength

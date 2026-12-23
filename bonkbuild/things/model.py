@@ -123,6 +123,30 @@ class Load(Strict):
     lever: Num | None = Field(None, description="arm on a wall: from those screws down to the lower edge")
 
 
+class Joint(Strict):
+    """Where some pieces turn or slide. Drawn where they are, they are at 0."""
+
+    pieces: Annotated[list[Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,23}(\.[1-9][0-9]?)?$")]], Field(min_length=1, max_length=24)] = Field(
+        description="ids of all pieces it carries, with what is fixed to them. `leg.2` is only the second copy"
+    )
+    how: Literal["turn", "slide"] = "turn"
+    axis: Spot = Field((0.0, 0.0, 1.0), description="turn: along the shaft, right-handed. slide: the way it goes")
+    at: Spot = Field((0.0, 0.0, 0.0), description="turn: a point on the shaft, in the finished thing")
+    by: Num = Field(description="degrees or mm at the end of the move. Or a sum with `way`, which goes from 0 to 1, such as `30 * sin(360 * way)`")
+    load: Num | None = Field(None, description="N·m or N it has to work against, besides the weight of its pieces: what it lifts, carries or pushes")
+    gives: Num | None = Field(None, description="N·m or N that its motor or spring has there, after the gears")
+
+
+class Move(Strict):
+    """Something it does when it is used: a lid that opens, a rudder, one step of a leg, gears that turn."""
+
+    label: Word
+    joints: Annotated[list[Joint], Field(min_length=1, max_length=16)] = Field(
+        description="everything that moves at the same time. A piece in several joints: its own joint first, then the one that carries it along"
+    )
+    loop: bool = Field(False, description="it goes round and starts again. False: there and back")
+
+
 class Buy(Strict):
     name: Word
     n: Num = 1.0
@@ -177,7 +201,7 @@ class Ask(Strict):
     id: Id
     words: Line = Field(description="copied from the goal, word for word")
     means: Line = Field("", description="what that means for the design, as something one can check")
-    by: Annotated[str, Field(max_length=60)] = Field("", description="what answers it: the label of a goal, or the id of a size, a piece or a device")
+    by: Annotated[str, Field(max_length=60)] = Field("", description="what answers it: the label of a goal or a move, or the id of a size, a piece or a device")
     how: Line = Field("", description="how, in one sentence. If it isn't met, why not")
     code: bool = Field(False, description="the program of the controller does it, or a part of it")
     unmet: bool = Field(False, description="this design doesn't do it")
@@ -297,6 +321,7 @@ class Thing(Strict):
     concept: Concept | None = Field(None, description="decide this first, before any size")
     sizes: Annotated[list[Size], Field(max_length=24)] = []
     pieces: Annotated[list[Piece], Field(min_length=1, max_length=40)]
+    moves: Annotated[list[Move], Field(max_length=6)] = Field([], description="everything that turns or slides when it is used")
     goals: Annotated[list[Goal], Field(max_length=16)] = []
     loads: Annotated[list[Load], Field(max_length=4)] = []
     open: Annotated[list[Open], Field(max_length=12)] = Field([], description="for something new: everything that isn't proven")
@@ -320,6 +345,10 @@ class Thing(Strict):
                 raise ValueError(f"two {what} are called {', '.join(sorted(twice))}")
         if bad := ({s.id for s in self.sizes} & ({*GIVEN, *WHOLE} | {*sums.CALLS})):
             raise ValueError(f"a size can't be called {', '.join(sorted(bad))}")
+        if self.moves and any(s.id == "way" for s in self.sizes):
+            raise ValueError("a size can't be called way, because moves use that")
+        if gone := {x.split(".")[0] for m in self.moves for j in m.joints for x in j.pieces} - {p.id for p in self.pieces}:
+            raise ValueError(f"`moves` names pieces that don't exist: {', '.join(sorted(gone))}")
         return self
 
     def numbers(self, own: dict[str, float] | None = None) -> dict[str, float]:

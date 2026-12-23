@@ -37,7 +37,7 @@ def _ways(w: Work, c: Clash) -> list[tuple[str, int, int, float]]:
     for id, copy, middle in ((c.a, c.copy_a, c.middle_a), (c.b, c.copy_b, c.middle_b)):
         p = kind[id]
         bought = p.make in ("buy", "board")
-        if p.step or p.n or LINED_UP.search(p.label):
+        if p.step or p.n or LINED_UP.search(p.label) or id in {x.split(".")[0] for q in w.thing.moves for j in q.joints for x in j.pieces}:
             continue
         for axis in range(3):
             wide = c.box[axis + 3] - c.box[axis]

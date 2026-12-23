@@ -6,11 +6,12 @@ from math import ceil, floor, log, log10
 from typing import Any
 
 from .. import proof
-from ..looks.kit import Pen, euler, rpy
+from ..looks.kit import Pen, euler, on, rpy
 from ..schemas import Check, MadePart, Relaxation, RequirementsSpec, Shown, ShownPiece, ShownSize, VerifiedBuild
 from .circuit import look as look_at
 from .judge import FLOW, STUFF, Work, grams, usd, used, work
 from .model import Piece, Size, Wish
+from .moves import Place
 from .ready import thing_of
 
 LOOK = {"white": "pla_white", "black": "satin", "gray": "grey", "metal": "alu", "glass": "glass", "green": "mask_green", "blue": "blue", "orange": "orange",
@@ -366,6 +367,7 @@ def scene(b: VerifiedBuild) -> dict[str, Any]:
     assert b.spec.object
     w, sc = work(b.spec.object), Scene()
     lift = _layers(w)
+    moves = [{"label": q.label, "loop": q.loop, "unit": q.unit, "far": [round(far, 1) for far, _ in q.shown], "items": {}} for q in w.moves]
     for m in w.made:
         p, v = m.piece, m.mesh[0]
         mid = [(max(q[i] for q in v) + min(q[i] for q in v)) / 2 for i in range(3)]  # drawn around its middle, so that taking it apart moves it the right way
@@ -378,8 +380,26 @@ def scene(b: VerifiedBuild) -> dict[str, Any]:
             sc.add(p.id, label, pen, at, euler(turn), key=p.id, src="" if p.make == "buy" else "made")
             if p.id in lift:
                 sc.items[-1]["lift"] = lift[p.id]
+            for q, out in zip(w.moves, moves, strict=True):
+                if (p.id, i) in q.shown[0][1]:
+                    out["items"][len(sc.items) - 1] = [_pose(now[p.id, i], mid) for _, now in q.shown]
     sc.view = [0.62, -0.72, 0.5]
-    return sc.out()
+    return sc.out() | ({"moves": moves} if moves else {})
+
+
+def _pose(p: Place, mid: list[float]) -> list[float]:
+    """Where the middle of a piece is, and how it is turned, as a quaternion x, y, z, w."""
+    (m, at), t = p, p[0][0][0] + p[0][1][1] + p[0][2][2]
+    if t > 0:
+        s = 2 * (t + 1) ** 0.5
+        q = [(m[2][1] - m[1][2]) / s, (m[0][2] - m[2][0]) / s, (m[1][0] - m[0][1]) / s, s / 4]
+    else:
+        i = max(range(3), key=lambda i: m[i][i])
+        j, k = (i + 1) % 3, (i + 2) % 3
+        s = 2 * max(0.0, 1 + m[i][i] - m[j][j] - m[k][k]) ** 0.5
+        q = [0.0, 0.0, 0.0, (m[k][j] - m[j][k]) / s]
+        q[i], q[j], q[k] = s / 4, (m[j][i] + m[i][j]) / s, (m[k][i] + m[i][k]) / s
+    return [round(a + b, 2) for a, b in zip(on(m, tuple(mid)), at, strict=True)] + [round(v, 5) for v in q]
 
 
 def _layers(w: Work) -> dict[str, float]:

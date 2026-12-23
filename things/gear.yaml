@@ -26,6 +26,12 @@ thing:
       n: 'z2 > 0'
       at: [[apart, 0, 0, 0, 0, '180 / max(8, z2) * (1 - z2 % 2)']]
       note: Print it with 100 % infill.
+  moves:
+    - label: Turning
+      loop: true
+      joints:
+        - {pieces: [gear], by: 360}
+        - {pieces: [mate], at: [apart, 0, 0], by: '-360 * z / max(8, z2)'}
   steps:
     - 'Drill the holes for the two shafts exactly as far apart as the table says.'
     - Put a drop of grease on the teeth and turn it by hand. A tight spot is a blob from the printer, so cut it off.
