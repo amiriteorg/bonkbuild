@@ -7,18 +7,21 @@ the shapes, and what is wrong goes back to it. If it still fails after that, the
 from __future__ import annotations
 
 import json
+import re
 import time
 from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
 
-from . import doing
+from . import doing, proof
 from .library import Item, get
 from .library.find import fits, kinds, rated
 from .library.scout import scout
+from .study import numbers, pins, study, together
 from .things import ready
+from .things.circuit import BOARDS, look, pins_h
 from .things.judge import work
-from .things.model import Thing, Wish
+from .things.model import Ask, Circuit, Program, Size, Source, Thing, Wish
 
 TRIES = 5
 ENOUGH = 720  # seconds. After that a drawing that isn't perfect is better than another try
@@ -29,8 +32,23 @@ class Need(BaseModel):
     why: str = Field("", max_length=300)
 
 
+class Topic(BaseModel):
+    """Something that decides whether a thing of this kind is any good, although nobody asked for it."""
+
+    what: str = Field(min_length=3, max_length=60)
+    means: str = Field(max_length=300)
+    question: str = Field(max_length=300)
+
+
 class Shopping(BaseModel):
+    asks: list[Ask] = Field([], max_length=24, description="only id, words and means")
+    topics: list[Topic] = Field([], max_length=8)
+    questions: list[str] = Field([], max_length=9)
     parts: list[Need] = Field([], max_length=14)
+    circuit: bool = False
+    program: bool = False
+    floats: bool = False
+    aim: str = Field("", max_length=200)
     cant: str = Field("", max_length=300)
 
 
@@ -38,6 +56,8 @@ class Refused(ValueError):
     """It shouldn't be built from this."""
 
 
+TINY = {"resistor", "capacitor", "inductor", "diode", "transistor", "fuse", "crystal", "chip", "mcu", "led", "cable"}  # nobody has to see where they are
+ON_BOARD = TINY | {"sensor", "connector", "switch", "sound"}
 HARDWARE = {"screw", "nut", "washer", "insert", "bearing", "ring", "oring", "resistor", "capacitor", "cable", "connector"}
 
 
@@ -128,14 +148,220 @@ def examples() -> str:
     return "\n\n".join(json.dumps(ready.get(id).thing.model_dump(mode="json", exclude_defaults=True), ensure_ascii=False) for id in ("phone", "wall_shelf"))
 
 
+# ------------------------------------------------------------------------------------------- what was asked
+
+
+def _squash(s: str) -> str:
+    return re.sub(r"[^a-z0-9.,]+", " ", s.lower()).strip(" .,")
+
+
+def asked(goal: str, asks: list[Ask]) -> list[Ask]:
+    """The user's requests. What the model made up is dropped, and every number it left out is put back with the words around it."""
+    said = _squash(goal)
+    out = [a for a in asks if a.words and _squash(a.words) in said]
+    have = " ".join(_squash(a.words) for a in out)
+    for part in re.split(r"[;\n]|,\s|\.\s|\.$|\band\b|\bthat\b|\bwith\b", goal):
+        for n in re.findall(r"\d+(?:[.,]\d+)?", part):
+            if not re.search(rf"(?<![\d.]){re.escape(n)}(?![\d.])", have) and _squash(part):
+                out.append(Ask(id="a0", words=part.strip()[:300]))
+                have += " " + _squash(part)
+    return [a.model_copy(update={"id": f"a{i}", "by": "", "how": "", "unmet": False}) for i, a in enumerate(out[:24], 1)]
+
+
+def expected(topics: list[Topic]) -> list[Ask]:
+    """What somebody who knows such things would look at. It is answered like a request, but shown apart from the user's own words."""
+    return [Ask(id=f"e{i}", words=t.what, means=t.means, expert=True) for i, t in enumerate(topics, 1)]
+
+
+def reasoned(thing: Thing, facts: list[Source]) -> list[str]:
+    """Why it is built like this: at least two ways, and what decided."""
+    if not (c := thing.concept):
+        return ["`concept` is missing. Weigh up at least two ways to build it that really differ, choose one and say what decided it."]
+    out = []
+    if c.chosen.lower() not in {o.name.lower() for o in c.options}:
+        out.append(f"`concept.chosen` is \"{c.chosen}\", which is none of its `options`.")
+    if gone := set(c.sources) - {f.id for f in facts}:
+        out.append(f"`concept` names facts that don't exist: {', '.join(sorted(gone))}.")
+    if facts and not c.sources:
+        out.append("`concept` names no fact in `sources`. Decide it from what was looked up.")
+    return out
+
+
+def answered(thing: Thing, asks: list[Ask], circuit: Circuit | None, first: bool = True) -> tuple[Thing, list[str]]:
+    """The requests in the user's words, each with what the drawing says answers it. Also says which have no answer."""
+    got, out, bad = {a.id: a for a in thing.asks}, [], []
+    things = {x.id for x in [*thing.sizes, *thing.pieces, *(circuit.devices if circuit else [])]}
+    goals = {g.label.lower() for g in thing.goals}
+    for a in asks:
+        x = got.get(a.id)
+        if not x or not (x.by or x.unmet or x.code):
+            out.append(a)
+            bad.append(f"Request `{a.id}`, \"{a.words}\", has no answer in `asks`.")
+            continue
+        out.append(a.model_copy(update={"by": x.by, "how": x.how, "unmet": x.unmet, "code": x.code}))
+        if x.unmet or x.code and not x.by:
+            continue
+        if x.by.lower() not in goals and x.by not in things and x.by != "open":
+            bad.append(f"Request `{a.id}`: `{x.by}` isn't the label of a goal or the id of a size, a piece or a device.")
+        elif first and re.search(r"\d", a.words) and x.by in {p.id for p in thing.pieces if p.make in ("print", "cut")}:
+            bad.append(f"Request `{a.id}`, \"{a.words}\", has a number. Answer it with a goal that works it out, not with a piece.")
+    return thing.model_copy(update={"asks": out}), bad
+
+
+def cited(thing: Thing, facts: list[Source]) -> tuple[Thing, list[str]]:
+    """The facts go into the drawing as they were found. A size that names one has to have its number."""
+    by, bad = {f.id: f for f in facts}, []
+    for s in [*thing.sizes, *thing.goals]:
+        if s.source and s.source not in by:
+            bad.append(f"There is no fact `{s.source}`. Leave `source` out where no fact is behind it.")
+        elif s.source and isinstance(s, Size) and isinstance(s.value, (int, float)) and s.value:
+            said = [float(n) for n in numbers(by[s.source].quote)]
+            if not any(abs(s.value - n * k) <= abs(s.value) * 0.02 for n in said for k in (1, 10, 100, 1000, 0.1, 0.01, 0.001, 25.4, 304.8)):
+                bad.append(f"`{s.id}` is {s.value:g} and names `{s.source}`, but that says: {by[s.source].quote}")
+    return thing.model_copy(update={"sources": facts}), bad
+
+
+def placed(thing: Thing, c: Circuit | None) -> list[str]:
+    """Every part of the circuit that takes room has to be in the drawing."""
+    if not c:
+        return []
+    ids, parts, board = {p.id for p in thing.pieces}, {p.part for p in thing.pieces if p.part}, any(p.make == "board" for p in thing.pieces)
+    out = []
+    for d in c.devices:
+        if d.id in ids or d.part and d.part in parts:
+            continue
+        i = get(d.part) if d.part else None
+        if not (i.kind in (ON_BOARD if board else TINY) if i else d.value or len(d.pins) <= 2):
+            out.append(d.label + f" (`{d.id}`)")
+    return [f"The circuit has {', '.join(out[:6])}. Draw {'them' if len(out) > 1 else 'it'}, with the same `part` or the same `id`."] if out else []
+
+
+# ----------------------------------------------------------------------------------------------- the steps
+
+
 def shop(goal: str, model: Any) -> Shopping:
+    from pydantic_ai.exceptions import UnexpectedModelBehavior
+
+    from .agents import Unusable, _agent
+
+    try:
+        return _agent("shop", Shopping, model).run_sync(f"The goal:\n{goal}").output
+    except UnexpectedModelBehavior as e:
+        raise Unusable("It didn't send a plan we can use. Try again, or say it in other words.") from e
+
+
+def _told(goal: str, asks: list[Ask], facts: list[Source]) -> str:
+    out = [f"The goal:\n{goal}"]
+    for title, expert in (("What was asked for", False), ("What decides whether such a thing is any good", True)):
+        if some := [a for a in asks if a.expert == expert]:
+            out.append(f"{title}:\n" + "\n".join(f'- `{a.id}`: "{a.words}"' + (f" ({a.means})" if a.means else "") for a in some))
+    if facts:
+        out.append("What was looked up. Code found every quote on its page:\n" + "\n".join(f'- `{f.id}`: {f.says} "{f.quote}" {f.url}' for f in facts))
+    return "\n\n".join(out)
+
+
+def wire(told: str, parts: str, facts: list[Source], model: Any) -> Circuit | None:
+    """The circuit, as good as it gets. None when nothing usable came back."""
+    from pydantic_ai import ModelRetry, RunContext
+    from pydantic_ai.exceptions import UnexpectedModelBehavior
+
+    from .agents import _agent
+    from .models import online
+
+    best: list[tuple[int, Circuit]] = []
+    boards = "\n".join(f"- `{id}`: {name}, {chip.volts:g} V signals" for id, (name, chip, _) in BOARDS.items())
+    agent = _agent("circuit", Circuit, model, boards, retries=TRIES)
+    known = {f.id for f in facts}
+
+    @agent.output_validator
+    def check(ctx: RunContext[None], c: Circuit) -> Circuit:
+        bad = [f"`{d.part}` isn't an id of the parts list. Copy one exactly, or leave `part` out." for d in c.devices if d.part and not get(d.part)]
+        bad += [f"There is no fact `{d.source}`." for d in c.devices if d.source and d.source not in known]
+        bad += look(c).wrong
+        if not bad and ctx.retry < 2 and online(model):
+            bad += pins(c, facts)
+        best.append((len(bad), c))
+        if bad and ctx.retry < ctx.max_retries:
+            doing.say(f"Correcting the circuit: {len(bad)} mistake{'s' * (len(bad) > 1)} found")
+            raise ModelRetry("The checks found this. Correct it and send the whole circuit again:\n" + "\n".join(f"- {b}" for b in bad[:12]))
+        return min(best, key=lambda x: x[0])[1]
+
+    try:
+        c = agent.run_sync(f"{told}\n\nParts from the list:\n\n{parts}").output
+    except UnexpectedModelBehavior:
+        c = min(best, key=lambda x: x[0])[1] if best else None
+    if c:  # nothing may point to a part or a fact that doesn't exist
+        fix = [d.model_copy(update={"part": d.part if d.part and get(d.part) else None, "source": d.source if d.source in known else None}) for d in c.devices]
+        c = c.model_copy(update={"devices": fix})
+    return c
+
+
+def code(told: str, c: Circuit, model: Any) -> Program | None:
+    """The program for the controller. It counts as compiled only when it was, on this computer."""
+    from pydantic_ai import ModelRetry, RunContext
+    from pydantic_ai.exceptions import UnexpectedModelBehavior
+
+    from . import program
     from .agents import _agent
 
-    return _agent("shop", Shopping, model).run_sync(f"The goal:\n{goal}").output
+    last: list[Program] = []
+    agent = _agent("program", Program, model, retries=TRIES)
+
+    @agent.output_validator
+    def check(ctx: RunContext[None], p: Program) -> Program:
+        if not (bad := program.wrong(c, p)):
+            try:
+                ok, said = program.compiled(c, p)
+                if ok:
+                    proof.put("program", program.files(c, p), said)
+                else:
+                    bad = [f"It doesn't compile for the {program.board_name(c)}:\n{said}"]
+            except RuntimeError:  # no compiler here, or no internet. The page then says that nobody compiled it
+                pass
+        last.append(p)
+        if bad and ctx.retry < ctx.max_retries:
+            raise ModelRetry("Correct this and send the whole program again:\n" + "\n".join(f"- {b}" for b in bad[:10]))
+        return p
+
+    try:
+        return agent.run_sync(f"{told}\n\nThe circuit:\n{c.model_dump_json(exclude_defaults=True)}\n\npins.h:\n{pins_h(c)}").output
+    except UnexpectedModelBehavior:
+        return last[-1] if last else None
 
 
 def draw(goal: str, wish: Wish, model: Any = None) -> Wish:
     """The wish with a drawing in it. Raises Refused when it shouldn't be built, RuntimeError when no usable drawing came back."""
+    doing.say("Reading your brief closely")
+    brief = shop(goal, model)
+    if brief.cant:
+        raise Refused(brief.cant)
+    asks, missing = [*asked(goal, brief.asks), *expected(brief.topics)], lacking(brief.parts)
+    questions = [*(t.question for t in brief.topics), *brief.questions]
+    what = [f"{len(questions)} questions"] * bool(questions) + [f"{len(missing)} parts our list doesn't have"] * bool(missing)
+    if what:
+        doing.say(f"Looking up {' and '.join(what)} on the web")
+    found, facts = together([lambda: scout(missing, model) if missing else [], lambda: study(goal, questions, model)])
+    told, parts = _told(goal, asks, facts), offer(brief.parts, found) or "Nothing has to be bought."
+    circuit = None
+    if brief.circuit:
+        doing.say(f"Designing the circuit, from {len(facts)} facts that were looked up" if facts else "Designing the circuit")
+        circuit = wire(told, parts, facts, model)
+    jobs = [lambda: _draw(told, wish, parts, asks, facts, circuit, brief, model)]
+    if circuit and circuit.controller and circuit.board in BOARDS and not look(circuit).wrong:
+        jobs.append(lambda: code(told, circuit, model))
+    doing.say("Drawing it, piece by piece" + (", and writing its program" if len(jobs) > 1 else ""))
+    thing, *more = together(jobs)
+    thing = thing.model_copy(update={"circuit": circuit, "program": more[0] if more else None, "sources": _used(thing, circuit, facts), "tuned": None})
+    return wish.model_copy(update={"drawn": thing, "ready": None, "own": {}})
+
+
+def _used(thing: Thing, c: Circuit | None, facts: list[Source]) -> list[Source]:
+    """The facts that something rests on come first. The others stay too: they were read, and the reader may want them."""
+    use = {s.source for s in [*thing.sizes, *thing.goals, *(c.devices if c else [])]} | set(thing.concept.sources if thing.concept else [])
+    return sorted(facts, key=lambda f: f.id not in use)
+
+
+def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source], circuit: Circuit | None, brief: Shopping, model: Any) -> Thing:
     from pydantic_ai import ModelRetry, RunContext
     from pydantic_ai.exceptions import UnexpectedModelBehavior
 
@@ -143,37 +369,50 @@ def draw(goal: str, wish: Wish, model: Any = None) -> Wish:
 
     best: list[tuple[int, Thing]] = []
     start = time.monotonic()
+    agent = _agent("draw", Thing, model, examples(), retries=TRIES)
+
+    @agent.output_validator
+    def check(ctx: RunContext[None], thing: Thing) -> Thing:
+        first = ctx.retry == 0
+        thing, bad = fill(thing.model_copy(update={"circuit": None, "program": None, "tuned": None}))
+        thing, more = answered(thing, asks, circuit, first)
+        thing, also = cited(thing, facts)
+        bad += more + also + placed(thing, circuit) + (reasoned(thing, facts) if first else [])
+        if brief.floats and not thing.water:
+            bad.append("It floats, so `water` can't be empty. Name the pieces of the hull and its speed.")
+        sums = wrong(thing, wish.model_copy(update={"drawn": thing, "ready": None}), first=first)
+        if sums and not any(b.startswith("It can't be drawn") for b in sums):  # a few numbers may be all it takes, and code finds those faster
+            better = repaired(thing, wish)
+            if better is not thing:
+                thing, sums = better, wrong(better, wish.model_copy(update={"drawn": better, "ready": None}), first=first)
+        bad += sums
+        if not any(b.startswith("It can't be drawn") for b in bad):
+            best.append((len(bad), thing))
+        if bad and ctx.retry < ctx.max_retries and not (best and time.monotonic() - start > ENOUGH):
+            doing.say(f"Drawing it again, because the checks found {len(bad)} mistake{'s' * (len(bad) > 1)}. Try {ctx.retry + 2} of {ctx.max_retries + 1}")
+            raise ModelRetry("The checks found this. Correct it and send the whole drawing again:\n" + "\n".join(f"- {b}" for b in bad[:12]))
+        if not best:
+            raise Unusable("It couldn't draw this so that the shapes work out. Say more about its size and what it must do, and try again.")
+        return min(best, key=lambda x: x[0])[1]
+
+    bed = " × ".join(f"{v:g}" for v in wish.printer_mm)
+    ask = [told, f"The user's printer: {bed} mm.", f"Parts from the list:\n\n{parts}"]
+    if brief.aim:
+        ask.append(f"Proposal for `aim`: {brief.aim}")
+    if circuit:
+        ask.append(f"The circuit:\n{circuit.model_dump_json(exclude_defaults=True)}")
     try:
-        doing.say("Listing the parts it needs")
-        list_ = shop(goal, model)
-        if list_.cant:
-            raise Refused(list_.cant)
-        missing = lacking(list_.parts)
-        if missing:
-            doing.say(f"Searching the web for {len(missing)} part{'s' * (len(missing) > 1)} our list doesn't have")
-        found = scout(missing, model) if missing else []
-        agent = _agent("draw", Thing, model, examples(), retries=TRIES)
-
-        @agent.output_validator
-        def check(ctx: RunContext[None], thing: Thing) -> Thing:
-            thing, bad = fill(thing)
-            bad += wrong(thing, wish.model_copy(update={"drawn": thing, "ready": None}), first=ctx.retry == 0)
-            if not any(b.startswith("It can't be drawn") for b in bad):
-                best.append((len(bad), thing))
-            if bad and ctx.retry < ctx.max_retries and not (best and time.monotonic() - start > ENOUGH):
-                doing.say(f"Drawing it again, because the checks found {len(bad)} mistake{'s' * (len(bad) > 1)}. Try {ctx.retry + 2} of {ctx.max_retries + 1}")
-                raise ModelRetry("The checks found this. Correct it and send the whole drawing again:\n" + "\n".join(f"- {b}" for b in bad[:12]))
-            if not best:
-                raise Unusable("It couldn't draw this so that the shapes work out. Say more about its size and what it must do, and try again.")
-            return min(best, key=lambda x: x[0])[1]
-
-        bed = " × ".join(f"{v:g}" for v in wish.printer_mm)
-        parts = offer(list_.parts, found) or "Nothing has to be bought."
-        doing.say("Drawing it, piece by piece")
-        thing = agent.run_sync(f"The goal:\n{goal}\n\nThe user's printer: {bed} mm.\n\nParts from the list:\n\n{parts}").output
+        return agent.run_sync("\n\n".join(ask)).output
     except UnexpectedModelBehavior as e:
         if not best:
             raise Unusable("It didn't send a drawing we can use. Try again, or say it in other words.") from e
-        thing = min(best, key=lambda x: x[0])[1]
-    return wish.model_copy(update={"drawn": thing, "ready": None, "own": {}})
+        return min(best, key=lambda x: x[0])[1]
 
+
+def repaired(thing: Thing, wish: Wish) -> Thing:
+    from .schemas import RequirementsSpec
+    from .things.tune import tune
+
+    spec = RequirementsSpec(vehicle_type="object", object=wish.model_copy(update={"drawn": thing, "ready": None, "own": {}}))
+    then = tune(spec, 15, repair=True)
+    return thing if then is spec or not then.object or then.object.drawn == thing else then.object.drawn  # type: ignore[return-value]

@@ -94,8 +94,8 @@ def test_nothing_usable_is_said():
 
 
 def test_what_the_list_lacks_is_looked_for_but_not_screws():
-    needs = [invent.Need(search="flux capacitor 1.21 GW"), invent.Need(search="M3x12 screw"), invent.Need(search="time machine core")]
-    assert [s.split(".")[0] for s in invent.lacking(needs)] == ["time machine core"]
+    needs = [invent.Need(search="flux capacitor 1.21 GW"), invent.Need(search="M3x12 screw"), invent.Need(search="unobtainium warp core")]
+    assert [s.split(".")[0] for s in invent.lacking(needs)] == ["unobtainium warp core"]
     text = invent.offer(needs[1:])
     assert "`iso" in text and "Nothing in the list." in text
 

@@ -17,7 +17,23 @@ Bought parts:
 - Pick what fits the job and the other parts: voltage, torque, current, plug, shaft. Say in `note` why this one.
 - If the list has nothing that fits, leave `part` out, give your best estimate for size, `grams` and `usd`, and say in `note` what to look for. It will be marked as an estimate.
 - Screws, nuts and other small things go into `buy`. Draw holes for them: `kind: screw` makes a clear hole with room for the head.
-- A circuit board of your own is `make: board`: its outline and thickness, and boxes for tall parts on it. The circuit itself is designed afterwards, say in `note` what is on it.
+- A circuit board of your own is `make: board`: its outline and thickness, and boxes for tall parts on it. Say in `note` what is on it.
+
+What was asked for, and what was looked up:
+- You get the user's requests with their ids. Put every one of them into `asks`, with the same `id` and `words`. `by` names what answers it: the `label` of one of your goals, or the `id` of a size, a piece or a device of the circuit. `how` says how. If only an experiment can answer it, `by` is `open` and it is one of the open questions. `code: true` when the program does it. If this design doesn't do it, `unmet: true`, and `how` says why. Don't hide that.
+- Some entries are not from the user but from people who know such things. Answer them in `asks` in the same way. They decide whether the thing is any good, so give each a goal with a sum wherever a number is possible.
+- `concept` comes first, before any size: 2 to 4 ways to build it that really differ, such as another hull form, another drive or another material. `good` and `bad` have numbers, from the facts or from your own sums. `chosen` is the name of one, `why` says what decided it for this brief, and `sources` lists the facts that did.
+- You also get facts with their source. Design from them: take their numbers, their proportions and their rules instead of your own guess. Put the id of the fact into `source` of the size or the goal that rests on it, and take the number as it is there. Where you go against a fact, say why in `why`.
+- If you get a circuit, it is settled. Every device in it needs a place: draw it as a piece with the same `part`, or with the same `id` as the device. Small chips, resistors and the like sit on a `board` piece, so say in its `note` which ones. Leave `circuit` and `program` out of your answer.
+- `tune: true` for every size that only engineering decides: walls, ribs, floors, spacings, ratios, lengths of a lever. Give it a real `min` and `max`, and a plain number as value. Code tries many values and keeps the best one, so the goals and loads have to say everything that matters. Sizes the user gave, and sizes that decide about comfort or looks, stay as they are, without `tune`.
+- `aim` says what a better design has less or more of. You get a proposal for it.
+
+What floats on water:
+- Fill in `water`: `hull` lists every piece that keeps water out, with the deck and hatches, and `speed` is the speed it has to reach in m/s, in still water. `stands` is false.
+- Code then puts the drawn hull into water and works out how deep it sits, whether it stays upright and level, and its drag. Use its results in goals: `all_draft`, `all_deck` (what stays above the water) and `all_gm` in mm, `all_drag` in N at `speed`. Power for the motor is `all_drag * speed` divided by what propeller, shaft and motor lose together: often only 0.2 to 0.35 of the electric power reaches the water with small propellers. Never guess the draft or the drag.
+- Along its length 3 to 7 times as long as wide is usual. Up to 0.4 × √(9.81 × length in m) m/s a slim round hull with a fine bow needs the least power. Faster than that it needs a flat stern to plane on.
+- Batteries and motors belong low and near the middle of the length. Move the battery until it floats level.
+- Draw a hull that looks and moves like one: `hull` around thin sections, or an outline that is pulled up, with a pointed bow. Not a box.
 
 What it must do:
 - Every number the user gave becomes a `goal` with a sum that works it out from the sizes: hours from capacity and power, speed from rpm and wheel, thickness from the layers. `why` says how it was worked out and what was left out. Never write the wanted number itself as the result. If the goal can't be reached, let it fail and say what the best is. Honest numbers matter more than a passed check.

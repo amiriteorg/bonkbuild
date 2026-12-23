@@ -268,6 +268,10 @@ def intake(goal: str, model: Any = None) -> RequirementsSpec:
         from .things.model import Wish
 
         spec.object = draw(goal, plain.object.model_copy(update={"ready": None, "own": {}}) if plain.object else Wish(), model)
+        from .things.tune import tune
+
+        doing.say("Looking for better sizes")
+        spec = tune(spec, say=doing.say)
     return spec
 
 
