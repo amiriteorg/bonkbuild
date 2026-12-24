@@ -55,6 +55,23 @@ def test_bought_parts_get_their_numbers_from_the_list():
     assert "isn't an id" in bad[0]
 
 
+def test_a_drawing_that_comes_by_twice_says_everything_once():
+    """A lake boat went through here five times, and its steps said twice that a size is an estimate."""
+    own = {"id": "motor", "label": "Motor", "make": "buy", "shapes": [{"kind": "cylinder", "d": 28, "h": 45}], "grams": 130, "usd": 30, "note": "Run it slowly."}
+    once, _ = invent.fill(Thing.model_validate(BOX | {"pieces": [*BOX["pieces"], own]}))
+    twice, _ = invent.fill(once)
+    assert [p.note for p in twice.pieces] == [p.note for p in once.pieces]
+    assert once.pieces[2].note.startswith("Run it slowly. Its numbers are an estimate") and once.pieces[1].note.count("estimate") == 1
+
+
+def test_a_propeller_for_the_air_stays_out_of_the_water():
+    prop = {"id": "prop", "label": "Propeller", "make": "buy", "part": "gemfan_1608_3b", "shapes": [{"kind": "cylinder", "d": 40, "h": 10}], "grams": 1, "usd": 3}
+    wet = BOX | {"pieces": [BOX["pieces"][0], prop], "water": {"hull": [BOX["pieces"][0]["id"]]}}
+    thing, bad = invent.fill(Thing.model_validate(wet))
+    assert "made for air" in bad[0] and thing.pieces[1].part is None and thing.pieces[1].url is None
+    assert not invent.fill(Thing.model_validate(wet | {"water": None}))[1]
+
+
 def test_a_part_drawn_in_the_wrong_size_is_found():
     small = BOX | {"pieces": [BOX["pieces"][0], BOX["pieces"][1] | {"shapes": [{"kind": "cylinder", "d": 12, "h": 4}]}]}
     thing, _ = invent.fill(Thing.model_validate(small))

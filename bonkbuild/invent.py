@@ -122,7 +122,7 @@ def fill(thing: Thing) -> tuple[Thing, list[str]]:
         if p.make == "saw" and (i := get(p.part) if p.part else None) and i.kind == "profile":
             url = i.url if i.url.startswith("https://") else None
             meter = round(i.usd * 1000 / i.size_mm[0], 2) if i.usd is not None and i.size_mm else None
-            out.append(p.model_copy(update={"url": url, "usd": meter, "note": _join(f"{re.sub(r', [0-9.]+ m$', '', i.name)}.", p.note)}))
+            out.append(p.model_copy(update={"url": url, "usd": meter, "note": _note(p.note, f"{re.sub(r', [0-9.]+ m$', '', i.name)}.")}))
             continue
         if p.make not in ("buy", "board"):
             if p.make == "saw" and p.part:
@@ -132,14 +132,18 @@ def fill(thing: Thing) -> tuple[Thing, list[str]]:
         i = get(p.part) if p.part else None
         if p.part and not i:
             bad.append(f"`{p.part}` isn't an id of the parts list. Copy one exactly, or leave `part` out.")
+        if i and i.kind == "propeller" and thing.water and p.id not in {r.piece for r in (thing.air.rotors if thing.air else [])}:
+            bad.append(f"`{p.id}` turns under water, but {i.name} is made for air. Take a propeller for boats with a bore that fits its shaft, and leave "
+                       "`part` out if the list has none.")  # fmt: skip
+            i = None
         if not i:
             say = "Its numbers are an estimate, so check them against the data sheet of what you buy." if p.make == "buy" else ""
-            out.append(p.model_copy(update={"part": None, "url": None, "note": _join(p.note, say)}))
+            out.append(p.model_copy(update={"part": None, "url": None, "note": _note(p.note, after=say)}))
             continue
         guess = [w for w, v in (("size", i.size_mm), ("weight", i.grams), ("price", i.usd)) if v is None]
         say = f"The {' and '.join(guess)} {'is' if len(guess) == 1 else 'are'} an estimate." if guess else ""
         out.append(p.model_copy(update={
-            "url": i.url if i.url.startswith("https://") else None, "note": _join(f"{i.name}.", p.note, say),
+            "url": i.url if i.url.startswith("https://") else None, "note": _note(p.note, f"{i.name}.", say),
             "grams": i.grams if i.grams is not None else p.grams, "usd": i.usd if i.usd is not None else p.usd,
             "wet_grams": next((g for what, g, _ in amounts(i.specs.get("Weight in water", "")) if what == "g"), p.wet_grams),
         }))  # fmt: skip
@@ -202,8 +206,15 @@ def _geared(motor: Item | None, volts: float | None) -> dict[str, float]:
     return out if "rpm" in out and "nm" in out else {}
 
 
-def _join(*text: str) -> str:
-    return " ".join(dict.fromkeys(t.strip() for t in text if t.strip()))[:400]
+GUESSED = re.compile(r"\s*(?:Its numbers are an estimate, so check them against the data sheet of what you buy|"
+                     r"The (?:(?:size|weight|price)(?: and )?)+ (?:is|are) an estimate)\.")  # fmt: skip
+
+
+def _note(note: str, name: str = "", after: str = "") -> str:
+    """The note with what code adds around it, once, however often a drawing comes through here."""
+    note = GUESSED.sub("", note)
+    note = note.replace(name, "") if name else note
+    return " ".join(t for t in (name, " ".join(note.split()), after) if t)[:400]
 
 
 def _metal(i: Item, material: str) -> float:

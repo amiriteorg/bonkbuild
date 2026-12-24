@@ -99,6 +99,13 @@ def test_ready_things_work_at_their_smallest_and_largest(id):
                 assert b.checks or "can't be drawn" in b.summary
 
 
+def test_only_the_first_word_of_a_label_gets_small():
+    from bonkbuild.things.build import _low
+
+    assert [_low(x) for x in ("5 V buck regulator", "Fuse 40 A", "GPS and compass", "Marine ESC 60 A (V3)", "Main plate")] == [
+        "5 V buck regulator", "fuse 40 A", "GPS and compass", "marine ESC 60 A (V3)", "main plate"]
+
+
 def test_every_size_of_a_ready_thing_changes_something():
     """A number on the page that does nothing is a lie."""
     for id in ALL:

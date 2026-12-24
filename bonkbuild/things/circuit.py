@@ -168,6 +168,10 @@ def _v(lo: float, hi: float) -> str:
     return f"{lo:g} V" if abs(hi - lo) < 0.01 else f"{lo:g} to {hi:g} V"
 
 
+def _a(now: float, most: float) -> str:
+    return f"{now / 1000:.3g} of {most / 1000:.3g} A" if most >= 10_000 else f"{now:.0f} of {most:.0f} mA"
+
+
 def _supply(c: Circuit, out: Look) -> None:
     rails = _rails(c, out.nets)
     grounds = [r for r in rails if any(n.ground for n in r)]
@@ -237,9 +241,10 @@ def _supply(c: Circuit, out: Look) -> None:
             amps_ok = False
             out.say(f"amps_{rail[0].wire.id}", "Current", "FAIL", f"With everything running, {name} needs {now:.0f} mA. {who} gives {most:.0f} mA.")
         else:
-            rows.append(f"{who}: {now:.0f} of {most:.0f} mA")
+            rows.append(f"{who}: {_a(now, most)}")
             if now > most * 0.8:
-                out.say(f"near_{rail[0].wire.id}", "Current", "WARN", f"{name} needs up to {now:.0f} of the {most:.0f} mA that {who} gives. That is close.")
+                near = _a(now, most).replace(" of ", " of the ")
+                out.say(f"near_{rail[0].wire.id}", "Current", "WARN", f"{name} needs up to {near} that {who} gives. That is close.")
     if volts_ok and fed:
         out.say("volts", "Voltages", "PASS", f"All {fed} supply pins get what they take.")
     if amps_ok and rows:

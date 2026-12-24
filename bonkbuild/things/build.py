@@ -567,8 +567,9 @@ def steps(b: VerifiedBuild) -> list[dict[str, Any]]:
 
 
 def _low(label: str) -> str:
-    """As it stands inside a sentence. GPS stays GPS."""
-    return " ".join(w if any(c.isupper() for c in w[1:]) else w.lower() for w in label.split(" "))
+    """As it stands inside a sentence. GPS stays GPS, and 5 V stays 5 V."""
+    first, _, rest = label.partition(" ")
+    return label if any(c.isupper() for c in first[1:]) or len(first) < 2 else f"{first.lower()} {rest}".strip()
 
 
 def _hours(h: float) -> str:

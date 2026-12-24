@@ -89,6 +89,12 @@ def changed(**kw):
     return circuit.look(Circuit.model_validate(c))
 
 
+def test_large_currents_are_said_in_amps():
+    from bonkbuild.things.circuit import _a
+
+    assert _a(63631, 225000) == "63.6 of 225 A" and _a(760, 1000) == "760 of 1000 mA"
+
+
 def test_a_circuit_that_works():
     r = changed()
     assert r.wrong == [], r.wrong
