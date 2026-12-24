@@ -295,3 +295,24 @@ def test_words_that_the_sums_contradict_come_back():
     back = {"label": "Rights itself", "value": "all_back", "at_least": 180, "unit": "°"}
     w = invent.work(Wish(drawn=Thing.model_validate({"name": "Boat", "pieces": pieces, "water": {"hull": ["hull"]}, "goals": [back], "stands": False})))
     assert next(c for c in w.checks if c.id == "goal_0").status == "FAIL"
+
+
+def test_words_with_an_old_size_come_back():
+    """A cart stood on "six 180 mm wheels" in its text, and on wheels of 200 mm in its drawing."""
+    def says(about, **more):
+        size = {"id": "wd", "label": "Wheel diameter", "value": 200, "min": 150, "max": 220}
+        piece = {"id": "wheel", "label": "Wheel", "shapes": [{"kind": "cylinder", "d": "wd", "h": 40}]}
+        t = Thing.model_validate({"name": "Cart", "about": about, "sizes": [size], "pieces": [piece], "stands": False} | more)
+        return invent.untrue(t, invent.work(Wish(drawn=t)))
+
+    assert "says 180 mm wheels" in says("A frame on six 180 mm wheels.")[0]
+    assert not says("A frame on six 200 mm wheels, 40 mm wide, for a door of 800 mm width.")
+
+
+def test_a_size_that_was_given_is_not_close():
+    goal = {"label": "Carries", "value": "kg", "at_least": 15, "unit": "kg"}
+    t = Thing.model_validate(BOX | {"sizes": [*BOX.get("sizes", []), {"id": "kg", "label": "Load", "value": 15, "min": 1, "max": 40, "unit": "kg"}], "goals": [goal]})
+    c = next(c for c in invent.work(Wish(drawn=t)).checks if c.id == "goal_0")
+    assert c.status == "PASS" and "never exact" not in c.detail
+    t = t.model_copy(update={"goals": [t.goals[0].model_copy(update={"value": "kg * 1.01"})]})
+    assert next(c for c in invent.work(Wish(drawn=t)).checks if c.id == "goal_0").status == "WARN"

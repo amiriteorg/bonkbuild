@@ -114,3 +114,22 @@ def test_what_cannot_be_worked_out():
         look({k: v for k, v in rover().items() if k != "ground"})
     with pytest.raises(ValidationError):
         Ground.model_validate({"wheels": []})
+
+
+def test_what_it_carries_counts():
+    """A model drew a cart for 15 kg of firewood, and its climb was worked out for the empty cart."""
+    empty, loaded = look(rover(slope=8, load=0)), look(rover(slope=8, load=4, on="plate", high=50))
+    assert loaded[1]["pulls"].detail.startswith("Rolling it and its load, together 5.19 kg over a hard floor takes about 0.76 N.")
+    assert loaded[0].totals["fast"] < empty[0].totals["fast"] and loaded[0].totals["drive"] > empty[0].totals["drive"]
+    assert loaded[1]["slope"].detail.startswith("With its load it gets up")
+    assert loaded[0].totals["grams"] == empty[0].totals["grams"]  # it is no part of the thing
+    with pytest.raises(ValueError, match="has to name the piece"):
+        look(rover(load=4))
+
+
+def test_a_source_can_know_the_ground_better():
+    assert cart(floor="grass", grip=0.7).steepest[0] > cart(floor="grass").steepest[0] and cart(floor="grass", roll=0.2).drag() == pytest.approx(0.2 * 5 * 9.81)
+    slips = {"floor": "grass", "slope": 20, "wheels": [{"piece": "wheel", "volts": 12, "rpm": 200, "nm": 3}, {"piece": "caster"}]}
+    assert "a grip of 0.2" in look(rover(**slips, grip=0.2))[1]["slope"].detail
+    with pytest.raises(ValueError, match="are shares"):
+        look(rover(grip=35))

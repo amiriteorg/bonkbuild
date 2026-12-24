@@ -393,6 +393,11 @@ class Ground(Strict):
     slope: Num | None = Field(None, description="degrees it has to climb. A ramp for wheelchairs has 5, a steep street 9")
     floor: Literal["hard", "carpet", "packed", "grass", "gravel", "sand"] = Field("hard", description="the worst it has to drive on. packed: firm earth")
     pull: Num | None = Field(None, description="N it drags or pushes besides its own weight")
+    load: Num | None = Field(None, description="kg it carries on top of its own weight. 0 when it carries nothing")
+    on: Id | None = Field(None, description="the piece the load lies on")
+    high: Num = Field(0.0, description="mm from the top of that piece up to the middle of the load")
+    grip: Num | None = Field(None, description="share of their load that wheels like these can push with on this floor, from a fact. Else code takes its own")
+    roll: Num | None = Field(None, description="share of the weight that rolling these wheels takes on this floor, from a fact. Else code takes its own")
     steers: bool = Field(False, description="wheels turn to steer it, or it has wheels with rollers. False: the wheels of one side run faster")
 
 

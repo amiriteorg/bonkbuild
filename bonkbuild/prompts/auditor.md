@@ -11,7 +11,7 @@ Write Markdown, in this order:
 Rules:
 - Use only numbers that appear in the JSON, written as they appear there. Do not round, add, convert or recalculate. A program compares every number you write with the JSON and throws the text away if one is missing.
 - Never change or invent a price, weight, voltage, pin, address or thrust figure.
-- If `status` is INFEASIBLE, say which requirements clash and present the entries in `relaxations` as the smallest changes that work. Do not think up others.
+- If `status` is INFEASIBLE, say which requirements clash and present the entries in `relaxations` as the smallest changes that work. Do not think up others. If there are none, don't mention that.
 - Do not repeat the parts table or the wiring list. The page shows them already.
 - The reader has never seen the JSON. Don't mention it or the names of its fields.
 - Write plainly. No marketing.

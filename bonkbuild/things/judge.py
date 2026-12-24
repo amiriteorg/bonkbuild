@@ -182,7 +182,7 @@ def _judge(d: Draw, wish: Wish) -> Work:
     if thing.heat:
         totals |= _warms(checks, d, body)
     for i, g in enumerate(thing.goals):
-        _goal(checks, i, g, known | {f"all_{q}": v for q, v in totals.items()}, yours(thing, g))
+        _goal(checks, i, g, known | {f"all_{q}": v for q, v in totals.items()}, yours(thing, g), g.value in {s.id for s in thing.sizes if not s.result})
     placed = [(m, i, s, k.tris(s)) for m in made for i, (s, _) in enumerate(m.placed)]
     _whole(checks, k, made)
     _printer(checks, k, made, wish)
@@ -226,14 +226,15 @@ def _named(words: str, g: Any) -> bool:
     return any(isinstance(x, (int, float)) and x in said for x in (g.at_least, g.at_most))
 
 
-def _goal(out: list[Check], i: int, g: Any, known: dict[str, float], asked: bool = True) -> None:
+def _goal(out: list[Check], i: int, g: Any, known: dict[str, float], asked: bool = True, given: bool = False) -> None:
+    """`given`: it is a size that somebody set, not a sum that can be a little off."""
     v = value(g.value, known)
     least, most = (None if x is None else value(x, known) for x in (g.at_least, g.at_most))
     ok = (least is None or v >= least * 0.999) and (most is None or v <= most * 1.001)
     if not ok and g.target:
         text = f"{_n(v)}{f' {g.unit}' if g.unit else ''}. Our own target was {_n(most if least is None else least)}. {g.why}".strip()
         return _check(out, f"goal_{i}", "mission", g.label, "WARN", text, value=round(v, 3), unit=g.unit)
-    near = ok and (least is not None and v < least * 1.1 or most is not None and v > most * 0.95)
+    near = ok and not given and (least is not None and v < least * 1.1 or most is not None and v > most * 0.95)
     limit = least if least is not None and v < least else most if most is not None else least
     want = " and ".join(x for x in (least is not None and f"at least {_n(least)}", most is not None and f"at most {_n(most)}") if x)
     unit, want = f" {g.unit}" if g.unit else "", f"{'you want' if asked else 'it should be'} {want}"
@@ -244,6 +245,15 @@ def _goal(out: list[Check], i: int, g: Any, known: dict[str, float], asked: bool
 
 def _n(v: float) -> str:
     return f"{v:,.0f}" if abs(v) >= 100 else f"{v:.3g}"
+
+
+def _near(v: float) -> str:
+    """Two digits, and 190 instead of 1.9e+02."""
+    return f"{float(f'{v:.2g}'):g}"
+
+
+def _kg(g: float) -> str:
+    return f"{g / 1000:.3g} kg" if g >= 1000 else f"{g:.0f} g"
 
 
 def _whole(out: list[Check], k: Any, made: list[Made]) -> None:
@@ -814,7 +824,7 @@ def _floats(out: list[Check], d: Draw, made: list[Made]) -> water.Float | None:
         limit = (f"A hull this long runs easily up to {own:.1f} m/s. Beyond that it climbs its own bow wave and needs far more power." if fast
                  else f"A hull with a waterline of {f.long:.0f} mm runs easily up to {own:.1f} m/s.")  # fmt: skip
         _check(out, "speed", "physics", f"Goes {v:.2g} m/s", "WARN" if fast else "PASS",
-               f"The water holds it back with about {push:.2g} N, so {push * v:.2g} W have to reach the water. {limit} "
+               f"The water holds it back with about {_near(push)} N, so {_near(push * v)} W have to reach the water. {limit} "
                "On hulls that others measured, this sum was mostly within 25 %. A blunt one needs more.",
                value=round(v, 2), limit=round(own, 2), unit="m/s")
     return f
@@ -889,7 +899,7 @@ def _dives(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:
         front = _area(k.shadow(k.put(k.join([s for m in made for s, _ in m.placed]), (0, -90, 0), (0, 0, 0))))
         push = 0.5 * rho * 1e6 * v * v * front * 1e-6
         _check(out, "speed", "physics", f"Goes {v:.2g} m/s", "PASS",
-               f"Along x the water holds it back with about {push:.2g} N, so {push * v:.2g} W have to reach the water. "
+               f"Along x the water holds it back with about {_near(push)} N, so {_near(push * v)} W have to reach the water. "
                "We count it as a blunt block, and a cable isn't in it.",
                value=round(v, 2), unit="m/s")  # fmt: skip
     return {"gm": over, "back": 180.0 if over > 0 else 0.0, "drag": push, "lift": lift}
@@ -1063,7 +1073,7 @@ def _soars(out: list[Check], d: Draw, p: air.Plane, ahead: list, low: tuple[floa
     watts, most = sum(q[1].needs(each, v)[0] for q in ahead), sum(q[1].full(v)[0] for q in ahead)
     climb = 100 * (most - push) / p.newton
     _check(out, "climbs", "physics", "Climbs", "PASS" if climb >= 15 else "WARN" if climb > 3 else "FAIL",
-           f"The air holds it back with about {push:.2g} N, and at full power its propellers push with {most:.2g} N at that speed. "
+           f"The air holds it back with about {_near(push)} N, and at full power its propellers push with {_near(most)} N at that speed. "
            + (f"What is left makes it climb {climb:.0f} m on 100 m." if climb > 0 else "It can't keep that speed.")
            + ("" if climb >= 15 else " Give it a stronger motor, a propeller with more pitch, or less weight."),
            value=round(climb), limit=15, unit="m")  # fmt: skip
@@ -1099,7 +1109,18 @@ def _drives(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:
     if not any(w.motor for w in wheels):
         raise ValueError("nothing in `ground` drives it: at least one of its wheels needs a motor")
     total, mid = sum(grams(m, known) * len(m.placed) for m in made), _middle(made, known, k)
-    cart = ground.Cart(wheels, total / 1000 * ground.G, (mid[0], mid[1], mid[2] - all_low), a.floor, get(a.pull) or 0.0)
+    load = max(0.0, (get(a.load) or 0.0) * 1000)
+    if load:
+        b = [k.bounds(s) for m in made if m.piece.id == a.on for s, _ in m.placed]
+        if not b:
+            raise ValueError("`ground.on` has to name the piece that the load lies on")
+        at = ((min(q[0] for q in b) + max(q[3] for q in b)) / 2, (min(q[1] for q in b) + max(q[4] for q in b)) / 2, max(q[5] for q in b) + (get(a.high) or 0.0))
+        mid = tuple((m * total + p * load) / (total + load) for m, p in zip(mid, at, strict=True))
+        total += load
+    grip, roll = get(a.grip), get(a.roll)
+    if grip is not None and not 0.05 <= grip <= 1.2 or roll is not None and not 0.002 <= roll <= 0.6:
+        raise ValueError("`grip` and `roll` in `ground` are shares, such as 0.4 and 0.1")
+    cart = ground.Cart(wheels, total / 1000 * ground.G, (mid[0], mid[1], mid[2] - all_low), a.floor, get(a.pull) or 0.0, roll, grip)
     floor = {"hard": "a hard floor", "carpet": "carpet", "packed": "firm earth"}.get(a.floor, a.floor)
 
     up, what = max(high)
@@ -1127,7 +1148,8 @@ def _drives(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:
                value=round(fast, 2), limit=round(v, 2), unit="m/s")  # fmt: skip
     ok = flat <= ground.STEADY
     _check(out, "pulls", "physics", "Motors on the flat", "PASS" if ok else "WARN" if flat <= 0.4 else "FAIL",
-           f"Rolling its {total:.0f} g over {floor} takes about {cart.drag():.2g} N. That is {100 * flat:.0f} % of what stops its motors. "
+           f"Rolling {'it and its load, together' if load else 'its'} {_kg(total)} over {floor} takes about {_near(cart.drag())} N. "
+           f"That is {100 * flat:.0f} % of what stops its motors. "
            + ("Up to 25 % they can do for hours." if ok else "Above 25 % they get hot. Take stronger ones, more gears or smaller wheels."),
            value=round(100 * flat), limit=25, unit="%")  # fmt: skip
     steep, why = cart.steepest
@@ -1137,7 +1159,8 @@ def _drives(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:
         more = {"motors": " Take stronger motors, more gears or smaller wheels.", "grip": " Drive more of its wheels, or put more weight on the driven ones.",
                 "tips": " Put its weight lower or further forward."}.get(why, "")  # fmt: skip
         _check(out, "slope", "physics", f"Climbs {slope:.3g}°", "PASS" if steep >= 1.15 * slope else "WARN" if steep >= slope else "FAIL",
-               f"It gets up {steep:.0f}°, {100 * tan(radians(steep)):.0f} m on 100 m. {stop}" + ("" if steep >= 1.15 * slope else more),
+               f"{'With its load it' if load else 'It'} gets up {steep:.0f}°, {100 * tan(radians(steep)):.0f} m on 100 m. {stop}"
+               + (f" Its wheels are counted with a grip of {cart.rubber:g}." if why == "grip" else "") + ("" if steep >= 1.15 * slope else more),
                value=round(steep, 1), limit=round(slope, 1), unit="°")  # fmt: skip
     drives = [w for w in wheels if w.motor]
     if not a.steers and len(wheels) > 2:
@@ -1152,7 +1175,7 @@ def _drives(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:
     pace = min(v, fast) if v else 0.7 * fast
     watts = cart.watts(pace)
     _check(out, "driving", "physics", "Power to drive", "PASS",
-           f"About {watts:.2g} W from the battery at {pace:.2g} m/s on {floor}, without the electronics. Turns, bumps and starts cost more.",
+           f"About {_near(watts)} W from the battery at {pace:.2g} m/s on {floor}, without the electronics. Turns, bumps and starts cost more.",
            value=round(watts, 2), unit="W")  # fmt: skip
     return {"drive": watts, "fast": fast, "climb": steep}
 
@@ -1181,7 +1204,7 @@ def _warms(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:
     box = heat.Box(area, (min(size[0], size[1]) + size[2]) / 1000, min(0.02, solid / (2 * top + 2 * sum(sides))), heat.LEADS[stuff] if stuff else None,
                    top * heat.TAKES.get(look or "", 0.7))  # fmt: skip
     warm, wall = box.inside(watts, around, h.sun)
-    where = f"With {watts:.2g} W in it, on a day of {around:.0f} °C{' in the sun' if h.sun else ''}"
+    where = f"With {_near(watts)} W in it, on a day of {around:.0f} °C{' in the sun' if h.sun else ''}"
     vents = "" if h.sealed else " Its openings make it cooler than that, and how much isn't worked out."
     more = " Make it larger, use less power, open it below and above, or lead the heat out through metal."
     _check(out, "warm", "physics", "Warmth inside", "PASS" if warm <= most - 5 else "WARN" if warm <= most or not h.sealed else "FAIL",

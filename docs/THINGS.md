@@ -184,7 +184,11 @@ A drawing names what it stands on, which of those wheels have a motor, how fast 
 | Rolling on hard floors: 1.5 % of the weight | [solid rubber wheels of 125 mm](https://doi.org/10.1142/S1758825121501167): 0.9 to 1.4 %. [Wheelchair wheels](https://www.resna.org/sites/default/files/conference/2018/wheelchair_seating/Dickey.html): 0.8 and 1.5 % | |
 | On carpet 4.5 %, on firm earth 5 %, for a wheel of 125 mm | the same wheelchair wheels of about 60 cm: up to 2 and 2.3 %. A small wheel sinks in deeper, so we count one over the root of its size | |
 
-Grass (10 %), gravel (10 %) and sand (25 %), how well rubber grips, and that a motor can do a quarter of what stops it for hours and half of it on a slope are our own figures. Wet leaves and mud aren't in it. Neither are kerbs, holes, braking, how it behaves in a fast curve, and whether it finds its way.
+| On grass 16 % for a wheel of 125 mm, 7.6 % for one of 550 mm | [tires of ATVs on a pasture](https://doi.org/10.1017/dsd.2020.75), 467 to 655 mm: 4.9 to 9 % in short grass, 7.3 % in the middle. That smaller wheels need more follows the same root | |
+
+What it carries counts in all of that, when the drawing says how many kilograms lie on which piece. A design can bring its own figures for grip and rolling from a source, and then those count.
+
+Gravel (10 %) and sand (25 %), how well rubber grips, and that a motor can do a quarter of what stops it for hours and half of it on a slope are our own figures. Wet leaves and mud aren't in it. Neither are kerbs, holes, braking, how it behaves in a fast curve, and whether it finds its way.
 
 ### Warmth in a housing
 

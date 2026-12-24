@@ -292,6 +292,12 @@ def untrue(thing: Thing, w: Work) -> list[str]:
             said = [float(n) for n in re.findall(r"(\d+(?:\.\d+)?) ?W\b(?! ?/)", text)] if re.search(r"\b(?:heat|warm)", about, re.I) else []
             if said and not any(abs(n - watts) <= 0.06 * watts for n in said):
                 out.append(f"{name} counts with {said[0]:g} W of heat, but `heat` has {watts:g} W. Use the number that is right in both places.")
+    known = [*w.numbers.values(), *(x for m in w.made for x in m.size)]
+    for name, _, text in [("`about`", "", thing.about), *((f"Request `{a.id}`", "", a.how) for a in thing.asks)]:
+        for n, what in re.findall(r"\b(\d+(?:\.\d+)?) mm ([a-z]{4,})", text):  # "six 180 mm wheels", drawn with 200 mm
+            size = next((s for s in thing.sizes if s.unit == "mm" and not s.hide and s.label.lower().startswith(what.removesuffix("s"))), None)
+            if size and not any(abs(float(n) - x) <= 0.01 * x + 0.05 for x in known):
+                out.append(f"{name} says {n} mm {what}, and nothing in the drawing has that size. {size.label} is {w.numbers[size.id]:g} mm. Say how it is.")
     return out
 
 
@@ -692,6 +698,8 @@ def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source
             bad.append("It flies, so `air` can't be empty. Fill in its `rotors`, its `wings` if it has any, and the `speed` it flies at with them.")
         if brief.drives and not thing.ground:
             bad.append("It drives, so `ground` can't be empty. Name its wheels and their motors, the `speed` and `slope` it has to manage, and the `floor`.")
+        elif thing.ground and thing.ground.load is None and thing.loads:
+            bad.append("`ground.load` is empty, so slope, speed and power count without what it carries. Give the kg and the piece they lie `on`, or 0.")
         if first and circuit and not thing.heat and any(p.inside for p in thing.pieces):
             bad.append("There are electronics in a housing, so fill in `heat`: the pieces of the housing and the watts that turn into heat in it.")
         if first and thing.sizes and not any(s.tune for s in thing.sizes):

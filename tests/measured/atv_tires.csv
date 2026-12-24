@@ -1,0 +1,11 @@
+# Rolling resistance of ATV tires, towed over a dairy farm, as a share of the load. Table 2, on firm ground. Speeds in km/h.
+# From: T. C. Petterson and S. D. Gooch, Rolling resistance of ATV tyres in agriculture, DESIGN 2020, https://doi.org/10.1017/dsd.2020.75
+# size in inches, diameter in mm, short grass (10 to 70 mm), long grass (200 to 250 mm), hard packed laneway
+name,mm,short_10,short_20,long_10,long_20,laneway_20
+19x7R8,467,0.09,0.10,0.09,0.12,0.09
+22x11R8,520,0.06,0.08,0.06,0.09,0.06
+23x8R11,565,0.08,0.08,0.07,0.09,0.048
+24x10R11,578,0.049,0.07,0.05,0.08,0.035
+25x8R12,618,0.06,0.07,0.06,0.09,0.04
+25x13R9,622,0.083,0.09,0.08,0.11,0.07
+27x9R14,655,0.09,0.10,0.09,0.11,0.09

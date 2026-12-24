@@ -121,3 +121,9 @@ def test_we_load_nothing_with_more_than_two_fifths_of_what_broke_it():
     for r in csv.DictReader(lines):
         assert r["mpa"] in r["quote"] and r["url"].startswith("https://doi.org/")
         assert getattr(STUFF[r["material"]], r["way"]) <= 0.4 * float(r["mpa"]), r
+
+
+def test_wheels_on_grass():
+    """Tires of 467 to 655 mm, towed over a pasture. Seven of them, so all have to fit."""
+    ratios = [ground.Cart([ground.Wheel((0, 0), r["mm"])], 100, (0, 0, 0), "grass").drag() / 100 / r["short_10"] for r in rows("atv_tires.csv")]
+    assert sorted(ratios)[3] == pytest.approx(1, abs=0.1) and min(ratios) > 0.75 and max(ratios) < 1.6, ratios

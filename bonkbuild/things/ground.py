@@ -2,7 +2,8 @@
 
 Rolling: on hard floors a solid rubber wheel of 125 mm took 0.9 to 1.4 % of its load (https://doi.org/10.1142/S1758825121501167). Wheels of 60 cm took 1.5 %
 on tiles, 2 % on carpet and 2.3 % on packed dirt (Dickey et al., RESNA 2018). What a wheel sinks into holds a small one back more, so there it goes
-with one over the root of its size. Grass, gravel and sand are our own figures.
+with one over the root of its size. On a pasture seven tires of 467 to 655 mm took 4.9 to 9 % in short grass at 10 km/h, 7.3 % in the middle
+(https://doi.org/10.1017/dsd.2020.75). That is 16 % for a wheel of 125 mm. Gravel and sand are our own figures.
 Motors: a straight line from running free to standing still. On 202 gearmotors that Pololu measured, that gives their speed under load within 5 %,
 and their current up to 20 % too high.
 """
@@ -18,7 +19,7 @@ FLOORS = {  # share of the weight that rolling takes, grip of rubber, mm of room
     "hard": (0.015, 0.6, 3.0),
     "carpet": (0.045, 0.6, 8.0),
     "packed": (0.05, 0.5, 15.0),
-    "grass": (0.10, 0.4, 35.0),
+    "grass": (0.16, 0.4, 35.0),
     "gravel": (0.10, 0.4, 30.0),
     "sand": (0.25, 0.3, 30.0),
 }
@@ -62,6 +63,8 @@ class Cart:
     mid: tuple[float, float, float]  # mm, where its weight pulls, measured from the ground
     floor: str = "hard"
     pull: float = 0.0  # N it drags behind it
+    roll: float | None = None  # where a source has better numbers than FLOORS, for these wheels
+    grip: float | None = None
 
     def loads(self, slope: float = 0.0) -> list[float]:
         """N on each wheel, on springs that are all alike. x points uphill. Below 0 a wheel lifts off."""
@@ -82,8 +85,10 @@ class Cart:
 
     def drag(self, slope: float = 0.0) -> float:
         """N that hold it back."""
-        roll = FLOORS[self.floor][0]
-        each = (max(0.0, q) * roll * (1 if self.floor == "hard" else (SMALL / w.d) ** 0.5) for q, w in zip(self.loads(slope), self.wheels, strict=True))
+        def takes(d: float) -> float:
+            return self.roll if self.roll is not None else FLOORS[self.floor][0] * (1 if self.floor == "hard" else (SMALL / d) ** 0.5)
+
+        each = (max(0.0, q) * takes(w.d) for q, w in zip(self.loads(slope), self.wheels, strict=True))
         return sum(each) + self.newton * sin(radians(slope)) + self.pull
 
     @property
@@ -99,9 +104,13 @@ class Cart:
         """Of the torque that stops the motors, what they need."""
         return self.drag(slope) / (self.push or 1e-9)
 
+    @property
+    def rubber(self) -> float:
+        return FLOORS[self.floor][1] if self.grip is None else self.grip
+
     def grips(self, slope: float) -> float:
         """N the driven wheels can push before they slip."""
-        return FLOORS[self.floor][1] * sum(max(0.0, q) for q, w in zip(self.loads(slope), self.wheels, strict=True) if w.motor)
+        return self.rubber * sum(max(0.0, q) for q, w in zip(self.loads(slope), self.wheels, strict=True) if w.motor)
 
     @property
     def steepest(self) -> tuple[float, str]:
@@ -132,6 +141,6 @@ class Cart:
         drives = [w for w in self.wheels if w.motor]
         n = len(self.wheels)
         x, y = (sum(w.at[i] for w in self.wheels) / n for i in (0, 1))
-        slide = sum(FLOORS[self.floor][1] * max(0.0, q) * abs(w.at[0] - x) for q, w in zip(self.loads(), self.wheels, strict=True) if w.motor)
+        slide = sum(self.rubber * max(0.0, q) * abs(w.at[0] - x) for q, w in zip(self.loads(), self.wheels, strict=True) if w.motor)
         gives = sum(w.push * abs(w.at[1] - y) for w in drives)
         return (slide / (gives or 1e-9)) + self.share()
