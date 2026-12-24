@@ -7,14 +7,14 @@ distance) and a shape that resists it. The worst slice decides. That is beam the
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from itertools import combinations
 from math import atan2, cos, degrees, hypot, inf, radians, sin, tan
 from typing import Any
 
 from ..schemas import Check, Status
-from . import air, ground, heat, joins, kernel, moves, posts, ready, water
+from . import air, deep, ground, heat, joins, kernel, moves, posts, ready, water
 from .draw import Draw, Made
 from .kernel import Poly, Tri
 from .model import Join, Load, Thing, Wish
@@ -119,7 +119,7 @@ def grams(m: Made, known: dict[str, float]) -> float:
 def used(m: Made) -> float:
     """mm³ of material that goes in."""
     v = kernel.volume(m.mesh)[0]
-    if m.piece.make != "print":
+    if m.piece.make != "print" or m.full:
         return v
     skin = min(v, kernel.area(m.mesh) * WALL)
     return skin + (v - skin) * FILL
@@ -152,6 +152,9 @@ def _judge(d: Draw, wish: Wish) -> Work:
     made = d.all()
     if not made:
         raise ValueError("nothing is left of it")
+    if thing.water and thing.water.depth is not None:  # a hollow in its walls would let the water crush them
+        for m in made:
+            m.full = m.piece.make == "print" and m.piece.id in thing.water.hull
     body = [m for m in made if not m.piece.apart]
     if not body:
         raise ValueError("every piece is `apart`, so nothing is left of the thing itself")
@@ -812,7 +815,7 @@ def _dives(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:
     assert w and w.depth is not None
     if gone := set(w.hull) - {p.id for p in d.thing.pieces}:
         raise ValueError(f"`water` names no piece that exists: {', '.join(sorted(gone))}")
-    rho, deep = water.SALT if w.salt else water.FRESH, value(w.depth, known)
+    rho, down = water.SALT if w.salt else water.FRESH, value(w.depth, known)
     total, low = sum(grams(m, known) * len(m.placed) for m in made), _middle(made, known, k)
     h = water.dive(k, k.join([s for m in made if m.piece.id in w.hull for s, _ in m.placed]))
     if not h:
@@ -862,13 +865,14 @@ def _dives(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:
                                       "so move something heavy the other way: "
                                       f"{max(1, total / 4):.0f} g by {4 * abs(off[i]):.0f} mm."),
                value=round(lean, 1), limit=5 if lean < 20 else 20, unit="°")  # fmt: skip
-    bar = rho * 1e6 * 9.81 * deep / 1e5
+    bar = rho * 1e6 * 9.81 * down / 1e5
     plastic = any(m.piece.id in w.hull and m.piece.make == "print" for m in made)
-    _check(out, "pressure", "physics", f"Pressure at {_n(deep)} m", "WARN",
+    _check(out, "pressure", "physics", f"Pressure at {_n(down)} m", "WARN",
            f"The water presses with {bar:.2g} bar more than the air inside, {bar * 1.02:.2g} kg on every cm². "
-           "Nothing here checks whether its walls and seals take that. "
+           "Nothing here checks whether its seals and its joints take that. "
            + ("Printed walls also let water through unless they are solid and coated. " if plastic else "")
            + "Lower it empty on a line, to one and a half times that depth, before anything electric goes in.", value=round(bar, 2), unit="bar")
+    _walls(out, d, made, down, bar / 10)
     push = 0.0
     if w.speed is not None and (v := value(w.speed, known)) > 0:
         front = _area(k.shadow(k.put(k.join([s for m in made for s, _ in m.placed]), (0, -90, 0), (0, 0, 0))))
@@ -878,6 +882,57 @@ def _dives(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:
                "We count it as a blunt block, and a cable isn't in it.",
                value=round(v, 2), unit="m/s")  # fmt: skip
     return {"gm": over, "drag": push, "lift": lift}
+
+
+def _walls(out: list[Check], d: Draw, made: list[Made], down: float, mpa: float) -> None:
+    """Whether the walls take the pressure: worked out for what is made here, and what its maker says for what is bought."""
+    w, known, k = d.thing.water, d.known, d.k
+    assert w
+    hull = [m for m in made if m.piece.id in w.hull]
+    if bought := [m for m in hull if m.piece.make in ("buy", "board")]:
+        said = {m.piece.label: value(m.piece.rated, known) for m in bought if m.piece.rated is not None}
+        no = list(dict.fromkeys(m.piece.label for m in bought if m.piece.label not in said))
+        low = min(said, key=lambda x: said[x], default="")
+        text = f"The {low} is made for {_n(said[low])} m" + (", and the others you buy for at least as much." if len(said) > 1 else ".") if low else ""
+        if low and said[low] < down:
+            text += " That is less than it dives. Take a stronger one."
+        elif low and said[low] < 1.25 * down:
+            text += " That leaves almost nothing over. Take a stronger one, or stay higher."
+        if no:
+            text += f" Nothing says how deep the {' and the '.join(no[:4])} may go. Look for a depth rating before you buy {'them' if len(no) > 1 else 'it'}."
+        _check(out, "rated", "physics", "Bought parts of its hull", "FAIL" if low and said[low] < down else "WARN" if no or said[low] < 1.25 * down else "PASS",
+               text.strip(), value=round(said[low], 1) if low else None, limit=round(1.25 * down, 1), unit="m")  # fmt: skip
+    solids = [(m, s) for m in hull for s, _ in m.placed]
+    worst = None
+    for one in deep.walls(k, [s for _, s in solids]):
+        ours = [solids[i][0] for i in one.pieces if solids[i][0].piece.make not in ("buy", "board")]
+        if not ours or len(ours) < len(one.pieces) or one.thick <= 0:
+            continue
+        for m in ours:
+            stuff = STUFF[m.piece.material]
+            breaks = stuff.along * (2.0 if m.piece.material in METAL else 2.5)  # what we allow is far below where it gives way
+            if worst is None or one.holds(stuff.stiff, breaks) < worst[0]:
+                worst = one.holds(stuff.stiff, breaks), one, m, stuff, breaks
+    if worst is None:
+        return
+    holds, one, m, stuff, breaks = worst
+    far, name = down * holds / mpa, m.piece.label
+    how = {
+        "tube": f"The {name} caves in at about {_n(round(far))} m: {_n(one.wide)} mm wide, {one.thick:.1f} mm thick and {_n(one.long)} mm from end to end.",
+        "dome": f"The {name} caves in at about {_n(round(far))} m: a dome {one.thick:.1f} mm thick, curved like a ball of {_n(2 * one.wide)} mm.",
+        "lid": f"The {name} breaks at about {_n(round(far))} m: a flat lid {one.thick:.1f} mm thick over {_n(one.wide)} mm.",
+        "side": f"The {name} breaks at about {_n(round(far))} m: a flat side of {_n(one.wide)} × {_n(one.long)} mm, {one.thick:.1f} mm thick.",
+    }[one.what]
+    if far < deep.SPARE * down:
+        thick = one.thick
+        while thick < one.wide / 3 and replace(one, thick=thick).holds(stuff.stiff, breaks) < deep.SPARE * mpa:
+            thick *= 1.02
+        how += f" We want {deep.SPARE:g} times as deep as it goes. {thick:.1f} mm would do"
+        how += ", and a round tube takes far more than a box." if one.what == "side" else "."
+    if m.piece.make == "print":
+        how += " That is for solid plastic, so print it with 100 % infill."
+    _check(out, "walls", "physics", f"Walls at {_n(down)} m", "PASS" if far >= deep.SPARE * down else "WARN" if far >= 1.5 * down else "FAIL", how,
+           value=round(far, 1), limit=round(deep.SPARE * down, 1), unit="m")
 
 
 def _flies(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:

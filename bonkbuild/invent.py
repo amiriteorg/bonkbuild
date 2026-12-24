@@ -146,6 +146,7 @@ def fill(thing: Thing) -> tuple[Thing, list[str]]:
             "url": i.url if i.url.startswith("https://") else None, "note": _note(p.note, f"{i.name}.", say),
             "grams": i.grams if i.grams is not None else p.grams, "usd": i.usd if i.usd is not None else p.usd,
             "wet_grams": next((g for what, g, _ in amounts(i.specs.get("Weight in water", "")) if what == "g"), p.wet_grams),
+            "rated": next((g / 1000 for what, g, _ in amounts(i.specs.get("Depth rating", "")) if what == "mm"), p.rated),
         }))  # fmt: skip
     parts = {p.id: get(p.part) for p in out if p.part}
     if air := thing.air:

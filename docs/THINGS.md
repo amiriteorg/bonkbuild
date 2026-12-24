@@ -112,9 +112,17 @@ Code puts the drawn hull into water, slice by slice, until it pushes away as muc
 
 Water gets into a hollow through any opening wider than 12 mm that is under water. Smaller ones count as sealed around a shaft or a cable.
 
-For what dives, all of it goes under. Then it says how much it rises or sinks, whether its lift sits above its weight, how level it hangs, and how hard the water presses. It doesn't check whether walls and seals take that pressure. What a thruster or a lamp weighs under water has to come from its data sheet. Without it, the page says so.
+For what dives, all of it goes under. Then it says how much it rises or sinks, whether its lift sits above its weight, how level it hangs, and how hard the water presses. What a thruster or a lamp weighs under water has to come from its data sheet. Without it, the page says so.
 
 For a plain box these agree with the sums on paper, which a test compares. Wind, waves, planing, the drag of rudder and shaft, and water that gets in through a seal are not in it.
+
+### Walls under water
+
+A tube under water caves in long before its material breaks. How early depends on how long, wide and thin it is. Code finds the largest dry room of the hull and works out what its walls, domes and lids hold, with the sums of [Kirkland and Bett](https://www.osti.gov/servlets/purl/1897867) from Oak Ridge, who compared them with more than 500 tests. We ask for 2.5 times the depth, and below 1.5 times it counts as failed.
+
+We compared our code with 87 tubes of steel and brass that [A. P. Carman](https://archive.org/details/collapseofshortt00carmrich) crushed in 1917. It said 4 % too much for the one in the middle, and for eight of ten it was between 24 % too little and 39 % too much. The worst was 90 % too much, for a very thin tube. Three tubes [printed from resin](https://doi.org/10.24294/jpse.v7i1.4070) held 8 to 53 % more than we work out. No printed tube with visible layers, such as yours, was among them.
+
+Printed walls count as solid, so print them with 100 % infill. For a part you buy, the depth its maker states counts, and the page says if there is none. Seals, joints, holes, scratches and months under water aren't in it, so lower it empty first.
 
 ### Things that fly
 

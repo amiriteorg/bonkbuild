@@ -25,6 +25,7 @@ class Made:
     solid: Any
     mesh: Tri
     placed: list[tuple[Any, tuple[float, ...]]] = field(default_factory=list)  # solid in place, and x, y, z, turn
+    full: bool = False  # printed without a hollow inside
 
     @property
     def size(self) -> tuple[float, float, float]:

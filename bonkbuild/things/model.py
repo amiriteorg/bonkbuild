@@ -99,6 +99,7 @@ class Piece(Strict):
     grams: Num | None = Field(None, description="buy, board: what one weighs")
     usd: Num | None = Field(None, description="buy, board: what one costs, roughly. The program fills in what a meter of a sawn piece costs")
     wet_grams: Num | None = Field(None, description="buy, outside the hull of what dives: what one weighs under water. Below 0: it floats")
+    rated: Num | None = Field(None, description="buy, in the hull of what dives: how many m deep its maker says it may go")
     look: Literal["white", "black", "gray", "metal", "glass", "green", "blue", "orange", "red"] | None = None
     shapes: Annotated[list[Shape], Field(min_length=1, max_length=60)]
     at: Annotated[list[tuple[Num, Num, Num, Num, Num, Num]], Field(min_length=1, max_length=40)] = Field(
