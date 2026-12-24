@@ -34,6 +34,7 @@ On the page it is behind "Parts". The step that draws new things picks from it, 
 | `springs` | Springs to press, pull and turn, with stiffness and the most they take, from [Lee Spring](https://www.leespring.com). About 1,300, taken evenly from thousands. Their weight is worked out from the wire, and they have no price here | every month |
 | `magnets` | Neodymium and ferrite magnets and pot magnets with the weight they hold, from [supermagnete](https://www.supermagnete.de) | every month |
 | `cells` | Single 18650, 21700, LiFePO4, NiMH and button cells with capacity and the most current, from [NKON](https://www.nkon.nl) | every month |
+| `bluerobotics` | What goes under water: watertight tubes, domes and end caps with the depth they are made for, thrusters with their thrust and their weight in water, lights, cable glands, tethers, leak and depth sensors, floats and ballast, from [Blue Robotics](https://bluerobotics.com) | every month |
 | `carbon` | Tubes, rods, strips and box sections of carbon fibre, from [Easy Composites](https://www.easycomposites.eu) | every month |
 | `solar` | Small solar panels for outdoors, from [Voltaic Systems](https://voltaicsystems.com) | every month |
 | `profiles` | Steel tubes, beams, channels and angles up to 200 mm, and T-slot and V-slot extrusions, from the tables of [BOLTS](https://github.com/boltsparts/boltsparts) (LGPL-2.1). One entry is one meter. Weights are worked out from the section and agree with the standards | every week |

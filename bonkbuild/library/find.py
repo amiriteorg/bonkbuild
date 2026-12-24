@@ -29,6 +29,7 @@ ALIKE = {
     "profile": r"profiles?",
     "stepper": r"stepper(?: motors?)?",
     "linear": r"linear|motion",
+    "cable": r"cables?|wires?",
     **dict.fromkeys(TWO, r"(?!)"),  # two things in one kind: an amplifier is no speaker
 }
 NOT_PLAIN = r"slot|\bt[ -]?nut|square|wing|\bcap\b|spring|flange|thin|plate|lock"
@@ -259,7 +260,7 @@ def _meets(i: Item, what: str, how: str, a: float, b: float, alone: bool = False
     ]
     if what == "mm" and i.size_mm:
         said += [("size", what, v, v) for v in i.size_mm]
-    if named := [s for s in said if re.search(NAMES.get(what, "."), s[0], re.I)]:
+    if named := [s for s in said if re.search(NAMES.get(what, ""), s[0], re.I)]:
         said = named
     if alone and what == "mm" and i.kind == "bearing" and (bore := [s for s in said if re.search(r"bore|internal|inner", s[0], re.I)]):
         said = bore  # a bearing of 8 mm fits a shaft of 8 mm
@@ -316,6 +317,8 @@ def rated(q: str, kind: str | None = None, limit: int = 20, only: Iterable[str] 
             fit *= 0.35 if m is None else 0.02 + 0.98 * m
         if i.kind == "nut" and re.search(NOT_PLAIN, i.name, re.I) and not re.search(NOT_PLAIN + "|nyloc", q, re.I):
             s *= 0.7  # a nut is a hexagon one when nobody says more
+        if i.kind == "profile" and any(id not in dict(where.get(t, ())) for t in words if t in METALS):
+            s *= 0.4  # a steel tube that is a little thicker comes before a carbon tube of the right size
         size = [a for what, how, a, b in want if what == "mm" and how == "near" and a == b]
         if len(size) > 1 and i.size_mm:
             own = min(_score("near", a, a, [(v, v) for v in i.size_mm]) for a in size)  # its own size, and not a number somewhere

@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .item import KINDS, Item, amounts
 from .more import CUBE, GENS, IFLIGHT, SAMESKY, SERVOCITY, boards, cubemars, gensace, iflight, samesky, servocity
+from .sea import BLUE, bluerobotics
 from .shops import GO, GOBILDA, THOBBY, TMOTOR, dynamixel, gobilda, plain, thobby, tmotor
 from .stock import BOLTS, FASTENERS, fasteners, profiles
 from .stores import DFROBOT, EASY, LEE, MAGNETS, MOTEDIS, NKON, VOLTAIC, carbon, cells, dfrobot, magnets, motedis, solar, springs
@@ -531,6 +532,7 @@ ALL: dict[str, Callable[..., tuple[str, list[Item]]]] = {
     "cells": cells,
     "carbon": carbon,
     "solar": solar,
+    "bluerobotics": bluerobotics,
 }
 LINKS = {
     "standards": "https://github.com/gumyr/bd_warehouse",
@@ -556,5 +558,6 @@ LINKS = {
     "cells": NKON,
     "carbon": EASY,
     "solar": VOLTAIC,
+    "bluerobotics": BLUE,
 }
 assert {k for _, k, _ in SUBS} | {k for _, k in CATS} | {k for _, k in GO if k} <= set(KINDS)

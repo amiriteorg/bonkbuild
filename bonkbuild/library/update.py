@@ -16,11 +16,11 @@ from .item import Item
 READY = "https://raw.githubusercontent.com/amiriteorg/bonkbuild/library/library/"
 SOURCES = (
     *("standards", "jlc", "pololu", "gobilda", "tmotor", "dynamixel", "apc", "boards", "gensace", "iflight", "cubemars", "samesky", "servocity"),
-    *("profiles", "fasteners", "motedis", "dfrobot", "springs", "magnets", "cells", "carbon", "solar", "thobby"),
+    *("profiles", "fasteners", "motedis", "dfrobot", "springs", "magnets", "cells", "carbon", "solar", "thobby", "bluerobotics"),
 )
 # Days between two visits. These take a page for every part, so once a month is enough. Others: 6
 EVERY = dict.fromkeys(("pololu", "gobilda", "tmotor", "gensace", "iflight", "cubemars", "samesky", "servocity"), 27)
-EVERY |= dict.fromkeys(("motedis", "dfrobot", "springs", "magnets", "cells", "carbon", "solar", "thobby"), 27)
+EVERY |= dict.fromkeys(("motedis", "dfrobot", "springs", "magnets", "cells", "carbon", "solar", "thobby", "bluerobotics"), 27)
 LOSS = 0.7  # a source that suddenly has far fewer parts has changed its pages, so the old list stays
 
 

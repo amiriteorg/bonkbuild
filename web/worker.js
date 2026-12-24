@@ -3,7 +3,7 @@ import Manifold from "./vendor/manifold/manifold.js";
 import { loadPyodide } from "./vendor/pyodide/pyodide.mjs";
 
 const WHEELS = ["typing-extensions", "annotated-types", "typing-inspection", "pydantic-core", "pydantic", "pyyaml"];
-const LISTS = ["standards", "jlc", "pololu", "gobilda", "tmotor", "dynamixel", "apc", "boards", "gensace", "iflight", "cubemars", "samesky", "servocity", "profiles", "fasteners", "motedis", "dfrobot", "springs", "magnets", "cells", "carbon", "solar", "thobby"];
+const LISTS = ["standards", "jlc", "pololu", "gobilda", "tmotor", "dynamixel", "apc", "boards", "gensace", "iflight", "cubemars", "samesky", "servocity", "profiles", "fasteners", "motedis", "dfrobot", "springs", "magnets", "cells", "carbon", "solar", "thobby", "bluerobotics"];
 let handle, py, lists;
 
 async function start() {

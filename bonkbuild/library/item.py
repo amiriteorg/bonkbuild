@@ -33,8 +33,9 @@ KINDS: dict[str, tuple[str, str]] = {  # id: (name on the page, words in a reque
     "sound": ("Buzzer or speaker", r"buzzers?|speakers?"),
     "relay": ("Relay", r"relays?"),
     "switch": ("Switch", r"switch(?:es)?|buttons?|potentiometers?"),
-    "connector": ("Connector", r"connectors?|\bjst\b|\busb(?:-c)? (?:port|socket|connector)|headers?|sockets?|terminal blocks?|\bplugs?\b"),
-    "cable": ("Cable", r"cables?|wires?"),
+    "connector": ("Connector", r"connectors?|(?:cable )?(?:penetrators?|glands?)|\bjst\b"
+                  r"|\busb(?:-c)? (?:port|socket|connector)|headers?|sockets?|terminal blocks?|\bplugs?\b"),
+    "cable": ("Cable", r"cables?(?: glands?)?|wires?|tethers?"),
     "resistor": ("Resistor", r"resistors?|\d ?(?:k|m)?(?:ohm|Ω)"),
     "capacitor": ("Capacitor", r"capacitors?|\d ?[unp]f\b"),
     "inductor": ("Inductor", r"inductors?|\d ?[un]h\b"),
@@ -76,6 +77,12 @@ KINDS: dict[str, tuple[str, str]] = {  # id: (name on the page, words in a reque
         r"extrusions?|thread(?:ed)? rods?|\b[tv]-?slots?\b|box sections?|tub(?:es?|ing)\b|pipes?|beams?\b|angle iron|steel (?:angles?|channels?)"
         r"|(?:steel|aluminium|aluminum|carbon(?: fib(?:er|re))?) (?:profiles?|rods?|bars?|strips?|sheets?)",
     ),
+    "hull": (
+        "Watertight tube or cap",
+        r"watertight(?: \w+)* (?:tubes?|housings?|enclosures?|box(?:es)?|caps?|domes?|flanges?)|watertight|pressure (?:housings?|hulls?|vessels?)"
+        r"|(?:underwater|subsea|waterproof)(?: \w+)* (?:tubes?|housings?|enclosures?|box(?:es)?)|end ?caps?",
+    ),
+    "float": ("Float or ballast", r"ballast|buoyancy|syntactic|floats?\b"),
     "tool": ("Tool", r"tools?|programmers?"),
     "other": ("Other", r"(?!)"),
 }

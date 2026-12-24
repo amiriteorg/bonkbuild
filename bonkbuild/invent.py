@@ -132,7 +132,8 @@ def fill(thing: Thing) -> tuple[Thing, list[str]]:
         i = get(p.part) if p.part else None
         if p.part and not i:
             bad.append(f"`{p.part}` isn't an id of the parts list. Copy one exactly, or leave `part` out.")
-        if i and i.kind == "propeller" and thing.water and p.id not in {r.piece for r in (thing.air.rotors if thing.air else [])}:
+        flies = {r.piece for r in (thing.air.rotors if thing.air else [])}
+        if i and i.kind == "propeller" and i.specs.get("For") != "water" and thing.water and p.id not in flies:
             bad.append(f"`{p.id}` turns under water, but {i.name} is made for air. Take a propeller for boats with a bore that fits its shaft, and leave "
                        "`part` out if the list has none.")  # fmt: skip
             i = None

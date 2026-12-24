@@ -1,5 +1,6 @@
 """The list of parts: units, search, how pages are read, and that nothing gets in without a quote."""
 
+import html
 import json
 import re
 from importlib import import_module
@@ -100,9 +101,18 @@ def test_a_price_limit_is_kept():
     assert all(i.usd is None or i.usd <= 30 for i in f.find("servo under $30", limit=20))
 
 
-@pytest.mark.parametrize("q", ["gas turbine", "smoke detector module", "thermal printer module", "E-ink display 2.9 inch", "time machine core", "load cell 5 kg", "slip ring"])
+@pytest.mark.parametrize("q", ["gas turbine", "smoke detector module", "thermal printer module", "E-ink display 2.9 inch", "time machine core", "load cell 5 kg", "turbocharger"])
 def test_what_the_list_doesnt_have_isnt_called_a_match(q):
     assert not any(f.fits(fit, says) for _, fit, says in f.rated(q))
+
+
+def test_things_for_under_water_are_found():
+    first = lambda q: f.find(q, limit=1)[0]  # noqa: E731
+    tube = first("watertight acrylic tube 100 mm 100 m depth")
+    assert tube.kind == "hull" and "tube" in tube.name and "100 mm" in tube.name
+    assert "~100 m" in first("depth sensor 100 m").name and "100 m" in first("tether 100 m neutrally buoyant").name  # a number in the name counts too
+    assert first("propeller under water").specs["For"] == "water" and "Slip Ring" in first("slip ring").name and "Gland" in first("cable gland").name
+    assert "steel" in first("steel tube 25 mm").name  # and not the carbon tube that has exactly 25 mm
 
 
 def test_every_part_has_a_kind_a_source_and_an_id_of_its_own():
@@ -330,6 +340,44 @@ def test_the_bench_of_small_motors_is_read_without_its_slips():
     prop = f'<h1 class="title">T-HOBBY T5143S 2Pairs/bag</h1>{group % "Propellers"}'
     (p,) = shops._thobby("https://www.ligpower.com/product/t5143s.html", prop)
     assert p.specs == {"Diameter": "5.1 in", "Pitch": "4.3 in", "Blades": "3", "In a bag": "4"} and p.usd == 4.38
+
+
+def test_what_goes_under_water_comes_with_its_depth():
+    from bonkbuild.library import sea
+
+    def page(name, offers="", kinds="", table=""):
+        ld = json.dumps({"@graph": [{"@type": "Product", "name": name, "sku": "BR-1", "offers": [{"priceSpecification": [{"price": offers, "priceCurrency": "USD"}]}]}]})
+        kinds = f'<form data-product_variations="{html.escape(json.dumps(kinds))}">' if kinds else ""
+        return f'<script type="application/ld+json">{ld}</script>{kinds}<table>{table}</table>'
+
+    def rows(*lines):
+        return "".join("<tr>" + "".join(f"<td>{c}</td>" for c in line) + "</tr>" for line in lines)
+
+    table = rows(("Parameter", "Value", "Value"), ("Maximum Tested Depth (seawater)", "300 m", "984 ft"), ("Length", "113 mm", "4.45 in"), ("Diameter", "100 mm", "3.9 in"),
+                 ("Weight in Air",), ("Standard", "427 g", ".9 lb"), ("Spare", "414 g", ".9 lb"), ("Weight in Water",), ("Standard", "239 g", ".5 lb"))  # fmt: skip
+    (t,) = sea._blue("https://bluerobotics.com/store/thrusters/t100-t200-thrusters/t200-thruster-r2-rp/", page("T200 Thruster", "240.00", table=table))
+    assert (t.id, t.kind, t.usd, t.grams, t.size_mm) == ("blue-br-1", "thruster", 240.0, 427.0, [100.0, 100.0, 113.0])
+    assert t.specs["Weight in water"] == "239 g" and t.specs["Depth rating"] == "300 m"
+
+    sold = [{"sku": f"BR-10-{n}", "display_price": usd, "attributes": {"attribute_length": f"{n} mm"}} for n, usd in ((150, 57), (300, 68))]
+    head = "<tr>" + "".join(f"<th>{h}</th>" for h in ("Series Diameter", "Tube Material/Finish", "Tube ID (A)", "Tube OD (B)", "Overall Length&#185; (C)", "Weight",
+                                                      "Depth Rating &#178;", "Part Number")) + "</tr>"  # fmt: skip
+    both = '<td rowspan="2">{}</td>'
+    table = (head + "<tr>" + both.format("75 mm (3&quot;)") + both.format("Cast Acrylic") + both.format("76.2 mm") + both.format("88.9 mm")
+             + "<td>150 mm</td><td>264 g</td><td>275 m</td><td>BR-10-150</td></tr><tr><td>300 mm</td><td>560 g</td><td>135 m</td><td>BR-10-300</td></tr>")  # fmt: skip
+    short, long = sea._blue("https://bluerobotics.com/store/watertight-enclosures/locking-series/wte-locking-tube-r1-vp/", page("Tubes", kinds=sold, table=table))
+    assert short.name == 'Blue Robotics Watertight tube, 75 mm (3"), cast acrylic, 150 mm long' and (short.kind, short.usd) == ("hull", 57.0)
+    assert (long.size_mm, long.round, long.grams, long.specs["Depth rating"]) == ([88.9, 88.9, 300.0], True, 560.0, "135 m")
+
+    sold = [{"sku": f"BR-2-{n}", "display_price": 90, "attributes": {"attribute_range": f"Bar{n} - 0–{n} bar"}} for n in ("02", "30")]
+    table = rows(("Model", "Bar02", "Bar30"), ("Performance", "Performance", "Performance"), ("Operating Depth &#178;", "0–10 m", "0–295.6 m"))
+    low, deep = sea._blue("https://bluerobotics.com/store/sensors-cameras/sensors/bar/", page("Bar Depth Sensors", kinds=sold, table=table))
+    assert (low.specs, deep.specs, deep.kind) == ({"Operating Depth": "0–10 m"}, {"Operating Depth": "0–295.6 m"}, "sensor")
+
+    sold = [{"sku": f"BR-3-{i}", "display_price": 22, "attributes": {"attribute_size": s}} for i, s in enumerate(("1.9 in x 3.4 in x 4.9 in", "24 in x 8 in x 2.5 in", "2 in x 2 in x 2 in"))]
+    table = rows(("Parameter", "Value"), ("Density", "288 kg/m3"), ("Sizes available", "(1) 124 x 86 x 48 mm (2) 610 x 203 x 64 mm"), ("Weight (in air)", "(1) 148 g (2) 2268 g"))
+    small, big, new = sea._blue("https://bluerobotics.com/store/watertight-enclosures/buoyancy/float-r3318-r1/", page("Foam", kinds=sold, table=table))
+    assert (small.grams, big.grams, new.grams) == (148.0, 2268.0, None) and big.size_mm == [610.0, 203.0, 64.0] and new.specs == {"Density": "288 kg/m3"}
 
 
 def test_robots_txt_counts_except_for_what_a_site_offers_to_programs(monkeypatch):
