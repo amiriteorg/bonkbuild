@@ -344,3 +344,13 @@ def test_a_speaker_is_no_amplifier():
     from bonkbuild.library.buy import ready_made
 
     assert all("speaker" in i["name"].lower() for i in ready_made("a bluetooth speaker"))
+
+
+@pytest.mark.parametrize(
+    ("text", "is_"),
+    [("15±1.5g", [("g", 15)]), ("5.0 ± 0.1V", [("V", 5)]), ("110±11RPM", [("rpm", 110)]), ("18.0±0.1 mm × 31.4±0.1 mm", [("mm", 18), ("mm", 31.4)]),
+     ("214mm +/-3mm", [("mm", 214)]), ("4.2V±0.05V", [("V", 4.2)]), ("39±0.2g", [("g", 39)]), ("measures ±2g", [("g", 2)]), ("16.8g/pc", [("g", 16.8)]),
+     ("250 g/m", [])],
+)  # fmt: skip
+def test_how_far_it_may_be_off_is_not_the_number(text: str, is_: list) -> None:
+    assert [(x, round(a, 6)) for x, a, _ in amounts(text)] == is_

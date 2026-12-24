@@ -229,7 +229,8 @@ SMALL = {k.lower(): v for k, v in reversed(UNITS.items())} | {
 _N = r"[-+±]?\d+(?:[.,]\d+)?"
 _UNIT = "|".join(re.escape(u) for u in sorted(UNITS, key=len, reverse=True))
 _LOW = "|".join(re.escape(u) for u in sorted(SMALL, key=len, reverse=True))
-_READ = re.compile(rf"(?<![\w.])({_N})\s?(?:(?:{_UNIT})?\s?(?:-|–|~|to)\s?\+?({_N})\s?)?({_UNIT})(?![A-Za-zµμ·⋅]|/[A-Za-z])")
+_READ = re.compile(rf"(?<![\w.])({_N})\s?(?:(?:{_UNIT})?\s?(?:-|–|~|to)\s?\+?({_N})\s?)?({_UNIT})(?![A-Za-zµμ·⋅]|/(?!pcs?\b|piece)[A-Za-z])")
+_GIVE = re.compile(rf"(?<=\d)\s?(?:(?:{_UNIT})\s?(?:±|\+ ?/ ?-)\s?\d+(?:[.,]\d+)?(?=\s?(?:{_UNIT}))|(?:±|\+ ?/ ?-)\s?\d+(?:[.,]\d+)?)")  # how far it may be off
 _ASKED = re.compile(rf"(?<![\w.])(\$)?({_N})\s?(?:(?:{_LOW})?\s?(?:-|–|~|to)\s?({_N})\s?)?({_LOW})?(?![\w·⋅])")
 
 
@@ -247,7 +248,7 @@ def _f(s: str) -> float:
 
 def amounts(text: str) -> Iterator[tuple[str, float, float]]:
     """(what, from, to) for every number with a unit, in our units."""
-    for m in _READ.finditer(decimal(text)):
+    for m in _READ.finditer(_GIVE.sub("", decimal(text))):
         what, k = UNITS[m[3]]
         a, b = _f(m[1]) * k, _f(m[2] or m[1]) * k
         yield what, min(a, b), max(a, b)
