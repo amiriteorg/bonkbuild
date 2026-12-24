@@ -51,7 +51,7 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 - Warmth in a closed housing is worked out as one average for its air and its walls ([THINGS.md](THINGS.md#warmth-in-a-housing)). Hot spots, fans and openings aren't, and it rests on the watts the drawing names.
 - Nothing is checked for vibration, wear or loose screws, except the arms of the two drones that code draws, against the turning of their own propellers. Moving parts are only checked for the moves the drawing names, one at a time.
 - Drawn live with Claude Sonnet: a ramp, a game console, a walking robot, a watch, a wind turbine, a receipt printer and a metronome for the wrist. A lake boat, a diving robot and a tricopter came out of whole runs with nothing failed, but with warnings. No other model has drawn one here.
-- Changing a drawing in your own words has only been tried with stand-in models, not with a real one yet.
+- Changing a drawing in your own words has been done once with a real model, for a small change ([THINGS.md](THINGS.md)). The first try ended in a mistake of our own code, which is fixed.
 - It turns down some goals. Which ones is the model's decision, by a rule in its prompt.
 
 ## The parts list
