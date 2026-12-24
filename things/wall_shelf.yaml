@@ -1,4 +1,4 @@
-words: '(?:wall|spice|floating|mug|bathroom|small) (?:shelf|shelves|racks?)|\bshel(?:f|ves)\b(?![- ]brackets?)|(?:^|\b(?:a|the|my|small|simple|wooden|little) )racks?\b'
+words: '(?:wall|spice|floating|mug|bathroom|small) (?:shelf|shelves|racks?)|\bshel(?:f|ves)\b(?![- ]brackets?)|(?:^|\b(?:a|the|my|small|simple|wooden|little) )racks?\b(?! (?:for|to (?:hold|hang|store)) (?:(?:\d+|my|the|a|two|three|four|our|some) )*(?:bikes?|bicycles?|motorbikes?|surf ?boards?|skis?|snowboards?|kayaks?|canoes?|servers?|tires?|tyres?|wheels?|firewood|logs?|lumber|wood|ladders?|luggage|barbells?|guitars?|clothes|coats?|towels?|bottles?|wine|dishes|plates)\b)'
 xyz: [w, h, d]
 thing:
   name: Wall shelf

@@ -207,6 +207,11 @@ def test_the_thing_that_was_asked_for_is_picked(goal, id):
     assert s.object and s.object.ready == id
 
 
+@pytest.mark.parametrize("goal", ["a rack for 3 bikes", "a rack for my skis", "a rack to hang my surfboards"])
+def test_a_rack_for_bikes_is_no_shelf(goal):
+    assert parse_goal(goal).object is None and parse_goal("a rack for spices").object.ready == "wall_shelf"
+
+
 def test_a_plane_that_should_take_off_straight_up_says_it_cant():
     assert parse_goal("a VTOL plane").missing == ["Taking off straight up"]
 
