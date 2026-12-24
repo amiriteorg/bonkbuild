@@ -602,7 +602,8 @@ class Fix(BaseModel):
     goals: list[Goal] = Field([], description="changed or new ones, whole. The label says which one it replaces")
     asks: list[Ask] = Field([], description="changed answers, by id")
     gone: list[str] = Field([], max_length=20, description="ids of sizes and pieces and labels of goals that are taken out")
-    about: str | None = Field(None, max_length=400)
+    about: str | None = Field(None, max_length=400, description="only when the old one isn't true any more: what the thing is and the idea behind it, "
+                              "for somebody who never saw an earlier drawing. Not what you corrected")  # fmt: skip
     concept: Concept | None = None
     water: Water | None = None
     air: Air | None = None
@@ -621,6 +622,10 @@ class Fix(BaseModel):
 
 
 WHOLE = ("about", "concept", "water", "air", "ground", "heat", "aim", "loads", "joins", "moves", "open", "plan", "buy", "steps", "care", "stands")
+
+
+NEWS = re.compile(r"^(?:I )?(?:fixed|corrected|moved|changed|raised|lowered|shortened|widened|added|removed)\b|\bno longer\b"
+                  r"|\b(?:is|are|has|have|fits?|lies?|sits?) now\b|\bnow (?:is|are|has|have|fits?|lies?|sits?)\b", re.I)  # fmt: skip
 
 
 def fixed(thing: Thing, f: Fix) -> Thing:
@@ -700,6 +705,10 @@ def _draw(told: str, wish: Wish, parts: str, asks: list[Ask], facts: list[Source
                 fixed(old, f)
             except ValidationError as e:
                 raise ModelRetry(f"With that the drawing isn't valid any more: {e}") from e
+            if f.about and NEWS.search(f.about):  # it stands on top of the page, where nobody knows what was there before
+                if not ctx.retry:
+                    raise ModelRetry("`about` tells what you corrected. Say what the thing is and the idea behind it, or leave `about` out.")
+                f.about = None
             return f
 
         drawing = old.model_dump_json(exclude_defaults=True, exclude={"sources", "circuit", "program"})

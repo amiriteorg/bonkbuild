@@ -159,6 +159,14 @@ def test_a_correction_that_breaks_the_drawing_is_sent_back():
     assert thing.sizes[0].value == 60 and len(thing.pieces) == 2 and "isn't valid any more" in seen[3]
 
 
+@pytest.mark.parametrize(("again", "ends"), [("A box that floats low.", "A box that floats low."), ("Beam is now 60 mm.", "A box with a bearing in it.")])
+def test_what_it_is_does_not_become_a_list_of_corrections(again, ends):
+    """The page of a diving robot began with `Fixed the heat estimate, the 0.5 mm overlaps of the tray`."""
+    wide = BOX | {"sizes": [BOX["sizes"][0] | {"value": 100, "min": 100}]}
+    m = model(wide, {"sizes": BOX["sizes"], "about": "Fixed the width. The rim now fits."}, {"sizes": BOX["sizes"], "about": again})
+    assert invent.draw("a box", Wish(), m).drawn.about == ends and any("tells what you corrected" in s for s in m.seen)
+
+
 def test_a_model_that_gives_up_halfway_does_not_cost_the_drawing():
     """A plan's limit, a broken line or an answer that takes too long. What is drawn already stays, and it says why it isn't finished."""
     wide, spec = BOX | {"sizes": [BOX["sizes"][0] | {"value": 100, "min": 100}]}, RequirementsSpec(vehicle_type="object")
