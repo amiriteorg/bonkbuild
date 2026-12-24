@@ -6,6 +6,7 @@ distance) and a shape that resists it. The worst slice decides. That is beam the
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
@@ -181,7 +182,7 @@ def _judge(d: Draw, wish: Wish) -> Work:
     if thing.heat:
         totals |= _warms(checks, d, body)
     for i, g in enumerate(thing.goals):
-        _goal(checks, i, g, known | {f"all_{q}": v for q, v in totals.items()})
+        _goal(checks, i, g, known | {f"all_{q}": v for q, v in totals.items()}, yours(thing, g))
     placed = [(m, i, s, k.tris(s)) for m in made for i, (s, _) in enumerate(m.placed)]
     _whole(checks, k, made)
     _printer(checks, k, made, wish)
@@ -215,7 +216,17 @@ def _judge(d: Draw, wish: Wish) -> Work:
     return out
 
 
-def _goal(out: list[Check], i: int, g: Any, known: dict[str, float]) -> None:
+def yours(thing: Thing, g: Any) -> bool:
+    """Whether the user named this limit, or whoever drew it did. What is ready-made has no requests, and its limits are the user's own."""
+    return not thing.asks or any(re.search(r"\d", a.words) and (a.by.lower() == g.label.lower() or _named(a.words, g)) for a in thing.asks if not a.expert)
+
+
+def _named(words: str, g: Any) -> bool:
+    said = [float(n.replace(",", ".")) for n in re.findall(r"\d+(?:[.,]\d+)?", words)]
+    return any(isinstance(x, (int, float)) and x in said for x in (g.at_least, g.at_most))
+
+
+def _goal(out: list[Check], i: int, g: Any, known: dict[str, float], asked: bool = True) -> None:
     v = value(g.value, known)
     least, most = (None if x is None else value(x, known) for x in (g.at_least, g.at_most))
     ok = (least is None or v >= least * 0.999) and (most is None or v <= most * 1.001)
@@ -225,9 +236,9 @@ def _goal(out: list[Check], i: int, g: Any, known: dict[str, float]) -> None:
     near = ok and (least is not None and v < least * 1.1 or most is not None and v > most * 0.95)
     limit = least if least is not None and v < least else most if most is not None else least
     want = " and ".join(x for x in (least is not None and f"at least {_n(least)}", most is not None and f"at most {_n(most)}") if x)
-    unit = f" {g.unit}" if g.unit else ""
+    unit, want = f" {g.unit}" if g.unit else "", f"{'you want' if asked else 'it should be'} {want}"
     _check(out, f"goal_{i}", "mission", g.label, "PASS" if ok and not near else "WARN" if ok else "FAIL",
-           f"{_n(v)}{unit}, and you want {want}{unit}. {g.why}{' That is close, and sums like this one are never exact.' if near else ''}".strip(),
+           f"{_n(v)}{unit}, and {want}{unit}. {g.why}{' That is close, and sums like this one are never exact.' if near else ''}".strip(),
            value=round(v, 3), limit=round(limit or 0, 3), unit=g.unit, requirement=f"goal:{i}")  # fmt: skip
 
 

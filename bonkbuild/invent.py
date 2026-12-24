@@ -23,7 +23,7 @@ from .study import numbers, pins, study, together
 from .things import kernel, ready
 from .things.build import _limits
 from .things.circuit import BOARDS, look, pins_h
-from .things.judge import STUFF, Work, work
+from .things.judge import STUFF, Work, work, yours
 from .things.model import (
     Aim,
     Air,
@@ -258,6 +258,9 @@ def wrong(thing: Thing, wish: Wish, first: bool = True, spec: RequirementsSpec |
     for c in [*(_limits(spec, w) if spec else []), *w.checks]:
         if c.status == "FAIL":
             more = " If no honest design reaches this, leave the goal as it is and say so in its `why`." if c.id.startswith("goal_") else ""
+            if more and not yours(thing, g := thing.goals[int(c.id[5:])]) and not g.source:
+                more = (" The user didn't name that number. If it is only what you aim for, give the goal `target: true` and say in its `why` what is reached. "
+                        "If a part, a fact or physics sets it, change the design.")  # fmt: skip
             out.append(f"{c.label}: {c.detail}{more}")
         elif first and c.status == "WARN" and c.id in WORTH:
             out.append(f"{c.label}: {c.detail}")

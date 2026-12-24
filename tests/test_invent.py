@@ -254,6 +254,18 @@ def test_a_motor_that_flies_gets_its_numbers_from_the_data_sheet(monkeypatch):
     assert not bad and (r.d, r.pitch, r.kv, r.ohm, r.idle, r.amps, r.volts, r.blades) == (254, 119.4, 950, 0.038, 1.8, 45, 14.4, 3)
 
 
+def test_a_number_nobody_asked_for_is_not_called_the_users():
+    """A tricopter failed for `the 10 min you asked for`. The user had named no time."""
+    def says(words, **kw):
+        goal = {"label": "Hover time", "value": 6.8, "at_least": 10, "unit": "min"} | kw
+        t = Thing.model_validate(BOX | {"goals": [goal], "asks": [{"id": "a1", "words": words, "by": "Hover time"}]})
+        return next(x for x in invent.wrong(t, Wish(drawn=t), first=False) if "Hover time" in x) if not kw else invent.work(Wish(drawn=t)).checks[0].status
+
+    assert "it should be at least 10 min" in says("films while flying") and "`target: true`" in says("films while flying")
+    assert "you want at least 10 min" in says("flies for 10 minutes") and "target" not in says("flies for 10 minutes")
+    assert says("films while flying", target=True) == "WARN"
+
+
 def test_words_that_the_sums_contradict_come_back():
     """Both stood in drawings that a model made: a boat that `rights itself` though it stays over from 45°, and 25 W of heat beside a sum with 17."""
     pieces = [
