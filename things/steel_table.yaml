@@ -1,4 +1,4 @@
-words: '(?:\b(?:steel|metal) (?:coffee |dining |kitchen |side |garden |work |standing )?(?:tables?|desks?|work ?bench(?:es)?)\b|\b(?:tables?|desks?|work ?bench(?:es)?) (?:with|on) (?:a |four )?(?:steel|metal) (?:legs|frame))(?! (?:lamp|light|clock|organi|fan|arm|stand))'
+words: '(?:\b(?:steel|metal) (?:[a-z]+ )?(?:tables?|desks?|work ?bench(?:es)?)\b|\b(?:tables?|desks?|work ?bench(?:es)?) (?:with|on) (?:a |four )?(?:steel|metal) (?:legs|frame))(?! (?:lamp|light|clock|organi|fan|arm|stand))'
 xyz: [l, w, h]
 thing:
   name: Steel table

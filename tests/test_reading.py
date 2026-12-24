@@ -163,3 +163,47 @@ def test_degrees_without_the_sign(goal, rule):
 @pytest.mark.parametrize("goal", ["A cool lamp for my desk", "A buzzer that runs on 2 C cells", "A usb c lamp"])
 def test_not_every_c_is_a_temperature(goal):
     assert not {"temperature", "fan"} & {f.does for f in parse_goal(goal).functions}
+
+
+@pytest.mark.parametrize(
+    ("goal", "kind"),
+    [
+        ("a stirling engine", "a stirling engine"),
+        ("Stirling engine for school", "a stirling engine"),
+        ("a camera gimbal", "a camera gimbal"),
+        ("a chicken coop for 4 hens", "a chicken coop"),
+        ("I want a bike rack for 2 bikes", "a bike rack"),
+        ("a gearbox 1:20", "a gearbox"),
+        ("a standing desk that goes up and down", "a table that goes up and down"),
+    ],
+)
+def test_a_thing_we_dont_know_is_named_and_not_swapped_for_another(goal, kind):
+    s = parse_goal(goal)
+    assert s.beyond == kind and s.object is None
+    assert f"Nobody has drawn {kind} yet" in verdict(solve(s)[0])
+
+
+@pytest.mark.parametrize(
+    "goal", ["a terrarium that waters itself when it is dry", "an aquarium light that turns on at 8", "a cat feeder", "a smart doorbell", "water my plants when they are dry", "a weather station with wifi"]
+)
+def test_what_says_what_it_does_is_still_built(goal):
+    assert parse_goal(goal).beyond is None and solve(parse_goal(goal))[0].status == "FEASIBLE"
+
+
+@pytest.mark.parametrize(
+    ("goal", "id"),
+    [
+        ("a steel welding table 120 x 80 cm for 200 kg", "steel_table"),
+        ("a wall bracket for a 5 kg speaker", "bracket"),
+        ("a phone with 7000 mAh battery and e-ink display", "phone"),
+        ("a small rack", "wall_shelf"),
+        ("a wooden desk", "table"),
+    ],
+)
+def test_the_thing_that_was_asked_for_is_picked(goal, id):
+    s = parse_goal(goal)
+    assert s.object and s.object.ready == id
+
+
+def test_a_plane_that_should_take_off_straight_up_says_it_cant():
+    assert parse_goal("a VTOL plane").missing == ["Taking off straight up"]

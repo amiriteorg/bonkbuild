@@ -1,4 +1,4 @@
-words: '(?:storage |small |project |tool |jewel(?:le)?ry |gift |screw )?(?:box|boxes|case|tin|container|crate|enclosure|housing)\b'
+words: '(?<!gear)(?:storage |small |project |tool |jewel(?:le)?ry |gift |screw )?(?:box|boxes|case|tin|container|crate|enclosure|housing)\b'
 ignore: '\blids?\b|\bcover\b'
 xyz: [l, w, h]
 thing:

@@ -73,7 +73,10 @@ def parse_goal(text: str) -> RequirementsSpec:
     if not beyond and (thing := _object(t)):
         return thing
     if (beyond[1] if beyond else _kind(t)) == "system":
-        return _system(t, beyond[0] if beyond else None)
+        s = _system(t, beyond[0] if beyond else None)
+        if not beyond and (it := subject(t)) and it[1] in s.unread and not found(it[2]):
+            s.beyond = it[0]  # "a stirling engine" has something that turns, and is no motor on a plug
+        return s
 
     # What kind of machine
     if re.search(r"\barm\b|manipulator|gripper|pick[- ]and[- ]place|robot arm", t):
@@ -252,6 +255,7 @@ LACKS = {  # what drones, rovers and arms from here don't do
     "Avoiding obstacles by itself": r"avoid\w* (?:\w+ )?(?:obstacles?|walls?|things|collisions?|furniture)|obstacles?\b(?:[- ]avoid\w*)?|"
         r"doesn't (?:hit|bump)\w*",
     "Following you": r"follows? (?:me|you|us|people|my)\b|films? me\b",
+    "Taking off straight up": r"\bvtol\b|vertical take-?off|takes? off (?:vertically|straight up)|tilt-?rotors?",
     "Live video": r"\bfpv\b|live (?:video|picture|view)|video (?:link|stream|feed)",
 }
 BEYOND = [  # machines nothing here can become. (what to call it, the words, what the nearest thing we have is)
@@ -267,6 +271,8 @@ BEYOND = [  # machines nothing here can become. (what to call it, the words, wha
     ("a helicopter", r"\bhelicopter\b", "multirotor"),
     ("a CNC machine", r"\bcnc\b(?: (?:machine|router|mill))?|\blaser (?:cutter|engraver)\b", "system"),
     ("a 3D printer", r"(?<=^ )(?:(?:i (?:want|need|would like)|build|make|design)(?: me)? )?(?:a |my own |an? \w+ )3-?d[- ]printer\b", "system"),
+    ("a table that goes up and down", r"height[- ]adjustable (?:\w+ )?(?:desk|table)\b|(?:sit[- ](?:to[- ])?stand|electric standing) desk\b|"
+        r"\b(?:desk|table)\b[^.]{0,30}\b(?:goes|moves|slides|drives) up\b", "system"),
     ("a telescope", r"\btelescope\b", "system"),
     ("a rocket", r"\brocket\b", "system"),
 ]  # fmt: skip
@@ -281,6 +287,40 @@ def _beyond(t: str) -> tuple[str, str] | None:
             if not re.search(FOR_IT, t[: m.start()]) and not re.match(PART_OF_IT, t[m.end() :]):
                 return name, vehicle
     return None
+
+
+STOP_AT = (
+    "that which who whose where when if so and or but for with without to in on at of from by as under over below above inside outside near next behind around "
+    "using like a an the my our up it is are has have can could should must will made around between per every while than"
+).split()
+ASKS = (
+    r"(?:(?:please|can you|could you|i'd like|i would like|i want|i need|we want|we need|let's|let me|help me|build|make|design|create|invent|draw|give|to|me|"
+    r"us|of my own|my own) )*"
+)
+DOING = set(  # a goal without "a" that starts with one of these says what to do, and names no thing
+    "count measure track keep show play record watch detect warn tell remind send feed water turn open close move lift light heat cool dim sort find monitor "
+    "log check automate control stop start switch press push pull drive fly follow carry hold know get see hear say print cut".split()
+)
+VAGUE = set("machine system device gadget controller station thing project robot kit setup unit mount opener maker assembly".split())
+
+
+def subject(t: str) -> tuple[str, str, str] | None:
+    """What a goal is about: "a small stirling engine for school" gives ("a stirling engine", "engine", " for school"). None when no thing is named."""
+    m = re.match(rf"\s*({ASKS})((?:a|an|the|my|our|some|one|two|three|four|\d+) )?", t)
+    words, end, at = [], m.end() if m else 0, 0
+    if size := re.match(r"(?:(?:m\d+(?:x\d+)?|nema ?\d+|\d+(?:[.,]\d+)?[ -]?(?:v|volts?|ma?h?|ah|w|kw|mm|cm|kg|g|l|inch|in|rpm)) )+", t[end:]):
+        end += size.end()  # "a 12 V pump" is a pump
+    for w in re.finditer(r" ?([a-z][a-z'’-]*)", t[end:]):
+        if w.start() != at or w[1] in STOP_AT or len(words) == 6:
+            break
+        words.append(w[1])
+        at = w.end()
+    if not words or not (m and m[2]) and (words[0] in DOING or m and m[1] and len(words) < 2):  # "make me coffee" is no thing
+        return None
+    core = next((w for w in reversed(words) if w not in VAGUE), "")
+    name = " ".join(words[-3:])
+    many = re.search(r"[^su]s$", name)
+    return name if many else f"{'an' if name[0] in 'aeiou' else 'a'} {name}", core, t[end + at :]
 
 
 def _nothing(c: dict, said: list[str]) -> None:

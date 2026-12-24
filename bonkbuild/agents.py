@@ -117,7 +117,7 @@ _POWER = r"batter|cell|plug|socket|outlet|\busb|adapter|mains|wall|solar|\bsun|p
 def mend(spec: RequirementsSpec, goal: str) -> RequirementsSpec:
     """Takes out what nobody asked for: amounts that aren't in the goal, and what only the user can know. Units may change, numbers may not appear."""
     from .functions import DOES
-    from .intake import WORDS, parse_goal
+    from .intake import WORDS, _beyond, parse_goal
     from .vehicles.system import rule_ok
 
     low, plain = goal.lower(), parse_goal(goal)
@@ -129,7 +129,8 @@ def mend(spec: RequirementsSpec, goal: str) -> RequirementsSpec:
         return not isinstance(v, (int, float)) or isinstance(v, bool) or v in known or any(abs(v - s * k) <= 0.01 * abs(v) for s in said for k in _SCALES)
 
     s = spec.model_copy(deep=True)
-    s.beyond, s.unread = s.beyond or plain.beyond, []
+    sure = _beyond(f" {low} ")  # not what the plain reader only takes for something new
+    s.beyond, s.unread = s.beyond or (sure[0] if sure else None), []
     s.constraints = Constraints(**{k: v for k, v in s.constraints.model_dump(exclude_defaults=True).items() if heard(v)})
     if s.vehicle_type == "object":
         return _object(s, plain)

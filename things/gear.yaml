@@ -1,4 +1,4 @@
-words: '\bgears?\b|\bcog(?:wheel|s)?\b|\bgearbox\b'
+words: '\bgears?\b|\bcog(?:wheel|s)?\b'
 thing:
   name: Pair of gears
   about: Two gears trade speed for force. The small one turns faster and the large one turns with more force, by the same factor. Their teeth roll on each other because of a curve called an involute.

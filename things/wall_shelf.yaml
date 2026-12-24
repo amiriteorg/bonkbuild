@@ -1,4 +1,4 @@
-words: '(?:wall|spice|floating|mug|bathroom|small) (?:shelf|shelves|racks?)|\bshel(?:f|ves)\b(?![- ]brackets?)|\bracks?\b'
+words: '(?:wall|spice|floating|mug|bathroom|small) (?:shelf|shelves|racks?)|\bshel(?:f|ves)\b(?![- ]brackets?)|(?:^|\b(?:a|the|my|small|simple|wooden|little) )racks?\b'
 xyz: [w, h, d]
 thing:
   name: Wall shelf

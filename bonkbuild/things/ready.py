@@ -61,6 +61,7 @@ def thing_of(wish: Wish) -> Thing:
 # Where a thing goes and what it is for. "A knob for my oven" is no oven.
 ASIDE = re.compile(
     r"\b(?:for|on|in|under|above|next to|behind|beside|into|onto|to hold|that holds?|holding)(?: (?:my|the|a|an|our|your|her|his|all))*"
+    r"(?: \d[\d.,]* ?(?:kg|g|lbs?|mm|cm|m|inch|l)\b)?"
     r"(?: (?!(?:that|which|when|with|and|if|to|for|on|in|so)\b)[a-z][\w'-]*){1,3}"
 )
 UNIT = r"(?:mm|cm|m|in|inch|inches|kg|g|lbs?|l|liters?|ft|feet|foot|x|by|deg\w*)\b"

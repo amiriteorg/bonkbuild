@@ -1,8 +1,9 @@
 # Module sizes and prices were read on 2026-12-23: Raspberry Pi CM5 datasheet and product page, Waveshare 6.25inch DSI LCD (B) and EG25-G mPCIe,
 # Electrokit LiPo 5000 mAh, Raspberry Pi Camera Module 3. Everything under `slim` and every "our estimate" is ours. docs/THINGS.md has the links.
 words: '(?:^ |\b(?:want|need|like|build|make|design|invent|create|give)(?: me| us)? )(?:(?:a|an|my|own|the|new|simple|small|thin|slim|cheap|open|linux|better|little|repairable|modular|big|custom|perfect|\d+(?:[.,]\d+)?[ -]?(?:inch(?:es)?|in|mah|"))[ ,]+)*(?:smart|mobile |cell ?)?phone\b(?![- ](?:stand|holder|dock|rest|cradle|case|cover|charger|charging|mount|app|control\w*|lamp|booth|number|call|cable|stick|tripod|speaker))'
-ignore: '\bcameras?\b|\bscreen\b|\bdisplay\b|\btouch ?screen\b|\bbatter(?:y|ies)\b|\bspeakers?\b|\bwi-?fi\b|\bbluetooth\b|\bmicrophones?\b|\bspecs?\b|\blte\b|\b4g\b|\busb(?:-c)?\b|\bcharg\w+\b|\bcalls?\b|\blinux\b|\bopen[- ]source\b|\brepairable\b|\bmodular\b|\bslim\b|\bthin\b'
+ignore: '\be-?(?:ink|paper)\b|\bcameras?\b|\bscreen\b|\bdisplay\b|\btouch ?screen\b|\bbatter(?:y|ies)\b|\bspeakers?\b|\bwi-?fi\b|\bbluetooth\b|\bmicrophones?\b|\bspecs?\b|\blte\b|\b4g\b|\busb(?:-c)?\b|\bcharg\w+\b|\bcalls?\b|\blinux\b|\bopen[- ]source\b|\brepairable\b|\bmodular\b|\bslim\b|\bthin\b'
 tell:
+  - ['\be-?(?:ink|paper)\b', 'Its screen is a usual color one. The e-ink panels in our parts list are too small for a phone, and slow.']
   - ['\b5g\b', 'The modem here is for 4G. We have not looked at 5G modules yet.']
   - ['water ?proof|water ?resistant|\bip6\d\b', 'It is not waterproof. A printed body with a glued screen lets water in.']
   - ['\bandroid\b|\bios\b|\biphone\b', 'It runs Linux. iOS only comes on Apple’s own phones, and we have not checked Android on this computer.']
