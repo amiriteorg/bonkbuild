@@ -15,7 +15,8 @@ G = 9.81
 THRUST = (-2.044, 0.244, -0.323, 0.046, 0.775, -0.312, 0.0, -0.302, -0.235)
 POWER = (-2.421, 1.598, 0.388, -0.118, 0.899, 0.304, -0.107, -0.435, -0.318)
 ESC = 0.95  # what is left behind the motor controller
-REACH = 0.83  # share of the battery's voltage that a motor turns into speed at full power, besides what its wires lose: from 28 bench tests of T-Motor
+REACH = 0.84  # share of the battery's voltage that a motor turns into speed at full power, besides what its wires lose: from 437 bench tests of T-Motor
+MORE = 1.2  # hovering on three blades took about that much more than our sum: 581 points of small, fast motors on the bench of T-Motor
 ROUGH = 0.010  # drag per skin: 0.0075 to 0.0093 on two small planes that others measured, 0.012 on larger ones with their wheels out
 SPAN, SMALL = 0.85, 0.06  # what lift costs: how close a plain wing comes to the ideal one, and what a small one loses besides. Two planes measured in flight
 EASY = 1.4  # times the slowest speed. Below that, a small plane that others measured needed up to three times as much power as we work out
@@ -77,7 +78,7 @@ class Drive:
         """W from the battery for this thrust, and the share of full voltage. More than 1 means it can't."""
         turns = self.prop.turns(newton, v)
         volts, amps = self.motor.takes(self.prop.power(turns, v), turns)
-        return volts * amps / ESC, volts / (self.volts * REACH)
+        return volts * amps / ESC * (MORE if self.prop.blades > 2 and not v else 1), volts / (self.volts * REACH)
 
     def full(self, v: float = 0) -> tuple[float, float]:
         """Thrust in N and amps of the motor at full power."""
@@ -86,8 +87,9 @@ class Drive:
 
 
 def guess(kv: float, grams: float) -> tuple[float, float]:
-    """Ohm, and amps with nothing on it, of an outrunner whose data sheet doesn't say. Fitted to 62 motors of T-Motor, mostly within half and twice."""
-    return 16.4e6 / kv**2 / grams**1.6, 0.0017 * grams**0.7 * kv**0.5
+    """Ohm, and amps with nothing on it, of an outrunner whose data sheet doesn't say. Fitted to 205 motors of T-Motor and iFlight from 8 g up,
+    from racing drones to heavy lifters. Eight of ten lie between a quarter less and half more."""
+    return 0.0355 * (kv / 1000) ** -1.24 * (grams / 100) ** -1.36, 1.74 * (kv / 1000) ** 0.84 * (grams / 100) ** 0.99
 
 
 @dataclass(frozen=True)

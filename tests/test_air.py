@@ -42,7 +42,7 @@ def plane(battery_x=200.0, speed=19.0, span=1000, tail=True, **air):
     ]  # fmt: skip
     if tail:
         pieces.append({"id": "tail", "label": "Tailplane", "shapes": [{"kind": "box", "size": [100, 400, 3]}], "at": [[-390, 0, 6, 0, 0, 0]]})
-    rotor = {"piece": "prop", "d": 203, "pitch": 152, "volts": 10.8, "kv": 1400}
+    rotor = {"piece": "prop", "d": 203, "pitch": 152, "volts": 10.8, "kv": 1500}
     return {"name": "Plane", "pieces": pieces, "stands": False,
             "air": {"rotors": [rotor], "wings": ["left", "right"] + ["tail"] * tail, "speed": speed} | air}  # fmt: skip
 

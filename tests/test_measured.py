@@ -1,12 +1,14 @@
 """Our sums against what others have measured. The files in measured/ name who measured it, and under which license."""
 
 import csv
+import re
 from pathlib import Path
 
 import pytest
 
 from bonkbuild.things import air, ground, water
 from bonkbuild.things.judge import STUFF
+from bonkbuild.things.lift import _list, _n
 
 HERE = Path(__file__).parent / "measured"
 
@@ -53,6 +55,29 @@ def test_propellers():
     assert between(still, 0.7, 1.35) > 100 and between(moving, 0.65, 1.4) > 100
 
 
+def test_small_fast_motors_on_the_bench_of_their_maker():
+    """Racing drones, from the parts list: propellers from 4.5 inch, on batteries of 4 and 6 cells."""
+    watts, full, turns = [], [], []
+    for i in _list("thobby"):
+        kv = _n(i.specs.get("KV"))
+        ohm, idle = air.guess(kv or 1, i.grams or 50)
+        sheet = {k: _n(v) for k, v in i.specs.items()}
+        said = next((v / 1000 for k, v in sheet.items() if "Resistance" in k), 0)
+        ohm = said if ohm / 8 < said < ohm * 8 else ohm
+        idle = next((v for k, v in sheet.items() if k.startswith("Idle")), 0) or idle
+        for k, v in i.specs.items():
+            m = re.fullmatch(r"Measured at ([\d.]+) V with \S+, ([\d.]+)x([\d.]+)x(\d) in", k)
+            if not m or not kv or float(m[2]) < 4.5:
+                continue
+            points = [tuple(map(float, p)) for p in re.findall(r"(\d+) g for (\d+) W at (\d+) rpm", v)]
+            d = air.Drive(air.Prop(float(m[2]) * 0.0254, float(m[3]) * 0.0254, int(m[4])), air.Motor(kv, ohm, idle), float(m[1]))
+            full.append(d.full()[0] / air.G * 1000 / max(points)[0])
+            for g, w, n in points[1:]:
+                watts.append(d.needs(g / 1000 * air.G)[0] / w)
+                turns.append(d.prop.turns(g / 1000 * air.G) * 60 / n)
+    assert between(full, 0.8, 1.65) > 100 and between(watts, 0.65, 1.4) > 400 and between(turns, 0.88, 1.17) > 400
+
+
 def test_motors_with_propellers():
     watts, full, amps = [], [], []
     for r in rows("motors.csv"):
@@ -64,7 +89,7 @@ def test_motors_with_propellers():
             newton, a = drive.full()
             full, amps = [*full, newton / (r["grams"] / 1000 * air.G)], [*amps, a / r["amps"]]
     assert between(watts, 0.8, 1.25) > 120  # none of them was used to fit the propellers
-    # `REACH` was fitted to 28 of these
+    # `REACH` was fitted to all 437 bench tests of T-Motor in the library, and these are some of them
     assert between(full, 0.8, 1.3) > 35 and between(amps, 0.8, 1.45, 0.15) > 35
 
 
@@ -73,11 +98,12 @@ def test_a_plane_that_flies_level():
     for r in rows("planes.csv"):
         wing = air.Wing(r["area"], r["span"], 0, r["area"] / r["span"], True)
         plane = air.Plane([wing], 2.2 * r["area"], r["kg"] * air.G)
-        drive = air.Drive(air.Prop(5 * 0.0254, 3.5 * 0.0254, 3), air.Motor(3550, *air.guess(3550, 20)), r["volts"])
+        drive = air.Drive(air.Prop(5 * 0.0254, 3.5 * 0.0254, 3), air.Motor(3550, 0.076, 1.29), r["volts"])
         assert r["speed"] > 0.95 * plane.stall  # it did fly that slowly
         if r["speed"] >= air.EASY * plane.stall:
             ratios.append(r["watts"] / drive.needs(plane.drag(r["speed"]), r["speed"])[0])
-    assert len(ratios) == 8 and 0.8 < min(ratios) and max(ratios) < 1.45, ratios
+    # Its motor used to be guessed, with a seventh of the ohms on its data sheet. That hid how careful the drag is
+    assert len(ratios) == 8 and 0.68 < min(ratios) and max(ratios) < 1.2, ratios
 
 
 def test_gearmotors_under_load():

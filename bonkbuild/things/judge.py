@@ -952,7 +952,8 @@ def _hovers(out: list[Check], d: Draw, up: list, newton: float, low: tuple[float
                + ("" if worst < 1.1 else " Move the battery so that the weight sits in the middle of them."), value=round(worst, 2), limit=1.1)
     _check(out, "lifts", "physics", "Takes off", "PASS" if spare >= 1.8 else "WARN" if spare >= 1.3 else "FAIL",
            f"At full power its propellers lift {spare:.1f} times its weight of {newton / air.G * 1000:.0f} g. It takes 1.8 to climb and to stay calm in wind. "
-           "On motors that their maker measured, this sum was mostly within 20 %.", value=round(spare, 2), limit=1.8, unit="times")  # fmt: skip
+           "In 416 bench tests by a maker of motors, this sum was mostly between 10 % too low and 30 % too high.",
+           value=round(spare, 2), limit=1.8, unit="times")
     if spare > 1:
         _check(out, "hover", "physics", "Power to hover", "PASS",
                f"About {watts:.0f} W from the battery, {newton / air.G * 1000 / watts:.1f} g for each watt. Arms and a body under the propellers cost more.",
