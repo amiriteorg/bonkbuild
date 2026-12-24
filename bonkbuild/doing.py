@@ -1,13 +1,13 @@
 """What a long job is doing right now, so whoever waits for it can see that and can stop it.
 
-A job belongs to the context it was started in, so the code deep inside only calls `say()`. Without a job, as on the command line, nothing happens.
+A job belongs to the context it was started in, so the code deep inside only calls `say()`. Without a job nothing happens.
 """
 
 from __future__ import annotations
 
 import subprocess
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -24,6 +24,7 @@ class Job:
     since: float = field(default_factory=time.monotonic)
     stopped: bool = False
     programs: list[subprocess.Popen[str]] = field(default_factory=list)  # the model's own ones, while they are answering
+    tell: Callable[[str], None] | None = None  # who wants to hear every step, as the command line does
 
 
 _jobs: dict[str, Job] = {}
@@ -31,12 +32,12 @@ _now: ContextVar[Job | None] = ContextVar("job", default=None)
 
 
 @contextmanager
-def job(id: str) -> Iterator[None]:
+def job(id: str, tell: Callable[[str], None] | None = None) -> Iterator[None]:
     """Everything inside belongs to the job `id`. An empty id is no job."""
     if not id:
         yield
         return
-    mine = _jobs[id] = Job()
+    mine = _jobs[id] = Job(tell=tell)
     token = _now.set(mine)
     try:
         yield
@@ -49,6 +50,8 @@ def say(text: str) -> None:
     if j := _now.get():
         if j.stopped:
             raise Stopped
+        if j.tell and text != j.text:
+            j.tell(text)
         j.text = text
 
 

@@ -15,6 +15,14 @@ def test_without_a_job_nothing_happens():
     doing.stop("nobody")
 
 
+def test_the_command_line_hears_every_step_once():
+    heard = []
+    with doing.job("a", heard.append):
+        for text in ("Reading", "Drawing", "Drawing", "Reading"):
+            doing.say(text)
+    assert heard == ["Reading", "Drawing", "Reading"]
+
+
 def test_a_job_says_what_it_is_doing_and_is_gone_afterwards():
     with doing.job("a"):
         doing.say("Drawing it")

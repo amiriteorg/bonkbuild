@@ -5,10 +5,12 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 
-from . import pipeline
+from . import doing, pipeline
 from .db import default_db, load_dir
 from .library.buy import ready_made
 from .report import verdict
@@ -105,6 +107,19 @@ def _llm(a: argparse.Namespace) -> dict:
     return {"llm": True, "model": name}
 
 
+def _step() -> Callable[[str], None]:
+    """Says what a long job is doing, and how long it has been at it."""
+    start = time.monotonic()
+
+    def tell(text: str) -> None:
+        if text.endswith(" tried"):  # it counts up several times a second
+            return
+        m, s = divmod(int(time.monotonic() - start), 60)
+        print(f"{m:3}:{s:02}  {text}", file=sys.stderr, flush=True)
+
+    return tell
+
+
 def _models(a: argparse.Namespace) -> int:
     from .agents import model_name
     from .models import here
@@ -120,7 +135,11 @@ def _build(a: argparse.Namespace) -> int:
     db = default_db()
     if unknown := [x for x in a.without if x not in db.parts]:
         raise ValueError(f"unknown part: {', '.join(unknown)}. See: bonkbuild parts list")
-    r = pipeline.run(a.goal, db, **_llm(a), exclude=a.without)
+    with doing.job("cli", _step()):
+        llm = _llm(a)
+        if llm["llm"]:
+            doing.say("Reading your goal")
+        r = pipeline.run(a.goal, db, **llm, exclude=a.without)
     print(r.best.model_dump_json(indent=2) if a.json else r.report)
     if not a.json and (sold := ready_made(a.goal)):
         print("## You can buy this\n\nFrom the parts list:\n")
@@ -142,7 +161,8 @@ def _change(a: argparse.Namespace) -> int:
     if a.out.exists() and any(a.out.iterdir()):
         raise ValueError(f"{a.out} isn't empty. Name a new folder.")
     a.llm = True
-    r = pipeline.done(change(was.name, a.words, was.spec, _llm(a)["model"]))
+    with doing.job("cli", _step()):
+        r = pipeline.done(change(was.name, a.words, was.spec, _llm(a)["model"]))
     print(r.report)
     for path in pipeline.save(r, a.out):
         print(path, file=sys.stderr)
