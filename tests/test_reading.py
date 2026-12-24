@@ -356,3 +356,51 @@ def test_what_a_name_means_it_has_to_do(goal, when, then):
 def test_a_smoke_alarm_says_that_it_is_none_to_rely_on():
     b = solve(parse_goal("a fire alarm"))[0]
     assert any("certified" in c.detail for c in b.checks if c.id == "safety")
+
+
+@pytest.mark.parametrize(
+    ("goal", "id", "grams", "kg"),
+    [
+        ("a stool lighter than 1.5 kg", "stool", 1500, None),
+        ("a kitchen table that weighs under 3 kg", "table", 3000, None),
+        ("a shelf that weighs less than 2 kg", "wall_shelf", 2000, None),
+        ("a bench of at most 12 kg for 2 people", "stool", 12000, 200),
+        ("a table for 80 kg that weighs at most 9 kg", "table", 9000, 80),
+        ("a shelf for 20 kg of books, at most 5 kg", "wall_shelf", 5000, 20),
+        ("a stool weighing less than 2 kg that holds 90 kg", "stool", 2000, 90),
+        # and what it holds is still what it holds
+        ("a shelf for a printer that weighs under 20 kg", "wall_shelf", None, 20),
+        ("a stool that holds up to 150 kg", "stool", None, 150),
+        ("a shelf for up to 30 kg", "wall_shelf", None, 30),
+        ("a shelf for books that weigh less than 15 kg", "wall_shelf", None, 15),
+    ],
+)
+def test_what_it_weighs_is_not_what_it_holds(goal, id, grams, kg):
+    s = parse_goal(goal)
+    assert s.object.ready == id and s.unread == []
+    assert (s.constraints.max_mass_g, s.object.own.get("kg")) == (grams, kg)
+
+
+@pytest.mark.parametrize(
+    ("goal", "kind"),
+    [
+        ("a folding stool", "a folding stool"),
+        ("a table that folds flat", "a folding table"),
+        ("a folding camping table that weighs under 3 kg", "a folding table"),
+        ("a collapsible workbench", "a folding table"),
+        ("a fold-down wall shelf", "a folding shelf"),
+        ("a picnic table for 6 people", "a picnic table with benches"),
+        ("a wheelchair lift", "a wheelchair lift"),
+        ("a car jack", "a car jack"),
+        ("a small winch", "a small winch"),
+    ],
+)
+def test_furniture_that_moves_is_not_swapped_for_fixed_furniture(goal, kind):
+    s = parse_goal(goal)
+    assert s.beyond == kind and s.object is None
+    assert f"Nobody has drawn {kind} yet" in verdict(solve(s)[0])
+
+
+@pytest.mark.parametrize(("goal", "id"), [("a table for folding laundry", "table"), ("a laundry folding table", "table"), ("a shelf for my folding chairs", "wall_shelf")])
+def test_a_place_to_fold_does_not_fold(goal, id):
+    assert parse_goal(goal).object.ready == id

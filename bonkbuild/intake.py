@@ -64,6 +64,31 @@ def _heaviest(t: str) -> float | None:
     return None
 
 
+WEIGHT = rf"{NUM} ?(kg|kilos?|g|grams?|lbs?|pounds)\b"
+WEIGHS = (
+    rf"(?:(?:that|which|and|it) )*(?:(?:should|must|may|can) )?(?:weigh(?:s|ing)? {LESS}|lighter than |(?:no|not) heavier than |"
+    rf"(?:not|doesn't) weigh more than ){WEIGHT}"
+)
+CARGO = (  # "for a printer that weighs 20 kg" says what it holds. "for 2 people that weighs 12 kg" doesn't
+    r"\b(?:for|holds?|holding|carr(?:y|ies|ying)|supports?) (?:an?|my|the|our|\d+(?! ?(?:kg|kilos?|g|lbs?|people|persons|adults|kids|children)\b)) "
+    r"(?!(?:\w+ )?(?:camper|van|car|boat|tent|balcony|terrace|garden|kitchen|office|bedroom|bathroom|hallway|wall)\b)(?:[a-z-]+ ){1,3}$"
+)
+
+
+def _own_weight(t: str, end: int) -> tuple[float, str] | None:
+    """What the thing itself may weigh, in grams, and the words that say so. `end` is where its name ends."""
+    grams = lambda n, unit: _f(n) * ready.KG[unit] * 1000  # noqa: E731
+    for m in re.finditer(WEIGHS, t):
+        if not re.search(CARGO, t[: m.start()]) and not re.match(r"weigh ", m[0]) and not re.match(r"(?:that|which) weigh ", m[0]):
+            return grams(m[1], m[2]), m[0]
+    if m := re.match(rf" (?:of {LESS}|(?:under|below|less than) ){WEIGHT}", t[end:]):  # "a stool under 2 kg"
+        return grams(m[1], m[2]), m[0]
+    for m in re.finditer(rf"(?:,|;| and| but) (?:it )?{LESS}{WEIGHT}(?= ?(?:[,.;]|$))", t):  # "for 20 kg of books, at most 5 kg"
+        if (load := re.search(WEIGHT, t[: m.start()])) and grams(load[1], load[2]) > grams(m[1], m[2]):
+            return grams(m[1], m[2]), m[0]
+    return None
+
+
 # Words that no English sentence has, and words that nearly every one has
 FOREIGN = (r"\b(?:ein|eine|einen|einem|der|das|für|mit|ich|möchte|und|une|des|pour|avec|qui|je|veux|el|los|una|para|quiero|uma|quero|il|gli|"
            r"een|voor|het|ik|jeg|vil|gerne|til|og|som|med|att|och|jag)\b")
@@ -115,6 +140,7 @@ def _parse(text: str) -> RequirementsSpec:
         s = _system(t, beyond[0] if beyond else None)
         it = None if beyond else subject(t)
         named = it and not s.functions and re.search(r"(?:holder|mount|stand|rack|hanger|organi[sz]er|tray|clamp|clip|ramp|opener|cover|case)s?$", it[0])
+        named = named or it and re.search(r"\b(?:lift|hoist|crane|winch|jack|elevator)s?$", it[0])  # more than the motor in it
         if it and (it[1] in s.unread or named) and not found(it[2]):
             s.beyond = it[0]  # "a stirling engine" has something that turns, and is no motor on a plug
         return s
@@ -294,7 +320,7 @@ MOVING = (  # what else the readers of drones, rovers and arms go by
 )
 MAYBE = (  # also a car in a garage and a tank full of water
     r"(?<!for my )(?<!for the )(?<!for a )(?<!in my )(?<!in the )"
-    r"\bcar\b(?! (?:mount|charger|seat|door|battery|key|alarm|holder|phone|trunk|window|park|wash)|port)|\btank\b|driving|\bwing\b"
+    r"\bcar\b(?! (?:mount|charger|seat|door|battery|key|alarm|holder|phone|jack|lift|trunk|window|park|wash)|port)|\btank\b|driving|\bwing\b"
 )
 
 
@@ -309,6 +335,9 @@ LACKS = {  # what drones, rovers and arms from here don't do
     "Live video": r"\bfpv\b|live (?:video|picture|view)|video (?:link|stream|feed)",
 }
 COPTER = r"(?:drone|quad(?:copter)?|(?:multi)?copter|multirotor)"
+# A laundry folding table stays as it is
+FOLDS = r"(?<!laundry )(?<!clothes )\b(?:fold(?:ing|able|s)?|collapsible|collapsing)(?:[- ](?:up|down|away|out|flat))?"
+THAT_FOLDS = r"(?:(?:that|which|i can|you can|and) (?:(?:can (?:be )?|is |are ))?(?:fold(?:s|ed|able)?|collaps(?:es?|ed|ible))|with folding)\b"
 BEYOND = [  # machines nothing here can become. (what to call it, the words, what the nearest thing we have is)
     ("a boat", r"\b(?:sail)?boat\b|\bcatamaran\b|\bhovercraft\b", "system"),
     ("an underwater machine", r"\bsubmarine\b|\brov\b|underwater (?:robot|drone|vehicle)", "system"),
@@ -347,6 +376,11 @@ BEYOND = [  # machines nothing here can become. (what to call it, the words, wha
     ("a robot hand", r"\brobot(?:ic)? hand\b|\bprosthe\w+ (?:hand|arm)\b|\bbionic hand\b", "system"),
     ("a CNC machine", r"\bcnc\b(?: (?:machine|router|mill))?|\blaser (?:cutter|engraver)\b", "system"),
     ("a 3D printer", r"(?<=^ )(?:(?:i (?:want|need|would like)|build|make|design)(?: me)? )?(?:a |my own |an? \w+ )3-?d[- ]printer\b", "system"),
+    ("a folding table", rf"{FOLDS} (?:[a-z]+ ){{0,3}}(?:tables?|desks?|work ?bench(?:es)?)\b|\b(?:tables?|desks?|work ?bench(?:es)?) {THAT_FOLDS}", "system"),
+    ("a folding stool", rf"{FOLDS} (?:[a-z]+ ){{0,3}}stools?\b|\bstools? {THAT_FOLDS}", "system"),
+    ("a folding bench", rf"{FOLDS} (?:[a-z]+ ){{0,3}}bench(?:es)?\b|\bbench(?:es)? {THAT_FOLDS}", "system"),
+    ("a folding shelf", rf"{FOLDS} (?:[a-z]+ ){{0,3}}(?:shel(?:f|ves)|shelving|racks?)\b|\b(?:shel(?:f|ves)|racks?) {THAT_FOLDS}", "system"),
+    ("a picnic table with benches", r"\bpicnic (?:table|bench)(?:es|s)?\b", "system"),
     ("a table that goes up and down", r"height[- ]adjustable (?:\w+ )?(?:desk|table)\b|(?:sit[- ](?:to[- ])?stand|electric standing) desk\b|"
         r"\b(?:desk|table)\b[^.]{0,30}\b(?:goes|moves|slides|drives) up\b", "system"),
     ("a telescope", r"\btelescope\b", "system"),
@@ -544,14 +578,18 @@ def _object(t: str) -> RequirementsSpec | None:
     rest = ready.rest(r, t)
     if any(re.search(rx, rest) for rx in (FLIES, ARMS, WINGS, DRIVES)) or set(found(rest)) - {"weight", "distance", *found(at[0])}:
         return None
-    wish, many, said, used = ready.read(r, t, at.start())
+    own = _own_weight(t, at.end())
+    wish, many, said, used = ready.read(r, t.replace(own[1], " " * len(own[1]), 1) if own else t, at.start())
     used += [rf"\b{re.escape(w.lower())}" for w in re.findall(r"\w{4,}", r.thing.name)]  # a pot "with a saucer" has one
     c: dict = {}
     if m := re.search(rf"(?:\$|usd ?|€){NUM}", t) or re.search(rf"{NUM} ?(?:usd|dollars|bucks|€|eur)", t):
         c["max_budget_usd"] = _f(m[1])
         if "€" in m[0] or "eur" in m[0]:
             said.append("Prices here are in dollars. We read your euro amount as dollars.")
-    if "kg" not in wish.own and (m := _heaviest(t)):
+    if own:
+        c["max_mass_g"] = own[0]
+        used.append(re.escape(own[1].strip()))
+    elif "kg" not in wish.own and (m := _heaviest(t)):
         c["max_mass_g"] = m
     if best != "balanced" and r.id != "lift_drone" and not any(s.tune for s in r.thing.sizes):
         said.append("Nothing here can be left out without changing what it does. Smaller sizes make it cheaper and lighter.")
