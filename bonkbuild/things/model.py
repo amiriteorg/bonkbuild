@@ -128,34 +128,41 @@ class Load(Strict):
 
 
 class Join(Strict):
-    """What holds two pieces together where weight goes through: a group of bolts or wood screws, or a weld."""
+    """What holds two pieces together where weight goes through: bolts, screws, inserts, a weld or glue."""
 
     label: Word = "Joint"
-    how: Literal["bolts", "weld", "screws"] = Field("bolts", description="screws: into pine or plywood")
+    how: Literal["bolts", "weld", "screws", "inserts", "glue"] = Field(
+        "bolts", description="screws: they cut their own thread in pine, plywood or printed plastic. inserts: threads that are melted into printed plastic"
+    )
     kg: Num = Field(description="what weighs on this one joint, across the bolts or along the seam")
     arm: Num = Field(0.0, description="mm from the joint out to where that weight hangs or stands. It tries to tip the joint open")
     out: Num = Field(0.0, description="kg that pull the two pieces straight apart")
-    piece: Id = Field(description="the thinner or weaker of the two pieces. Its material counts. screws: the piece they end in")
-    wall: Num = Field(description="mm of that piece's wall at the joint. screws: mm of the other piece, the one they go through first")
-    n: Num = Field(1.0, description="bolts and screws: how many there are")
-    d: Num = Field(8.0, description="bolts and screws: the thread in mm, 8 for M8")
-    deep: Num | None = Field(None, description="screws: mm that they go into `piece`, at least 6 times `d`")
-    end: bool = Field(False, description="screws: they go into the end of a board, along its grain, where they hold a third and nothing that pulls")
+    piece: Id = Field(description="the thinner or weaker of the two pieces. Its material counts. screws and inserts: the piece they end in")
+    wall: Num = Field(0.0, description="mm of that piece's wall at the joint. screws: mm of the other piece, the one they go through first. "
+                      "inserts: mm of plastic around each, at least 2.4. glue: leave it out")  # fmt: skip
+    n: Num = Field(1.0, description="bolts, screws and inserts: how many there are")
+    d: Num = Field(8.0, description="bolts, screws and inserts: the thread in mm, 8 for M8")
+    deep: Num | None = Field(None, description="screws: mm that they go into `piece`, in wood at least 6 times `d`. inserts: how long they are")
+    end: bool = Field(False, description="screws and glue: into the end of a board, where screws hold a third and nothing that pulls, and glue holds nothing")
     grade: Literal["4.6", "8.8", "10.9", "a2-70"] = Field("8.8", description="bolts: the class on the head. a2-70 is stainless")
-    top: Num = Field(1.0, description="bolts and screws with an arm: how many of them are pulled")
-    lever: Num | None = Field(None, description="bolts and screws with an arm: mm from the pulled ones to the edge that it tips over")
+    top: Num = Field(1.0, description="bolts, screws and inserts with an arm: how many of them are pulled")
+    lever: Num | None = Field(None, description="bolts, screws and inserts with an arm: mm from the pulled ones to the edge that it tips over")
     seam: Num = Field(2.0, description="weld: how thick, in mm. No thicker than the wall")
-    high: Num | None = Field(None, description="weld: how long it is on each side, in the direction of the weight")
-    wide: Num = Field(0.0, description="weld: how long it is at the top and at the bottom, 0 if it is only on the sides")
+    high: Num | None = Field(None, description="weld: how long it is on each side, in the direction of the weight. glue: how long the glued face is that way")
+    wide: Num = Field(0.0, description="weld: how long it is at the top and at the bottom, 0 if it is only on the sides. glue: how wide the glued face is")
 
     @model_validator(mode="after")
     def _whole(self) -> Join:
         if self.how == "weld" and self.high is None:
             raise ValueError("a weld in `joins` needs `high`")
-        if self.how != "weld" and self.arm not in (0, "0") and self.lever is None:
+        if self.how == "glue" and (self.high is None or self.wide in (0, "0")):
+            raise ValueError("glue in `joins` needs `high` and `wide`")
+        if self.how != "glue" and self.wall in (0, "0"):
+            raise ValueError(f"{self.how} in `joins` need `wall`")
+        if self.how not in ("weld", "glue") and self.arm not in (0, "0") and self.lever is None:
             raise ValueError(f"{self.how} in `joins` with an `arm` need `lever`")
-        if self.how == "screws" and self.deep is None:
-            raise ValueError("screws in `joins` need `deep`")
+        if self.how in ("screws", "inserts") and self.deep is None:
+            raise ValueError(f"{self.how} in `joins` need `deep`")
         return self
 
 

@@ -113,3 +113,48 @@ def test_the_furniture_holds_together_with_the_screws_on_its_list(id):
         size = thing.numbers(own)
         length = value(thing.joins[0].wall, size) + value(thing.joins[0].deep, size)
         assert f"× {length:g} mm" in b.thing.buy[0]["name"]
+
+
+def test_an_insert_holds_what_others_measured():
+    """SPIROL's M6 of 8.76 × 12.7 mm with 2 walls and 15 % infill: about two thirds of 4300 N in PLA."""
+    u = joins.held(6, 1, 12.7, 0, 1000, "pla", melted=True)
+    most = 1000 * joins.RESERVE / u.share
+    assert 0.55 * 4300 < most < 0.75 * 4300
+    assert joins.held(6, 1, 12.7, 0, 1000, "petg", melted=True).share > u.share
+
+
+def test_a_screw_in_a_print_holds_no_more_than_the_weaker_tests():
+    most = 1000 * joins.RESERVE / joins.held(4, 1, 10, 0, 1000, "pla", melted=False).share
+    tests = [480, 525, 800, 475, 520, 995, 465, 785, 2005, 320, 640, 945, 525, 720, 935, 550, 785, 2110, 435, 505, 890, 425, 900, 1160, 625, 925, 1310]
+    assert sum(most / joins.RESERVE < t for t in tests) == 27 and most < sorted(tests)[9]
+
+
+def test_inserts_and_screws_in_a_print():
+    held = {"kg": 4, "arm": 60, "lever": 30, "n": 4, "top": 2, "d": 3, "deep": 5.7}
+    good = found(arm("pla", how="inserts", wall=3, **held))
+    assert good.status == "PASS" and "4 inserts M3, 5.7 mm long" in good.detail
+    assert found(arm("pla", how="screws", wall=3, **held)).value < good.value
+    thin = found(arm("pla", how="inserts", wall=1.5, **held))
+    assert thin.status == "FAIL" and "2.4 mm of plastic" in thin.detail
+    assert found(arm("pine", how="inserts", wall=3, **held)).status == "UNKNOWN"
+
+
+def test_plastic_that_is_used_to_the_limit_gets_a_warning():
+    c = found(arm("pla", kg=1, out=1, how="inserts", wall=3, d=3, deep=5.7))
+    near = c.value * 0.9
+    assert found(arm("pla", kg=near, out=near, how="inserts", wall=3, d=3, deep=5.7)).status == "WARN"
+
+
+def test_glue_slides_well_and_opens_easily():
+    side = found(arm("pla", how="glue", wide=40, high=40, kg=100))
+    assert side.status == "PASS" and "40 × 40 mm" in side.detail
+    assert found(arm("pla", how="glue", wide=40, high=40, kg=100, arm=100)).status == "FAIL"
+    assert found(arm("pine", how="glue", wide=100, high=100, kg=100)).status == "PASS"
+    end = found(arm("pine", how="glue", wide=100, high=100, kg=100, end=True))
+    assert end.status == "FAIL" and "dowels" in end.detail
+
+
+@pytest.mark.parametrize("wrong", [{"how": "glue"}, {"how": "glue", "high": 20}, {"how": "inserts"}, {"wall": 0}])
+def test_new_joints_say_enough_too(wrong):
+    with pytest.raises(ValidationError):
+        arm(**wrong)

@@ -604,7 +604,7 @@ def _legs(out: list[Check], d: Draw, made: list[Made], g: float) -> None:
 
 
 def _joins(out: list[Check], d: Draw) -> None:
-    """Whether the bolts and welds carry what goes through them."""
+    """Whether bolts, screws, welds and glue carry what goes through them."""
     t = d.thing
     pieces = {p.id: p for p in t.pieces}
     for i, j in enumerate(t.joins):
@@ -617,10 +617,12 @@ def _joins(out: list[Check], d: Draw) -> None:
         if j.how == "weld" and stuff not in joins.WELD:
             _check(out, f"join_{i}", "physics", label, "FAIL", f"{STUFF[stuff].name if stuff else p.label} can't be welded. Bolt or glue it.")
             continue
-        if j.how == "screws" and stuff not in joins.WOOD:
-            _check(out, f"join_{i}", "physics", label, "UNKNOWN", f"We only know how screws hold in pine and plywood, not in {p.label.lower()}.")
+        known = {"screws": {*joins.WOOD, *joins.CUT}, "inserts": joins.MELTED, "glue": joins.GLUE}.get(j.how)
+        if known is not None and stuff not in known:
+            what = {"screws": "screws hold in wood and prints", "inserts": "inserts hold in PLA and PETG", "glue": "glue holds on wood, metal and prints"}
+            _check(out, f"join_{i}", "physics", label, "UNKNOWN", f"We only know how {what[j.how]}, not in {p.label.lower()}.")
             continue
-        sums = {"weld": _welded, "bolts": _bolted, "screws": _screwed}[j.how]
+        sums = {"weld": _welded, "bolts": _bolted, "screws": _screwed if stuff in joins.WOOD else _held, "inserts": _held, "glue": _glued}[j.how]
         if not (said := sums(j, d.known, stuff or "", kg * joins.G, pull * joins.G, kg * joins.G * arm)):
             continue
         use, what, more, end = said
@@ -628,7 +630,10 @@ def _joins(out: list[Check], d: Draw) -> None:
         can = load / use.share
         room = "That leaves room for more than three times as much." if use.share < 1 / 3 else f"It would do about {_n(can)} kg."
         text = f"{room} {end}" if ok else f"About {_n(can)} kg is the most, then {use.what} takes more than we allow. {more}"
-        _check(out, f"join_{i}", "physics", label, "PASS" if ok else "FAIL", f"{head} on {what}. {text}", value=round(can, 1), limit=round(load, 1), unit="kg")
+        slow = ok and use.share > CREEP and stuff in joins.CUT and j.how in ("screws", "inserts", "glue")
+        text += " Plastic gives way slowly under a weight that never lets go, so leave more room." if slow else ""
+        status = "WARN" if slow else "PASS" if ok else "FAIL"
+        _check(out, f"join_{i}", "physics", label, status, f"{head} on {what}. {text}", value=round(can, 1), limit=round(load, 1), unit="kg")
     metal = any(p.make in ("cut", "saw") and p.material in METAL for p in t.pieces)
     if not t.joins and t.loads and metal and len(t.pieces) > 1:
         _check(out, "joins", "physics", "Holds together", "UNKNOWN",
@@ -675,6 +680,32 @@ def _screwed(j: Join, known: dict[str, float], stuff: str, aside: float, pull: f
     if use.what == "the end of the board":
         more = "Screws don't hold a pull in the end of a board. Use a bracket or a bolt."
     return use, what + (", into the end of a board" if j.end else ""), more, "Glue makes it stronger, and that isn't counted."
+
+
+def _held(j: Join, known: dict[str, float], stuff: str, aside: float, pull: float, tip: float) -> Said | None:
+    n, size, top, lever = max(1.0, value(j.n, known)), value(j.d, known), max(1.0, value(j.top, known)), value(j.lever or 0, known)
+    deep, wall, melted, many = value(j.deep or 0, known), value(j.wall, known), j.how == "inserts", "s" if value(j.n, known) > 1 else ""
+    if min(size, deep) <= 0 or tip and lever <= 0:
+        return None
+    what = f"{n:.0f} insert{many} M{size:g}, {_n(deep)} mm long" if melted else f"{n:.0f} screw{many} of {_n(size)} mm, {_n(deep)} mm into the plastic"
+    if melted and wall < joins.AROUND - 0.05:
+        return joins.Use(99.0, "a wall that thin"), what, f"Leave {_n(joins.AROUND)} mm of plastic around each insert. Here it is {_n(wall)} mm.", ""
+    use = joins.held(size, n, deep, aside, pull / n + (tip / lever / top if tip else 0.0), stuff, melted)
+    more = "Take longer or thicker ones, or more of them, or a bolt with a nut that goes all the way through."
+    end = "That is from tests of printed plastic, with two walls around the hole."
+    return use, what, more, end
+
+
+def _glued(j: Join, known: dict[str, float], stuff: str, aside: float, pull: float, tip: float) -> Said | None:
+    high, wide = value(j.high or 0, known), value(j.wide, known)
+    if min(high, wide) <= 0:
+        return None
+    what = f"glue on {_n(wide)} × {_n(high)} mm"
+    if j.end and stuff in joins.WOOD:
+        return joins.Use(99.0, "glue there"), what + ", at the end of a board", "The end of a board soaks it up. Add dowels, screws or a corner piece.", ""
+    kind = "wood glue" if stuff in joins.WOOD else "epoxy on faces that were sanded and wiped clean"
+    more = "Make the glued face larger, or add screws or bolts."
+    return joins.glue(wide, high, aside, pull, tip, stuff), what, more, f"That counts on {kind}, on all of that face. It is easy to peel open from an edge."
 
 
 def hull2(points: list[Line2]) -> list[Line2]:
