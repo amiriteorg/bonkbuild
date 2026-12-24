@@ -27,6 +27,14 @@ LID = block("lid", [100, 100, 5], (0, 0, 10))
 OPEN = {"label": "Open", "joints": [{"pieces": ["lid"], "axis": [0, 1, 0], "at": [-50, 0, 15], "by": -110}]}
 
 
+def test_a_size_the_page_hides_is_no_advice():
+    """Changing a drawn tricopter ended in a KeyError: the search for what would make it work tried a size that the page doesn't list."""
+    sizes = [{"id": "w", "label": "Width", "value": 100, "min": 10}, {"id": "d", "label": "Depth", "value": 100, "min": 10, "hide": True}]
+    goals = [{"label": "Area", "value": "w * d", "at_most": 9000}]
+    b, *_ = built([block("base", ["w", "d", 10])], sizes=sizes, goals=goals)
+    assert b.status != "FEASIBLE" and [r.text.split(":")[0] for r in b.relaxations] == ["Width"]
+
+
 def test_what_is_taken_off_before_is_not_in_the_way():
     """The arms of a tricopter folded while its propellers, which have to come off for that, stayed in the air."""
     wall = block("wall", [10, 100, 80]) | {"at": [[-65, 0, 0, 0, 0, 0], [300, 0, 0, 0, 0, 0]]}

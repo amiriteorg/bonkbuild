@@ -414,7 +414,7 @@ def _single(spec: RequirementsSpec, b: VerifiedBuild, left: list[int], partly: b
     assert spec.object and b.thing
     out, start = [], _far(b)
     now = {x.id: x.value for x in b.thing.sizes}
-    for s in [s for s in thing_of(spec.object).sizes if not s.result and (among is None or s.id in among)]:
+    for s in [s for s in thing_of(spec.object).sizes if not s.result and not s.hide and (among is None or s.id in among)]:
         for up in (True, False):
             best, last = start, now[s.id]
             for v in _steps(s, now[s.id], up):
