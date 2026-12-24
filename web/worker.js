@@ -28,6 +28,7 @@ async function library() {
     const r = await fetch(new URL(`./library/${id}.jsonl`, import.meta.url));
     if (r.ok) py.FS.writeFile(`/engine/bonkbuild/_data/library/${id}.jsonl`, new Uint8Array(await r.arrayBuffer()));
   }));
+  py.runPython("from bonkbuild.library.find import forget; forget()"); // a drawing may have looked something up before
 }
 
 const started = start().catch((e) => postMessage({ failed: String(e.message || e) }));

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from functools import cache
+from functools import cache, cached_property, lru_cache
 from pathlib import Path
 
 import yaml
@@ -16,17 +17,24 @@ MM = {"mm": 1, "cm": 10, "m": 1000, "in": 25.4, "inch": 25.4, "inches": 25.4, '"
 KG = {"kg": 1, "kilos": 1, "kilo": 1, "g": 0.001, "gram": 0.001, "grams": 0.001, "lb": 0.4536, "lbs": 0.4536, "pounds": 0.4536}
 LEN = r"(?:(mm|cm|m|inch(?:es)?|in|\"|ft|feet|foot|')(?![a-z]))"
 UNITS = {"mm": (LEN, MM), "kg": (r"(kg|kilos?|g|grams?|lbs?|pounds)\b", KG), "°": (r"(°|degrees?|deg)", {}), "L": (r"(l|liters?|litres?)\b", {}),
-         "mAh": (r"(mah|ah)\b", {"ah": 1000}), "h": (r"(h|hours?|days?)\b", {"day": 24, "days": 24}), "in": (r"(\"|inch(?:es)?|in)(?![a-z])", {})}  # fmt: skip
+         "min": (r"(minutes?|mins?|hours?|hrs?|h)\b", {"hour": 60, "hours": 60, "hr": 60, "hrs": 60, "h": 60}), "mAh": (r"(mah|ah)\b", {"ah": 1000}),
+         "h": (r"(h|hours?|days?)\b", {"day": 24, "days": 24}), "in": (r"(\"|inch(?:es)?|in)(?![a-z])", {})}  # fmt: skip
 
 
 @dataclass
 class Ready:
     id: str
     words: str
-    thing: Thing
+    make: Callable[[tuple[tuple[str, float], ...]], Thing]  # from the sizes the user set
     ignore: str = ""
     tell: list[list[str]] = field(default_factory=list)  # what people ask of it that it doesn't do: words, and the answer
     xyz: list[str] = field(default_factory=list)
+    also: Callable[[dict[str, float]], dict[str, str]] | None = None  # files that only this thing has
+
+    @cached_property
+    def thing(self) -> Thing:
+        """As it is when nobody asks for anything special."""
+        return self.make(())
 
 
 def _folder() -> Path:
@@ -35,12 +43,33 @@ def _folder() -> Path:
     return repo if repo.is_dir() else here / "_data" / "things"
 
 
+def _always(t: Thing) -> Callable[[tuple[tuple[str, float], ...]], Thing]:
+    return lambda _: t
+
+
+@lru_cache(maxsize=64)
+def _lift(own: tuple[tuple[str, float], ...]) -> Thing:
+    from . import lift
+
+    return lift.thing(dict(own))
+
+
+def _lift_files(own: dict[str, float]) -> dict[str, str]:
+    from . import lift
+
+    return {"ardupilot.param": lift.settings(own)}
+
+
+MADE_BY = {"lift": (_lift, _lift_files)}  # things whose parts change with what is asked of them, so code draws them
+
+
 @cache
 def all_ready() -> dict[str, Ready]:
     out = {}
     for p in sorted(_folder().glob("*.yaml")):
         d = yaml.safe_load(p.read_text(encoding="utf-8"))
-        out[p.stem] = Ready(p.stem, d["words"], Thing.model_validate(d["thing"]), d.get("ignore", ""), d.get("tell", []), d.get("xyz", []))
+        make, also = MADE_BY[d["made_by"]] if "made_by" in d else (_always(Thing.model_validate(d["thing"])), None)
+        out[p.stem] = Ready(p.stem, d["words"], make, d.get("ignore", ""), d.get("tell", []), d.get("xyz", []), also)
     return out
 
 
@@ -52,7 +81,7 @@ def get(id: str) -> Ready:
 
 
 def thing_of(wish: Wish) -> Thing:
-    t = wish.drawn or get(wish.ready or "").thing
+    t = wish.drawn or get(wish.ready or "").make(tuple(sorted(wish.own.items())))
     if not wish.plastic:
         return t
     return t.model_copy(update={"pieces": [p.model_copy(update={"material": wish.plastic}) if p.make == "print" else p for p in t.pieces]})

@@ -127,6 +127,18 @@ That last line holds from 1.4 times the slowest speed on. Closer to it the real 
 
 Not in it: how it steers, spins and lands, whether its tail and fin keep it straight, flutter, gusts, what a body under the propellers costs, propellers above each other, helicopters, balloons and flapping wings. Try it low, over grass, and look up what the law allows where you live.
 
+### A drone for a load
+
+"A drone that carries 2 kg for 20 minutes" isn't one drawing that gets stretched. [`lift.py`](../bonkbuild/things/lift.py) goes through the parts list each time: 30 motors with the propellers their maker tested them with (94 pairs), 212 batteries and 10 carbon tubes. It takes the cheapest set that lifts the load, lasts that long and has at least twice the thrust it weighs, which is [what ArduPilot asks for](https://ardupilot.org/copter/docs/advanced-multicopter-design.html). Then it draws the frame around them: arms, clamps, plates, legs as long as the load is high, a mast for the GPS. You get the saw list, the plates, the prints, the wiring and the settings for ArduPilot.
+
+- Power to hover follows the maker's own measurements, with 4 % on top for the arms in the wind of the propellers. That 4 % is our figure.
+- Flight time is hovering with the load until 15 % of the battery is left. Flying fast, wind and cold take more.
+- What the battery gives for longer than a moment also limits the thrust. Where a seller only prints a C rating, we count 60 % of it.
+- The arms may carry 60 MPa and give 1.2 % of their length at full thrust. The seller of the tubes says 650 MPa.
+- It stops near 5 kg for a few minutes, 3 kg for a quarter of an hour, or 2 kg for 40 minutes, because one board controls all four motors and takes 6 cells and 45 A each.
+
+Nobody has built one of these yet. The holes for the motor's screws are missing in the plates, because T-Motor shows them only in pictures. How the arms swing, and what a hard landing does, isn't worked out.
+
 ### Things that drive
 
 A drawing names what it stands on, which of those wheels have a motor, how fast and how steep it has to go, and the worst floor. Code reads the size and the place of each wheel from what is drawn, shares the weight between them, and works out the speed at full power, how much of their strength the motors need on the flat, the steepest slope and what stops it there (motors, grip or tipping over backwards), the force to turn on the spot, the room under it, and the power from the battery. A motor from the parts list brings its own numbers, turned into the voltage it gets.

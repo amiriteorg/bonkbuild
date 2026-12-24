@@ -208,6 +208,8 @@ def parse_goal(text: str) -> RequirementsSpec:
         opt = "balanced"
 
     _nothing(c, said)
+    if vehicle == "multirotor" and not beyond and not (inside and not outside) and (big := _lifter(t, c, fleet)):
+        return big
     missing = [name for name, rx in (LACKS | {SIGHT: NOT_YET[SIGHT]}).items() if re.search(rx, t)]
     if "photography" in tags:
         ask.append("Cameras aren't in the parts list yet. How heavy is yours? Add it as payload.")
@@ -329,6 +331,52 @@ def _nothing(c: dict, said: list[str]) -> None:
         if k in c and c[k] <= 0:
             del c[k]
             said.append(f"Nothing has a {what} of 0, so we left that limit out.")
+
+
+LIFTS = r"deliver\w*|cargo|parcels?|packages?|heavy|transport\w*|bring\w*|payload|load|carr(?:y|ies|ying)|lift\w*|picks? up"
+FAR, PACE = rf"{NUM} ?(km|kilomet\w+|miles?|mi)\b(?! ?/| ?per| ?an)", 10.0  # m/s it flies from one place to another
+
+
+def _lifter(t: str, c: dict, fleet: int) -> RequirementsSpec | None:
+    """A drone that carries more, or stays up longer, than a small kit can. Its parts are chosen for the load and the time."""
+    guards = c.get("prop_guards_required") and re.search(r"duct|guard|whoop|cage|safe around|near people", t)
+    if guards or re.search(r"\bsmall|\bmicro\b|\bmini\b|\btiny\b|palm", t):
+        return None
+    r, said = ready.get("lift_drone"), []
+    wish, _, _, used = ready.read(r, t)
+    own, trip = wish.own, None
+    if "payload_mass_g" in c:
+        own["kg"] = c["payload_mass_g"] / 1000
+    elif "kg" in own and ("max_mass_g" in c or not re.search(LIFTS, t)):
+        del own["kg"]  # what it may weigh itself
+    if "min_flight_time_min" in c:
+        own["minutes"] = c["min_flight_time_min"]
+    elif m := (trip := re.search(FAR, t)):
+        far, back = _f(m[1]) * (1.609 if m[2].startswith("mi") else 1), 1 if re.search(r"one[- ]way", t) else 2
+        own["minutes"] = round(back * far * 1000 / PACE / 60 + 2, 1)
+        way = "There" if back == 1 else "There and back"
+        said.append(f"We count on {PACE:g} m/s. {way} it takes {own['minutes']:.0f} minutes, with two for going up and down.")
+        said.append("Out of your sight a drone needs a permit almost everywhere, and a radio that reaches that far. Neither is planned here.")
+    if own.get("kg", 0) < 0.15 and own.get("minutes", 0) < 25 and not trip:
+        return None
+    if "kg" not in own:
+        own["kg"] = 0.2
+        said.append("You named no load, so it carries 200 g, such as a small camera.")
+    if "minutes" not in own:
+        said.append("You didn't say how long it flies. We count on 15 minutes.")
+    if m := re.search(r"hexa\w*|octo\w*|(?:6|six|8|eight)[- ](?:rotors?|arms?|motors?)", t):
+        said.append(f'It gets four motors. We can\'t draw one for "{m[0]}" yet.')
+    if "min_speed_mps" in c:
+        said.append("How fast it flies isn't worked out for a drone like this.")
+    keep = {k: v for k, v in c.items() if k in ("max_budget_usd", "max_mass_g", "max_footprint_mm", "payload_mass_g", "min_flight_time_min")}
+    if "long" in own:
+        keep.pop("max_footprint_mm", None)  # those were the sizes of its load
+    used += [LIFTS, FAR, FLIES, r"hexa\w*|octo\w*|one[- ]way|outdoors?|outside|survey\w*|autonom\w*|hover\w*|camera",
+        *(rx for words in (TAGS, LOCALIZATION, COMMS, LACKS) for rx in words.values())]
+    return RequirementsSpec(
+        vehicle_type="object", environment="outdoor", constraints=Constraints(**keep), fleet_size=min(fleet, 500), assumptions_made=said, object=wish,
+        missing=[name for name, rx in LACKS.items() if re.search(rx, t)], unread=leftover(t, used, acts=False),
+    )  # fmt: skip
 
 
 def _object(t: str) -> RequirementsSpec | None:

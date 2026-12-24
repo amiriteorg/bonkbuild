@@ -8,11 +8,11 @@ from math import ceil, floor, log, log10
 from typing import Any
 
 from .. import proof
-from ..looks.kit import Pen, euler, on, rpy
+from ..looks.kit import Pen, circle, euler, on, rpy
 from ..schemas import Check, MadePart, Relaxation, RequirementsSpec, Shown, ShownPiece, ShownSize, VerifiedBuild
 from .circuit import look as look_at
 from .judge import FLOW, METAL, STUFF, Work, grams, usd, used, work
-from .model import Piece, Size, Wish
+from .model import Piece, Rotor, Size, Wish
 from .moves import Place
 from .ready import thing_of
 
@@ -274,14 +274,16 @@ def _changes(spec: RequirementsSpec, b: VerifiedBuild, limit: int = 4) -> list[R
     assert spec.object
     tries = TRIES if sum(len(m.mesh[1]) for m in work(spec.object).made) < 1500 else TRIES // 3
     own: dict[str, float] = {}
-    said: list[str] = []
+    said: dict[str, str] = {}
+    asked: dict[str, float] = {}  # what the drawing can't have at all
     now = b
     if far := [c for c in b.checks if c.id.startswith("range_")]:
         own = {c.id.removeprefix("range_"): c.limit for c in far if c.limit is not None}
-        said = [f"{c.label}: {c.limit:g} instead of {c.value:g} {c.unit}".strip() for c in far]
+        asked = {c.id.removeprefix("range_"): c.value for c in far if c.value is not None}
+        said = {c.id.removeprefix("range_"): f"{c.label}: {c.limit:g} instead of {c.value:g} {c.unit}".strip() for c in far}
         now = judge(_with(spec, own))
         if now.status == "FEASIBLE":
-            return [Relaxation(changes={"object": now.spec.object.model_dump(mode="json")}, text=" and ".join(said), build_name=b.name)]
+            return [Relaxation(changes={"object": now.spec.object.model_dump(mode="json")}, text=" and ".join(said.values()), build_name=b.name)]
     for _ in range(3):
         if found := _single(now.spec, now, [tries]):
             if own:
@@ -291,13 +293,13 @@ def _changes(spec: RequirementsSpec, b: VerifiedBuild, limit: int = 4) -> list[R
             return _allow(b)
         _, s, v, then = min(better, key=lambda x: (_far(x[3])[0], x[0]))
         own[s.id] = v
-        said.append(_say(now, s, v))
+        said[s.id] = _say(now, s, v, asked.get(s.id))
         now = then
     else:
         return _allow(b)
     out = []
     for _, s, v, then in found[:limit]:
-        text = " and ".join([*said, _say(now, s, v)])
+        text = " and ".join((said | {s.id: _say(now, s, v, asked.get(s.id))}).values())
         out.append(Relaxation(changes={"object": _with(spec, own | {s.id: v}).object.model_dump(mode="json")}, text=text, build_name=then.name))
     return out + _allow(b)
 
@@ -355,10 +357,10 @@ def _allow(b: VerifiedBuild) -> list[Relaxation]:
     return [Relaxation(changes={bad[0].requirement: v}, text=say[bad[0].requirement].format(v), build_name=b.name)]
 
 
-def _say(b: VerifiedBuild, s: Size, v: float, back: bool = False) -> str:
-    """A change in words: to `v` from what `b` has, or `back` from `v` to what `b` has."""
+def _say(b: VerifiedBuild, s: Size, v: float, asked: float | None = None, back: bool = False) -> str:
+    """A change in words: to `v` from what was `asked` or `b` has, or `back` from `v` to what `b` has."""
     assert b.thing
-    now = next(x.value for x in b.thing.sizes if x.id == s.id)
+    now = next(x.value for x in b.thing.sizes if x.id == s.id) if asked is None else asked
     if back:
         now, v = v, now
     if s.whole and (s.min, s.max) == (0, 1):
@@ -415,6 +417,7 @@ def scene(b: VerifiedBuild) -> dict[str, Any]:
     assert b.spec.object
     w, sc = work(b.spec.object), Scene()
     lift = _layers(w)
+    turns = {r.piece: r for r in w.thing.air.rotors} if w.thing.air else {}
     moves = [{"label": q.label, "loop": q.loop, "unit": q.unit, "far": [round(far, 1) for far, _ in q.shown], "items": {}} for q in w.moves]
     for m in w.made:
         p, v = m.piece, m.mesh[0]
@@ -425,7 +428,9 @@ def scene(b: VerifiedBuild) -> dict[str, Any]:
             turn = rpy(rx, ry, rz)
             at = [c + sum(turn[r][q] * mid[q] for q in range(3)) for r, c in enumerate((x, y, z))]
             label = p.label + (f" {i + 1}" if len(m.placed) > 1 else "")
-            sc.add(p.id, label, pen, at, euler(turn), key=p.id, src="" if p.make == "buy" else "made")
+            way = -1 if i % 2 == 0 else 1  # neighbours turn against each other
+            blades = _blades(turns[p.id], w.numbers, m.size, way) if p.id in turns else None
+            sc.add(p.id, label, blades or pen, at, euler(turn), key=f"{p.id} {way}" if blades else p.id, src="" if p.make == "buy" else "made")
             if p.id in lift:
                 sc.items[-1]["lift"] = lift[p.id]
             for q, out in zip(w.moves, moves, strict=True):
@@ -433,6 +438,19 @@ def scene(b: VerifiedBuild) -> dict[str, Any]:
                     out["items"][len(sc.items) - 1] = [_pose(now[p.id, i], mid) for _, now in q.shown]
     sc.view = [0.62, -0.72, 0.5]
     return sc.out() | ({"moves": moves} if moves else {})
+
+
+def _blades(r: Rotor, known: dict[str, float], size: tuple[float, float, float], way: int) -> Pen | None:
+    """A propeller is worked out as the disc it sweeps, and shown as what it is."""
+    from ..looks import air
+
+    d, thin = _num(r.d, known), min(range(3), key=lambda i: size[i])
+    if thin == 1:
+        return None
+    pen = air.prop(d, _num(r.pitch, known), round(_num(r.blades, known)), way, "carbon", hub=max(6.0, d * 0.05), hub_h=max(3.0, d * 0.016),
+                   wide=d * 0.09, thick=max(1.0, d * 0.006), slots=False)  # fmt: skip
+    pen.ext(circle(d), 0.6, "clear", holes=[circle(d - 0.012 * d)])  # how far they reach
+    return pen if thin == 2 else Pen().put(pen, (0, 0, 0, 0, 90, 0))
 
 
 def _pose(p: Place, mid: list[float]) -> list[float]:
@@ -484,11 +502,11 @@ def steps(b: VerifiedBuild) -> list[dict[str, Any]]:
         size = " × ".join(f"{v:g}" for v in p.size)
         if p.make == "print":
             long = f"about {_hours(p.hours * p.n)}{' in all' if p.n > 1 else ''}"
-            out.append((f"Print the {p.label.lower()}", f"{each}{p.material}, {size} mm, {long}. {p.note}", [p.id]))
+            out.append((f"Print the {_low(p.label)}", f"{each}{p.material}, {size} mm, {long}. {p.note}", [p.id]))
         elif p.make == "board":
-            out.append((f"Have the {p.label.lower()} made", f"{each}{size} mm. {p.note}", [p.id]))
-        elif p.make == "buy":
-            out.append((f"Get the {p.label.lower()}", f"{each}{p.note}", [p.id]))
+            out.append((f"Have the {_low(p.label)} made", f"{each}{size} mm. {p.note}", [p.id]))
+        elif p.make == "buy" and p.usd != 0:  # what costs nothing is the user's own
+            out.append((f"Get the {_low(p.label)}", f"{each}{p.note}", [p.id]))
     black = {STUFF["carbon"].name}
     if sawn := [p for p in b.thing.pieces if p.make == "saw"]:
         text = "The saw list is in the files. " + " ".join(f"{p.label}: {p.n} × {max(p.size):g} mm." for p in sawn)
@@ -510,6 +528,11 @@ def steps(b: VerifiedBuild) -> list[dict[str, Any]]:
         title, _, text = line.partition(". ")
         out.append((title.rstrip("."), text, [p.id for p in b.thing.pieces if p.label.lower() in line.lower()]))
     return [{"title": t, "text": x.strip(), "parts": ids, "wires": []} for t, x, ids in out]
+
+
+def _low(label: str) -> str:
+    """As it stands inside a sentence. GPS stays GPS."""
+    return " ".join(w if any(c.isupper() for c in w[1:]) else w.lower() for w in label.split(" "))
 
 
 def _hours(h: float) -> str:

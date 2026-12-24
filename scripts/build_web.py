@@ -84,11 +84,15 @@ def manifold() -> None:
     (out / "version").write_text(MANIFOLD, encoding="utf-8")
 
 
+LISTS = ("tmotor", "gensace", "carbon")  # bonkbuild/things/lift.py picks from them. The others are only fetched for a search
+
+
 def engine() -> None:
     """The package, the parts database and the ready things as one zip, with fixed timestamps so equal input gives equal bytes."""
     files = {p.relative_to(ROOT).as_posix(): p for p in sorted((ROOT / "bonkbuild").rglob("*.py"))}
     files |= {f"bonkbuild/_data/{p.relative_to(ROOT).as_posix()}": p for p in sorted((ROOT / "parts_db").rglob("*.yaml"))}
     files |= {f"bonkbuild/_data/things/{p.name}": p for p in sorted((ROOT / "things").glob("*.yaml"))}
+    files |= {f"bonkbuild/_data/library/{p.name}": p for p in (ROOT / "library" / f"{id}.jsonl" for id in LISTS)}
     with zipfile.ZipFile(WEB / "engine.zip", "w", zipfile.ZIP_DEFLATED) as z:
         for name, p in files.items():
             z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), p.read_bytes(), zipfile.ZIP_DEFLATED)

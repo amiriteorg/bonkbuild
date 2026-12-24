@@ -121,6 +121,8 @@ try {
   await type("A boat that measures water temperature");
   await until("a boat isn't called buildable", `document.querySelector("h1").textContent === "Nobody has drawn a boat yet" && document.getElementById("fixes").textContent.includes("bonkbuild serve") && document.getElementById("machine").textContent.startsWith("Only this part of it")`);
   await until("the next goal can be built as soon as this one shows", `window.dead === false`);
+  await type("A drone that carries 1 kg for 15 minutes");
+  await until("a drone for a load is put together from the parts list", `document.querySelector("h1").textContent === "This can be made" && document.getElementById("machine").textContent.startsWith("Drone for a load")`);
   await type("a ball bearing");
   await until("what is for sale can be bought", `document.querySelector("h1").textContent === "You can buy this" && document.querySelectorAll("#sold a[href^='https://']").length === 3 && document.getElementById("sold").textContent.includes("$")`);
   await type("A stirling engine");

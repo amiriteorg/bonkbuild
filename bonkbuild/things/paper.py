@@ -10,7 +10,7 @@ from html import escape
 from .. import program
 from ..case import stl
 from ..schemas import VerifiedBuild
-from . import circuit
+from . import circuit, ready
 from .judge import KERF, SHEET, STUFF, Work, _bar, bars, plank, sheets, work
 from .kernel import Poly
 from .model import Circuit
@@ -46,6 +46,8 @@ def files(b: VerifiedBuild) -> dict[str, str]:
             out |= {"circuit.kicad_sch": circuit.schematic(c, b.name), "wiring.csv": circuit.wiring_csv(c)} | _board(w, c, b.name)
             if w.thing.program:
                 out |= program.files(c, w.thing.program)
+    if good and b.spec.object.ready and (also := ready.get(b.spec.object.ready).also):
+        out |= also(b.spec.object.own)
     out["thing.json"] = json.dumps(w.thing.model_dump(mode="json", exclude_defaults=True) | {"set": b.spec.object.own}, indent=1, ensure_ascii=False)
     return out | {"verified_build.json": b.model_dump_json(indent=2)}
 

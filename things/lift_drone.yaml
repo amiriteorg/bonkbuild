@@ -1,0 +1,5 @@
+# A drone that carries something. Which motors, propellers, battery and tubes it gets is chosen from the parts list
+# by bonkbuild/things/lift.py, each time anew for the load and the flight time.
+words: (?!)
+made_by: lift
+xyz: [long, wide, high]
