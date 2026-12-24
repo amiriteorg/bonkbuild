@@ -224,7 +224,7 @@ def _asks(w: Work) -> list[dict[str, Any]]:
     def how(a: Any) -> str:
         return a.how or (goals[a.by.lower()].detail if a.by.lower() in goals else "")
 
-    return [{"words": a.words, "how": how(a), "state": state(a), "expert": a.expert} for a in t.asks]
+    return [{"words": a.words.rstrip(" .,;:"), "how": how(a), "state": state(a), "expert": a.expert} for a in t.asks]
 
 
 def _sources(w: Work) -> list[dict[str, Any]]:

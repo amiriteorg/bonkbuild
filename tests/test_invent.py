@@ -9,6 +9,7 @@ from pydantic_ai.models.function import FunctionModel
 from bonkbuild import agents, doing, invent, pipeline
 from bonkbuild.library.item import Item
 from bonkbuild.schemas import RequirementsSpec
+from bonkbuild.things.build import solve
 from bonkbuild.things.model import Thing, Wish
 
 BOX = {
@@ -264,6 +265,13 @@ def test_a_number_nobody_asked_for_is_not_called_the_users():
     assert "it should be at least 10 min" in says("films while flying") and "`target: true`" in says("films while flying")
     assert "you want at least 10 min" in says("flies for 10 minutes") and "target" not in says("flies for 10 minutes")
     assert says("films while flying", target=True) == "WARN"
+
+
+def test_a_request_that_is_a_whole_sentence_loses_its_full_stop():
+    ask = {"id": "a1", "words": "Add a pin.", "by": "body", "how": "It has one."}
+    t = Thing.model_validate(BOX | {"asks": [ask]})
+    b = solve(RequirementsSpec(vehicle_type="object", object=Wish(drawn=t)))
+    assert b.thing.asks[0]["words"] == "Add a pin"
 
 
 def test_words_that_the_sums_contradict_come_back():
