@@ -73,7 +73,7 @@ KINDS: dict[str, tuple[str, str]] = {  # id: (name on the page, words in a reque
     "chassis": ("Chassis", r"chassis"),
     "profile": (
         "Metal section",
-        r"extrusions?|\b[tv]-?slots?\b|box sections?|tub(?:es?|ing)\b|pipes?|beams?\b|angle iron|steel (?:angles?|channels?)"
+        r"extrusions?|thread(?:ed)? rods?|\b[tv]-?slots?\b|box sections?|tub(?:es?|ing)\b|pipes?|beams?\b|angle iron|steel (?:angles?|channels?)"
         r"|(?:steel|aluminium|aluminum|carbon(?: fib(?:er|re))?) (?:profiles?|rods?|bars?|strips?|sheets?)",
     ),
     "tool": ("Tool", r"tools?|programmers?"),

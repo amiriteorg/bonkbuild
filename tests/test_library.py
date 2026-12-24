@@ -324,7 +324,7 @@ def test_the_codes_of_rails_are_read_with_and_without_a_space():
         assert re.search(r"MGN[ -]?12", f.rated(q)[0][0].name), q
 
 
-@pytest.mark.parametrize(("goal", "kind"), [("a bolt M8x30", "screw"), ("a ball bearing", "bearing"), ("a 12V water pump", "pump"), ("a heat sink", "heatsink"), ("a compression spring", "spring")])
+@pytest.mark.parametrize(("goal", "kind"), [("a bolt M8x30", "screw"), ("a ball bearing", "bearing"), ("a 12V water pump", "pump"), ("a heat sink", "heatsink"), ("a compression spring", "spring"), ("M8 threaded rod 1 m", "profile")])
 def test_a_goal_that_is_a_part_can_be_bought(goal, kind):
     from bonkbuild.library.buy import ready_made
 
