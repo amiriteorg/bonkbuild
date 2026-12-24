@@ -56,6 +56,10 @@ def test_more_costs_more() -> None:
     assert few.usd <= fpv.plan(5, 8, 6, 0).usd and few.usd <= fpv.plan(5, 5, 9, 0).usd and few.usd <= fpv.plan(5, 5, 6, 155).usd
 
 
+def test_a_size_between_two_gets_the_closest_propeller() -> None:
+    assert round(fpv.plan(5.75, 5, 6, 0).drive.d / 25.4) == 5 and round(fpv.plan(6.2, 5, 6, 0).drive.d / 25.4) == 7
+
+
 def test_what_no_set_can_do_is_said() -> None:
     b = solve(spec(inch=5, punch=9, minutes=25))[0]
     assert b.status == "INFEASIBLE" and [c.label for c in b.checks if c.status == "FAIL"] == ["Hovering time"]

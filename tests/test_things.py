@@ -108,8 +108,9 @@ def test_every_size_of_a_ready_thing_changes_something():
             if s.result:
                 continue
             now = base.numbers[s.id]
-            v = now + 1 if s.whole else now * 1.15
+            v = now + 1 if s.whole else now * 1.15 or (s.max or 1) / 2  # 15 % more of nothing is nothing
             v = v if s.max is None or v <= s.max else now - 1 if s.whole else now * 0.85
+            v = next((x for x in s.only or () if x != now), v)  # what the page offers instead
             then = work(Wish(ready=id, own={s.id: v}))
             same = then.totals == base.totals and [c.detail for c in then.checks] == [c.detail for c in base.checks] and len(then.placed) == len(base.placed)
             assert not same or then.views != base.views, f"{id}: {s.id}"

@@ -35,7 +35,7 @@ def test_nothing_is_invented():
         ("rover at 3.6 km/h", "min_speed_mps", 1),
         ("rover that climbs 20 degrees", "max_slope_deg", 20),
         ("rover on tracks", "drive", "tracks"),
-        ("racing drone, thrust to weight of 5", "min_thrust_to_weight", 5),
+        ("small racing drone, thrust to weight of 5", "min_thrust_to_weight", 5),
     ],
 )
 def test_numbers(text, field, value):

@@ -178,9 +178,11 @@ def _plan(inch: float, punch: float, minutes: float, extra: float, room: float) 
     db, fit, near = default_db(), None, None
     fixed = db[BOARD].mass_g + db[RADIO].mass_g + (EYES.grams or 0) + 9 + SMALL + extra
     cash = db[BOARD].price_usd + db[RADIO].price_usd + (EYES.usd or 0) + 14
-    some = [d for d in drives() if abs(d.d / 25.4 - inch) <= 0.55 and d.full()[1] <= BOARD_A]
+    some = [d for d in drives() if d.full()[1] <= BOARD_A]
     if not some:
-        raise ValueError(f"nobody in the parts list measured a motor with a propeller of {inch:g} inch that this board can feed")
+        raise ValueError("nobody in the parts list measured a motor that this board can feed")
+    off = max(0.55, min(abs(d.d / 25.4 - inch) for d in some))  # the closest one, for a size that nobody has
+    some = [d for d in some if abs(d.d / 25.4 - inch) <= off]
     for d in some:
         full, amps = d.full()
         for p in best(d.cells):
