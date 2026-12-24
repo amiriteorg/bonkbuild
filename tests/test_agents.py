@@ -67,6 +67,23 @@ def test_what_is_worn_is_drawn_and_not_put_in_a_box(monkeypatch):
     assert s.vehicle_type == "object" and s.object.ready == "phone" and "wrist" in seen[1]
 
 
+@pytest.mark.parametrize(
+    ("goal", "kind"),
+    [("A tricopter with a tilting tail motor that films while flying", "multirotor"), ("a flying wing with 1.5 m wingspan", "fixed_wing"),
+     ("a six wheeled rover with rocker bogie suspension", "rover"), ("a boat that measures water temperature", "system")],
+)  # fmt: skip
+def test_a_machine_with_another_layout_is_drawn_new(monkeypatch, goal, kind):
+    """A tricopter became a drone with four motors, because the model called it a multirotor."""
+    from bonkbuild import invent
+    from bonkbuild.things.model import Wish
+
+    monkeypatch.setattr(invent, "draw", lambda goal, wish, model, spec: Wish(ready="phone"))
+    more = {"functions": [{"does": "water_temp"}]} if kind == "system" else {}
+    s = agents.intake(goal, says(vehicle_type=kind, **more))
+    assert s.vehicle_type == "object" and s.object.ready == "phone"
+    assert agents.intake("a drone for my office", says(vehicle_type="multirotor")).vehicle_type == "multirotor"
+
+
 def test_what_a_model_never_gets_right_is_told_and_its_lost_rules_come_back():
     s = agents.intake("Water the plants when the soil is dry", says(vehicle_type="system", functions=[{"does": "soil"}, {"does": "pump"}, {"does": "moon_phase"}]))
     assert s.missing == ["Moon phase"] and [(r.when, r.then) for r in s.rules] == [("soil", "pump")]

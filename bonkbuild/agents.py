@@ -274,7 +274,10 @@ def intake(goal: str, model: Any = None) -> RequirementsSpec:
         spec = agent.run_sync(f"The goal:\n{goal}\n\nWhat a simple keyword reader made of it:\n{draft}").output
     except UnexpectedModelBehavior as e:
         raise Unusable(str(e)) from e
-    if spec.vehicle_type == "system" and not spec.functions:  # nothing we have ready does it, so it is drawn new, with parts that are looked for
+    from .intake import _beyond
+
+    if spec.vehicle_type != "object" and (_beyond(f" {goal.lower()} ") or spec.vehicle_type == "system" and not spec.functions):
+        # nothing we have ready is or does it, so it is drawn new, with parts that are looked for
         spec = _object(spec.model_copy(update={"vehicle_type": "object"}), plain)
     if spec.vehicle_type == "object" and not spec.object:
         from .invent import draw

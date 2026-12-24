@@ -107,6 +107,8 @@ def _parse(text: str) -> RequirementsSpec:
     c: dict = {}
 
     beyond = _beyond(t)
+    if beyond and beyond[0].startswith(("a drone with six", "a drone with eight")) and re.search(LIFTS, t) and re.search(rf"{NUM} ?k?g\b", t):
+        beyond = None  # we have a drone for loads. It says that it gets four motors
     if not beyond and (thing := _object(t)):
         return thing
     if (beyond[1] if beyond else _kind(t)) == "system":
@@ -118,11 +120,13 @@ def _parse(text: str) -> RequirementsSpec:
         return s
 
     # What kind of machine
-    if re.search(r"\barm\b|manipulator|gripper|pick[- ]and[- ]place|robot arm", t):
+    if beyond:
+        vehicle = beyond[1]
+    elif re.search(r"\barm\b|manipulator|gripper|pick[- ]and[- ]place|robot arm", t):
         vehicle = "manipulator"
     elif re.search(r"fixed[- ]?wing|\bplane\b|airplane|aeroplane|aircraft|glider|\bwing\b", t):
         vehicle = "fixed_wing"
-    elif re.search(rf"{DRIVES}|{MAYBE}", t) or beyond and beyond[1] == "rover":
+    elif re.search(rf"{DRIVES}|{MAYBE}", t):
         vehicle = "rover"
     else:
         vehicle = "multirotor"
@@ -304,6 +308,7 @@ LACKS = {  # what drones, rovers and arms from here don't do
     "Spraying": r"\bspray\w*",
     "Live video": r"\bfpv\b|live (?:video|picture|view)|video (?:link|stream|feed)",
 }
+COPTER = r"(?:drone|quad(?:copter)?|(?:multi)?copter|multirotor)"
 BEYOND = [  # machines nothing here can become. (what to call it, the words, what the nearest thing we have is)
     ("a boat", r"\b(?:sail)?boat\b|\bcatamaran\b|\bhovercraft\b", "system"),
     ("an underwater machine", r"\bsubmarine\b|\brov\b|underwater (?:robot|drone|vehicle)", "system"),
@@ -315,6 +320,31 @@ BEYOND = [  # machines nothing here can become. (what to call it, the words, wha
     ("an electric vehicle to ride", r"electric (?:skateboard|scooter|bike|bicycle|go-?kart|wheelchair|car)\b|\be-?(?:bike|scooter)\b|"
         r"\bgo-?kart\b|\bhoverboard\b", "system"),
     ("a helicopter", r"\bhelicopter\b", "multirotor"),
+    ("a tricopter", r"\btri-?copters?\b|\by-?copters?\b|\b(?:three|3)[- ](?:rotors?|motors?|arms?) (?:drone|copter)s?\b", "multirotor"),
+    ("a drone with six motors", r"\bhexa-?copters?\b|\bhexa(?:rotor)?(?= drone)|\b(?:six|6)[- ](?:rotors?|motors?|arms?) (?:drone|copter)s?\b", "multirotor"),
+    ("a drone with eight motors", r"\bocto-?copters?\b|\b(?:eight|8)[- ](?:rotors?|motors?|arms?) (?:drone|copter)s?\b", "multirotor"),
+    ("a drone with propellers above each other", r"\bcoax(?:ial)?[- ](?:drone|copter)s?\b|\bx8[- ](?:drone|copter)s?\b", "multirotor"),
+    ("a folding drone", rf"\bfold(?:s|ing|able|ed)?\b(?:[- ]up)?(?: \w+){{0,2}} {COPTER}|{COPTER} (?:that|which) (?:can )?folds?\b|{COPTER} with fold\w+ arms",
+        "multirotor"),
+    ("a plane that takes off straight up", r"\bvtol\b|tail-?sitter|tilt-?(?:rotor|wing)|"
+        r"(?:plane|aircraft) (?:that )?(?:takes|taking) off (?:straight up|vertically)", "fixed_wing"),
+    ("a flying wing", r"\bflying[- ]wing\b", "fixed_wing"),
+    ("a glider", r"(?<!para)(?<!hang )\bglider\b|\bsailplane\b", "fixed_wing"),
+    ("a seaplane", r"\bsea-?plane\b|\bflying boat\b|\bfloat ?plane\b", "fixed_wing"),
+    ("a jet", r"\bjet[- ](?:powered )?(?:plane|aircraft|drone)\b|\bjet engine\b", "fixed_wing"),
+    ("a plane that runs on sun", r"\bsolar(?:[- ]powered)? (?:air)?(?:plane|craft|drone)\b", "fixed_wing"),
+    ("an autogyro", r"\bauto-?gyro\b|\bgyro-?(?:copter|plane)\b", "system"),
+    ("an airship", r"\bblimp\b|\bairship\b|\bzeppelin\b", "system"),
+    ("a machine that flaps its wings", r"\bornithopter\b|flapping[- ]wing\w*|\brobot(?:ic)? (?:bird|butterfly|bee|dragonfly|insect)\b", "system"),
+    ("a paraglider", r"\bpara(?:glider|motor)\b|\bhang glider\b", "system"),
+    ("a drone that also drives or swims", rf"{COPTER} (?:that|which) (?:can )?(?:also )?(?:lands? on (?:the )?water|swims?|drives?|floats?|dives?)\b|"
+        rf"\bamphibious (?:\w+ )?{COPTER}", "multirotor"),
+    ("a drone on a cable", rf"\btethered {COPTER}", "multirotor"),
+    ("a drone with an arm", rf"{COPTER} with (?:a |an )?(?:robot(?:ic)? )?(?:arm|gripper|claw)\b", "multirotor"),
+    ("a rover with six wheels", r"\b(?:six|6)[- ]wheel(?:ed|er|s)?\b|\brocker[- ]bogie\b|\bmars rover\b", "rover"),
+    ("a robot that climbs stairs", r"\b(?:robot|rover)\b[^.]{0,20}\bclimbs?(?:ing)? (?:the )?stairs\b|\bstair[- ]climbing\b", "rover"),
+    ("a robot that drives sideways", r"\bmecanum\b|\bomni-?(?:directional|wheels?)\b", "rover"),
+    ("a robot hand", r"\brobot(?:ic)? hand\b|\bprosthe\w+ (?:hand|arm)\b|\bbionic hand\b", "system"),
     ("a CNC machine", r"\bcnc\b(?: (?:machine|router|mill))?|\blaser (?:cutter|engraver)\b", "system"),
     ("a 3D printer", r"(?<=^ )(?:(?:i (?:want|need|would like)|build|make|design)(?: me)? )?(?:a |my own |an? \w+ )3-?d[- ]printer\b", "system"),
     ("a table that goes up and down", r"height[- ]adjustable (?:\w+ )?(?:desk|table)\b|(?:sit[- ](?:to[- ])?stand|electric standing) desk\b|"

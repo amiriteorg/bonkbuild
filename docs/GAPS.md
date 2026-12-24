@@ -29,7 +29,7 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 ## Reading a goal
 
 - Bonkbuild's own reader goes by words, not by meaning. It lists the words it didn't use, so check that line. A word it knows can still be meant differently.
-- Bonkbuild's own reader can't draw anything new. For boats, walking robots, mowers, helicopters and whatever else isn't in [`things/`](../things) it says so and points to a language model, which runs on your own computer only.
+- Bonkbuild's own reader can't draw anything new. For boats, walking robots, mowers, helicopters, drones with three or six motors, flying wings and whatever else isn't in [`things/`](../things) it says so and points to a language model, which runs on your own computer only.
 - Rovers drive where they are told. They don't follow lines or avoid obstacles by themselves, and drones don't follow people or send live video.
 
 ## Things
@@ -43,7 +43,7 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 - Papers are found by words, so a good one with other words is missed. No language model has used them for a drawing yet.
 - A fact counts when its quote is on its page. That doesn't make the page right, or the fact the one that matters.
 - "Better sizes" only looks at sizes the model marked, for a minute and a half, and finds a good spot, not the best one. It is as good as the checks are.
-- The drag of a boat is fitted to yacht hulls. Blunt hulls, wind, waves and planing aren't in it. For what dives, walls and seals aren't checked against the pressure, only the pressure itself is given.
+- The drag of a boat is fitted to yacht hulls. Blunt hulls, wind, waves and planing aren't in it. For what dives, walls are checked against the pressure ([THINGS.md](THINGS.md#walls-under-water)), seals and joints aren't. The sums weren't compared with tubes printed layer by layer.
 - Things that fly: thrust, power, balance, slowest speed and climb are worked out and compared with what others measured ([THINGS.md](THINGS.md#things-that-fly)). Steering, spins, flutter, gusts and landing aren't, and no language model has drawn one yet.
 - Drones for a load have four motors and one board. More than about 5 kg needs 12 cells and separate motor controllers, and loads that must not fall need eight motors. Neither can be drawn yet. Distance is counted at 10 m/s in still air.
 - FPV drones come with 5, 7 or 8 inch propellers, one board and no GPS. Speed, crashes and the pattern of the motor holes aren't worked out ([THINGS.md](THINGS.md#a-drone-to-fly-through-goggles)).

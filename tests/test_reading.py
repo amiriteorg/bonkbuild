@@ -20,6 +20,17 @@ from bonkbuild.solver import solve
         ("A ball launcher for my dog", "a launcher", "system"),
         ("an electric skateboard", "an electric vehicle to ride", "system"),
         ("a helicopter with a camera", "a helicopter", "multirotor"),
+        ("A tricopter with a tilting tail motor that films while flying", "a tricopter", "multirotor"),
+        ("a hexacopter for filming", "a drone with six motors", "multirotor"),
+        ("a foldable quadcopter that fits in a jacket pocket", "a folding drone", "multirotor"),
+        ("a VTOL plane that takes off straight up", "a plane that takes off straight up", "fixed_wing"),
+        ("a glider with 2 m wingspan", "a glider", "fixed_wing"),
+        ("a blimp with a camera", "an airship", "system"),
+        ("a robot bird", "a machine that flaps its wings", "system"),
+        ("a drone that lands on water", "a drone that also drives or swims", "multirotor"),
+        ("a mars rover with six wheels", "a rover with six wheels", "rover"),
+        ("a mecanum wheel robot", "a robot that drives sideways", "rover"),
+        ("a robot hand", "a robot hand", "system"),
     ],
 )
 def test_a_machine_we_cant_build_is_never_called_buildable(goal, kind, vehicle):
@@ -29,7 +40,8 @@ def test_a_machine_we_cant_build_is_never_called_buildable(goal, kind, vehicle):
 
 
 @pytest.mark.parametrize(
-    "goal", ["a bilge alarm for my boat", "a thermometer in the boat", "a light for my helicopter shelf", "charger monitor for an electric bike", "a drone", "a desk arm"]
+    "goal", ["a bilge alarm for my boat", "a thermometer in the boat", "a light for my helicopter shelf", "charger monitor for an electric bike", "a drone", "a desk arm",
+             "a stand for my glider", "a drone to fly indoors", "a hexacopter that carries 5 kg", "a wall mount for my folding drone"]
 )
 def test_what_it_is_for_isnt_what_it_is(goal):
     assert parse_goal(goal).beyond is None
