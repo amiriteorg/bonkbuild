@@ -15,7 +15,8 @@ Wires:
 - `note` for what carries more than 2 A: how thick the wire has to be.
 
 Controller:
-- If it needs a program, use a controller from the boards below, with sensors, radio and drivers on it as modules. Then its program can be written and compiled here. A finished autopilot or a closed controller only if the user names one.
+- If it needs a program, use a controller from the boards below, with sensors, radio and drivers on it as modules. Then its program can be written and compiled here. A closed controller only if the user names one.
+- What hovers on three or more propellers is the exception: a mistake in its program lets it fall. Give it a flight controller that is sold ready-made and runs Betaflight, INAV or ArduPilot, one that supports this layout and has enough outputs for its motors and servos. It has its own gyro. It is a device like the others, and `controller` and `board` stay empty unless a second board does something besides flying. Say in its `does` which firmware and which frame setting it runs.
 - `controller` is its device id, and `board` one of the boards below. Give every signal pin its `gpio`: the number the program uses, not the number printed on the board where the two differ.
 - Keep away from pins that decide how the chip starts, and from the ones of the USB port.
 - Motors and other loads never hang on a controller pin directly, and never on its 3.3 V.

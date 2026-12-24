@@ -424,7 +424,21 @@ def _told(goal: str, asks: list[Ask], facts: list[Source]) -> str:
     return "\n\n".join(out)
 
 
-def wire(told: str, parts: str, facts: list[Source], model: Any, program: bool = False) -> Circuit | None:
+NO_MOTOR = re.compile(r"servo|driver|esc\b|control", re.I)
+FLOWN = re.compile(r"flight controller|autopilot|pixhawk|ardupilot|betaflight|\binav\b", re.I)
+
+
+def unflown(c: Circuit) -> str:
+    """What hangs on three or more propellers falls when its program has a mistake, so that program has to be one that has flown for years."""
+    kind = lambda d: i.kind if d.part and (i := get(d.part)) else ""  # noqa: E731
+    motors = [d for d in c.devices if kind(d) == "bldc" or re.search(r"\bmotor\b", d.label, re.I) and not NO_MOTOR.search(d.label)]
+    if len(motors) < 3 or any(d.id != c.controller and (kind(d) == "flight" or FLOWN.search(d.label)) for d in c.devices):
+        return ""
+    return ("It hovers on its motors, so it needs a flight controller that is sold ready-made and runs Betaflight, INAV or ArduPilot. Take one that knows this "
+            "layout, connect gyro, receiver, motors and servos the way its maker shows, and leave `controller` and `board` out.")  # fmt: skip
+
+
+def wire(told: str, parts: str, facts: list[Source], model: Any, program: bool = False, flies: bool = False) -> Circuit | None:
     """The circuit, as good as it gets. None when nothing usable came back."""
     from pydantic_ai import ModelRetry, RunContext
     from pydantic_ai.exceptions import UnexpectedModelBehavior
@@ -442,7 +456,9 @@ def wire(told: str, parts: str, facts: list[Source], model: Any, program: bool =
         bad = [f"`{d.part}` isn't an id of the parts list. Copy one exactly, or leave `part` out." for d in c.devices if d.part and not get(d.part)]
         bad += [f"There is no fact `{d.source}`." for d in c.devices if d.source and d.source not in known]
         bad += look(c).wrong
-        if program and not (c.controller and c.board in BOARDS) and ctx.retry < 2:
+        if flies and (no := unflown(c)):
+            bad.append(no)
+        if program and not flies and not (c.controller and c.board in BOARDS) and ctx.retry < 2:
             bad.append("It needs a program, so it needs a `controller` and a `board` from the list. The program is then written and compiled for it.")
         if not bad and ctx.retry < 2 and online(model):
             bad += pins(c, facts)
@@ -512,7 +528,7 @@ def draw(goal: str, wish: Wish, model: Any = None, spec: RequirementsSpec | None
     circuit = None
     if brief.circuit:
         doing.say(f"Designing the circuit, from {len(facts)} facts that were looked up" if facts else "Designing the circuit")
-        circuit = wire(told, parts, facts, model, brief.program)
+        circuit = wire(told, parts, facts, model, brief.program, brief.flies)
     jobs = [lambda: _draw(told, wish, parts, asks, facts, circuit, brief, model, spec)]
     if circuit and circuit.controller and circuit.board in BOARDS and not look(circuit).wrong:
         jobs.append(lambda: code(told, circuit, model))
@@ -577,7 +593,7 @@ def change(goal: str, words: str, wish: Wish, model: Any = None, spec: Requireme
     if plan.circuit:
         doing.say("Changing the circuit")
         before = f"\n\nThe circuit it has now. Keep what the change doesn't touch:\n{circuit.model_dump_json(exclude_defaults=True)}" if circuit else ""
-        circuit = wire(told + before, parts, facts, model, plan.program or sketch is not None) or circuit
+        circuit = wire(told + before, parts, facts, model, plan.program or sketch is not None, was.air is not None) or circuit
     now = Shopping(floats=was.water is not None, flies=was.air is not None, drives=was.ground is not None)
     jobs = [lambda: _draw(told, wish, parts, asks, facts, circuit, now, model, spec, (was, words))]
     if circuit and circuit.controller and circuit.board in BOARDS and not look(circuit).wrong and (plan.program or sketch and circuit != was.circuit):

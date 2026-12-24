@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from bonkbuild import program, proof
+from bonkbuild import invent, program, proof
 from bonkbuild.schemas import RequirementsSpec
 from bonkbuild.solver import solve
 from bonkbuild.things import circuit
@@ -137,6 +137,18 @@ def test_two_parts_with_the_same_address():
     c = {**CAR, "devices": [*CAR["devices"], {"id": "imu2", "label": "Second sensor", "address": "0x68", "pins": [pin("VCC", "power_in", 3, 5, 10), GND, pin("SDA", "io", high=3.3), pin("SCL", "in", high=3.6)]}],
          "wires": [{**w, "pins": [*w["pins"], f"imu2.{ {'V3V3': 'VCC'}.get(w['id'], w['id']) }"]} if w["id"] in ("SDA", "SCL", "GND", "V3V3") else w for w in CAR["wires"]]}  # fmt: skip
     assert any("both answer at 0x68" in w for w in circuit.look(Circuit.model_validate(c)).wrong)
+
+
+def test_what_hovers_gets_a_flight_controller_that_is_sold():
+    """A tricopter came with a flight program of our own, which took its thrust away after four minutes."""
+    def c(*names, controller="MCU"):
+        return Circuit.model_validate({"controller": controller, "board": "esp32dev" if controller else None, "wires": [],
+                                       "devices": [{"id": id, "label": label, "pins": [{"name": "A", "does": "passive"}]} for id, label in names]})  # fmt: skip
+
+    three = [(f"M{i}", f"Motor {i} 2306") for i in range(3)]
+    assert "Betaflight" in invent.unflown(c(("MCU", "ESP32 DevKit, flight controller"), *three))
+    assert not invent.unflown(c(("FC", "iFlight BLITZ F7 flight controller"), *three, controller=None))
+    assert not invent.unflown(c(("MCU", "ESP32 DevKit"), ("SERVO", "9 g servo motor"), three[0]))  # a plane with one motor glides
 
 
 def test_the_files_of_a_circuit():

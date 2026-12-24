@@ -55,6 +55,7 @@ What flies:
 - `wings` lists every piece that lifts, both halves and the tailplane, but not the fin. Code cuts through them to read area, span and profile, and works out the slowest speed, the balance, the drag and the climb. Fly at 1.4 times the slowest speed (`all_stall`) or faster.
 - A plane carries its weight 5 to 25 % of the wing's depth in front of the point where its wings balance. Give the place of the battery along x a size with `tune: true`, and room to move. A tailplane has 15 to 25 % of the wing's area, 2.5 to 3.5 wing depths behind it. A span of 6 to 10 wing depths flies far, 4 to 6 is stiffer and easier.
 - Draw a wing half as an `outline` of its profile, 8 to 12 % thick with its underside nearly flat, pulled up by the length of the half and laid on its side in `at`, or as a `loft` when it gets narrower. Printed wings are thin shells and heavy, so think of foam board or balsa as bought sheets too. Split what is longer than the printer. The wing gets a `load` at half the span with three times the weight it carries.
+- The `steps` say how its flight controller is set up: firmware, frame setting, which output drives which motor and servo, what happens when the radio goes quiet, everything tried without propellers first, and the first hover on a line.
 - Whoever flies outdoors has rules to follow: add an `open` question with `kind: law`. Spinning propellers cut, so `care` says so. How it steers, whether it swings by itself and how it lands is not checked: those are open questions too.
 
 What drives:

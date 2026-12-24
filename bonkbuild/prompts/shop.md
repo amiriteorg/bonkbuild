@@ -25,9 +25,10 @@ Only a simple object made of wood or plastic alone can do without them.
 - `why` says in one plain sentence what the part does here and how you got the number.
 - Everything that is made of wood or plastic, and every metal plate, is drawn later. If nothing has to be bought, leave the list empty.
 - If the user names a part or a product, search for that one by its name.
+- What hovers gets a `flight controller` from the list, and one of the `questions` is which of Betaflight, INAV and ArduPilot supports its layout, with the settings for its frame, motors and servos.
 - If it needs a controller, search for a ready board that fits, such as `XIAO ESP32S3 board` or `Raspberry Pi Pico 2 W`.
 
-`circuit`: true when electricity flows in it. `program`: true when a controller has to run a program. `floats`: true when it swims on water or dives. `flies`: true when propellers or wings hold it in the air. `drives`: true when motors turn wheels or tracks on the ground.
+`circuit`: true when electricity flows in it. `program`: true when a controller has to run a program written for it. A drone needs none, because it gets a flight controller that is sold ready-made. `floats`: true when it swims on water or dives. `flies`: true when propellers or wings hold it in the air. `drives`: true when motors turn wheels or tracks on the ground.
 
 `aim`: what a better version has less or more of, once everything asked for is met. Take it from the user's words ("light", "cheap", "as long as possible"). If they say nothing about it, choose what matters most for this kind of thing and say so.
 
