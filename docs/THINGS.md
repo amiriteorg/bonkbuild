@@ -22,7 +22,7 @@ What is still wrong is shown as failed. Then there is a drawing, but no file to 
 
 Claude Sonnet drew these, and nothing failed in the checks we had at the time: a wheelchair ramp, a game console, a walking robot with four legs, a watch that shows your pulse, a balcony wind turbine, a receipt printer and a metronome for the wrist. The first six took 3 to 14 minutes, before research, circuit and program were steps of their own. The metronome went through all of them in 10 minutes. None has been made.
 
-A 60 cm lake boat took 28 minutes and failed, mostly because of a mistake in our own check: it took the hole for the propeller shaft for an open door. With that put right, code repaired the two things that were left (a switch 1 mm too low, a propeller too close to the surface), and the same drawing passes. No whole run has been made since then.
+On 24 December 2026 two came out of a whole run with nothing failed, in 14 minutes each: a 57 cm lake boat with a radio link for 1 km (1.5 kg, about $690), and a diving robot on a 25 m cable for 10 m of depth (3.2 kg, about $2,600). Both have warnings on their page. The boat stays over once it is tipped to 45°, and it has 43 °C in its hull in the sun, 2 °C below its limit. The robot has less than 1 °C to spare inside, and can't move sideways. Nobody has built either. An earlier try at the same boat failed, because our own check took the hole for its propeller shaft for an open door.
 
 The page says what is happening, and you can stop it. After 20 minutes it takes the best drawing it has instead of asking for another correction. The same happens when your plan's limit is reached halfway, and the page says so. A drawing like that uses a noticeable part of a plan's limit.
 
