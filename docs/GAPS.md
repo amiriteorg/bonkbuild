@@ -44,13 +44,13 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 - A fact counts when its quote is on its page. That doesn't make the page right, or the fact the one that matters.
 - "Better sizes" only looks at sizes the model marked, for a minute and a half, and finds a good spot, not the best one. It is as good as the checks are.
 - The drag of a boat is fitted to yacht hulls. Blunt hulls, wind, waves and planing aren't in it. For what dives, walls are checked against the pressure ([THINGS.md](THINGS.md#walls-under-water)), seals and joints aren't. The sums weren't compared with tubes printed layer by layer.
-- Things that fly: thrust, power, balance, slowest speed and climb are worked out and compared with what others measured ([THINGS.md](THINGS.md#things-that-fly)). Steering, spins, flutter, gusts and landing aren't, and no language model has drawn one yet.
+- Things that fly: thrust, power, balance, slowest speed and climb are worked out and compared with what others measured ([THINGS.md](THINGS.md#things-that-fly)). Steering, spins, flutter, gusts and landing aren't. A tricopter is the only one a language model has drawn so far.
 - Drones for a load have four motors and one board. More than about 5 kg needs 12 cells and separate motor controllers, and loads that must not fall need eight motors. Neither can be drawn yet. Distance is counted at 10 m/s in still air.
 - FPV drones come with 5, 7 or 8 inch propellers, one board and no GPS. Speed, crashes and the pattern of the motor holes aren't worked out ([THINGS.md](THINGS.md#a-drone-to-fly-through-goggles)).
 - Things that drive: speed, slope, power and turning are worked out from the drawn wheels ([THINGS.md](THINGS.md#things-that-drive)). No whole robot was measured against it, only motors and wheels one by one, and no language model has drawn one with it yet.
 - Warmth in a closed housing is worked out as one average for its air and its walls ([THINGS.md](THINGS.md#warmth-in-a-housing)). Hot spots, fans and openings aren't, and it rests on the watts the drawing names.
-- Nothing is checked for vibration, wear or loose screws, except the arms of the two drones that code draws, against the turning of their own propellers. Moving parts are only checked for the moves the drawing names, one at a time, and no language model has drawn one yet.
-- Drawn live with Claude Sonnet: a ramp, a game console, a walking robot, a watch, a wind turbine, a receipt printer and a metronome for the wrist. A lake boat and a diving robot came out of whole runs with nothing failed, but with warnings. No other model has drawn one here.
+- Nothing is checked for vibration, wear or loose screws, except the arms of the two drones that code draws, against the turning of their own propellers. Moving parts are only checked for the moves the drawing names, one at a time.
+- Drawn live with Claude Sonnet: a ramp, a game console, a walking robot, a watch, a wind turbine, a receipt printer and a metronome for the wrist. A lake boat, a diving robot and a tricopter came out of whole runs with nothing failed, but with warnings. No other model has drawn one here.
 - Changing a drawing in your own words has only been tried with stand-in models, not with a real one yet.
 - It turns down some goals. Which ones is the model's decision, by a rule in its prompt.
 
