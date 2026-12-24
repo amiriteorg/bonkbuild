@@ -133,6 +133,8 @@ def _motedis(url: str, page: str, rate: float) -> Item | None:
     if not grams and isinstance(w := facts.get("weight"), dict) and w.get("unitCode") == "KGM" and not meter:
         grams = round(float(w.get("value") or 0) * 1000, 1) or None
     usd = _money(cost[1]) if cost else None
+    if (rod := re.match(r"M(\d+) thread rod\b.*?(\d+) ?mm", name, re.I)) and grams and grams > pi / 4 * float(rod[1]) ** 2 * float(rod[2]) * STEEL * 1.05:
+        grams = None  # no rod weighs more than a full bar of its size. One is listed with four times that
     if grams and grams < 50 and re.search(r"rod cylinder|bore", name, re.I):
         grams = None  # 19 g for a steel cylinder with two rods can't be right
     size = _motedis_size(name, has, kind, meter)

@@ -168,6 +168,7 @@ def get(id: str) -> Item | None:
 def tokens(text: str) -> list[str]:
     text = re.sub(r"\bimu\b", "imu accelerometer", text, flags=re.I)  # the shops only say the second
     text = re.sub(r"\b(mgn|hg[whr])[ -]?(\d+)([a-z]*)", r"\1\2 \1\2\3", text, flags=re.I)  # linear rails: 12 is their size
+    text = re.sub(r"\bthread rods?\b", "threaded rod", text, flags=re.I)
     text = re.sub(r"\bcouplings?\b", "coupler", text, flags=re.I)
     text = re.sub(r"\bthreaded spindle", "threaded spindle lead screw", text, flags=re.I)
     text = re.sub(r"\banti-(?=[a-z])", "anti", text, flags=re.I)  # an anti-slip plate is no slip ring
