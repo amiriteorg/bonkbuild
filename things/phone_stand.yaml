@@ -1,4 +1,4 @@
-words: '(?<!head)(?<!ear)(?:phone|tablet|ipad|iphone|smartphone|kindle|e-?reader)[- ](?:stand|holder|dock|rest|cradle)|(?:stand|holder|dock|rest) for (?:my |a |the |your )?(?:phone|tablet|ipad|iphone|smartphone)'
+words: '(?:(?<!head)(?<!ear)(?:phone|tablet|ipad|iphone|smartphone|kindle|e-?reader)[- ](?:stand|holder|dock|rest|cradle)|(?:stand|holder|dock|rest) for (?:my |a |the |your )?(?:phone|tablet|ipad|iphone|smartphone))(?! (?:for|on) (?:(?:my|the|a|an) )*(?:bikes?|bicycle|motor(?:bike|cycle)|car|scooter|stroller|treadmill|handlebars?|dashboard|tripod)\b)'
 thing:
   name: Phone stand
   about: Five bars printed in one go, lying on their side. The phone leans back, so its weight falls between the front and the back foot.

@@ -1,4 +1,4 @@
-words: '(?:shelf|wall|corner|angle|support|l[- ]?)[- ]?brackets?\b|\bbrackets?\b'
+words: '(?:shelf|wall|corner|angle|support|l[- ]?)[- ]?brackets?\b|\bbrackets?\b|\bwall[- ]mounts? for (?:(?:a|an|my|the|two|small|big|\d[\d.,]* ?(?:kg|g|lbs?)) )*speakers?\b'
 thing:
   name: Shelf bracket
   about: A triangle. The top wants to rotate down, the slanted bar pushes back, and hardly anything bends. That is why cranes and roofs are full of triangles.

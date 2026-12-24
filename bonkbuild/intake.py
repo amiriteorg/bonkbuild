@@ -111,7 +111,9 @@ def _parse(text: str) -> RequirementsSpec:
         return thing
     if (beyond[1] if beyond else _kind(t)) == "system":
         s = _system(t, beyond[0] if beyond else None)
-        if not beyond and (it := subject(t)) and it[1] in s.unread and not found(it[2]):
+        it = None if beyond else subject(t)
+        named = it and not s.functions and re.search(r"(?:holder|mount|stand|rack|hanger|organi[sz]er|tray|clamp|clip|ramp|opener|cover|case)s?$", it[0])
+        if it and (it[1] in s.unread or named) and not found(it[2]):
             s.beyond = it[0]  # "a stirling engine" has something that turns, and is no motor on a plug
         return s
 
@@ -276,6 +278,7 @@ ARMS = r"\barm\b|manipulator|gripper|pick[- ]and[- ]place|robot arm"
 WINGS = r"fixed[- ]?wing|\bplane\b|airplane|aeroplane|aircraft|glider"
 DRIVES = (
     r"\brover|\bugv\b|wheeled|ground (?:robot|vehicle)|tracked|mobile robot|robot car|driving robot|tank robot|robot tank|line[- ]?follow\w*(?: robot)?|"
+    r"(?:remote[- ]control(?:led)?|\brc|\br/c) (?:\w+ )?(?:car|truck|tank|buggy|crawler)\b|"
     r"\brobot\b[^.]{0,40}\b(?:obstacles?|drives?|driving|roams?|on (?:wheels|tracks)|follows? (?:a |the )?line)\b"
 )
 MOVING = (  # what else the readers of drones, rovers and arms go by
@@ -285,7 +288,10 @@ MOVING = (  # what else the readers of drones, rovers and arms go by
         r"slopes?|speed|fast|endurance|"
     r"light(?:est|weight)?|mesh|multi|fleet|survey\w*|warehouse|grip\w*|shoulder|servos?|hand"
 )
-MAYBE = r"\bcar\b|\btank\b|driving|\bwing\b"  # also a car in a garage and a tank full of water
+MAYBE = (  # also a car in a garage and a tank full of water
+    r"(?<!for my )(?<!for the )(?<!for a )(?<!in my )(?<!in the )"
+    r"\bcar\b(?! (?:mount|charger|seat|door|battery|key|alarm|holder|phone|trunk|window|park|wash)|port)|\btank\b|driving|\bwing\b"
+)
 
 
 SIGHT = "Recognizing what a camera sees"
@@ -295,6 +301,7 @@ LACKS = {  # what drones, rovers and arms from here don't do
         r"doesn't (?:hit|bump)\w*",
     "Following you": r"follows? (?:me|you|us|people|my)\b|films? me\b",
     "Taking off straight up": r"\bvtol\b|vertical take-?off|takes? off (?:vertically|straight up)|tilt-?rotors?",
+    "Spraying": r"\bspray\w*",
     "Live video": r"\bfpv\b|live (?:video|picture|view)|video (?:link|stream|feed)",
 }
 BEYOND = [  # machines nothing here can become. (what to call it, the words, what the nearest thing we have is)
@@ -371,6 +378,7 @@ def _nothing(c: dict, said: list[str]) -> None:
 
 
 LIFTS = r"deliver\w*|cargo|parcels?|packages?|heavy|transport\w*|bring\w*|payload|load|carr(?:y|ies|ying)|lift\w*|picks? up"
+WET = rf"{NUM} ?(?:l|lit(?:er|re)s?)\b"
 FAR, PACE = rf"{NUM} ?(km|kilomet\w+|miles?|mi)\b(?! ?/| ?per| ?an)", 10.0  # m/s it flies from one place to another
 
 
@@ -450,6 +458,9 @@ def _lifter(t: str, c: dict, fleet: int) -> RequirementsSpec | None:
         own["kg"] = c["payload_mass_g"] / 1000
     elif "kg" in own and ("max_mass_g" in c or not re.search(LIFTS, t)):
         del own["kg"]  # what it may weigh itself
+    elif "kg" not in own and (m := re.search(WET, t)):
+        own["kg"] = _f(m[1])
+        said.append(f"We count {own['kg']:g} kg for {m[0].strip()}, the weight of water. Its tank comes on top.")
     if "min_flight_time_min" in c:
         own["minutes"] = c["min_flight_time_min"]
     elif m := (trip := re.search(FAR, t)):
@@ -472,7 +483,7 @@ def _lifter(t: str, c: dict, fleet: int) -> RequirementsSpec | None:
     keep = {k: v for k, v in c.items() if k in ("max_budget_usd", "max_mass_g", "max_footprint_mm", "payload_mass_g", "min_flight_time_min")}
     if "long" in own:
         keep.pop("max_footprint_mm", None)  # those were the sizes of its load
-    used += [LIFTS, FAR, FLIES, r"hexa\w*|octo\w*|one[- ]way|outdoors?|outside|survey\w*|autonom\w*|hover\w*|camera",
+    used += [LIFTS, WET, FAR, FLIES, r"hexa\w*|octo\w*|one[- ]way|outdoors?|outside|survey\w*|autonom\w*|hover\w*|camera",
         *(rx for words in (TAGS, LOCALIZATION, COMMS, LACKS) for rx in words.values())]
     return RequirementsSpec(
         vehicle_type="object", environment="outdoor", constraints=Constraints(**keep), fleet_size=min(fleet, 500), assumptions_made=said, object=wish,
@@ -917,6 +928,8 @@ def _rules(part: str, does: list[str], said: list[str]) -> list[Rule]:
                     else None), also=extra))  # type: ignore[arg-type]
         return out
     acts = [k for k in _can(part)]
+    if long := _part_of_day(part, acts, said):
+        return long
     hears = next((k for k in found(part) if DOES[k].group in ("sense", "input") and DOES[k].usual is not None), None)
     if hears is None and re.search(r"\bdegrees\b|\d ?°", part):
         hears = "temperature"
@@ -949,6 +962,31 @@ def _rules(part: str, does: list[str], said: list[str]) -> list[Rule]:
         part)) and not re.search(r"(?:measur|report|log|send|check|read|updat|record)\w*[^.;]{0,40}?every", part):
         out += [Rule(when="every", value=_minutes(m[1] or "1", m[2]), then=k, seconds=secs or HOLD.get(k, 5)) for k in acts]
     return out
+
+
+def _part_of_day(part: str, acts: list[str], said: list[str]) -> list[Rule]:
+    """"A plant light from 7 to 19", "lights on at 7 and off at 23:00", "a grow light 16 hours a day"."""
+    acts = [k for k in acts if k in ("lights", "fan", "heater", "relay")]  # what may run for hours
+    if not acts:
+        return []
+    t, ends = r"(\d{1,2})(?::(\d\d))? ?(am|pm|o'clock)?", r"(?=[ ,.;]*(?:$|(?:in|on|every|each|and|daily|at)\b))"
+    if (m := re.search(rf"\b(?:from|between|runs?|on) {t} ?(?:to|and|until|till|-|–) ?{t}{ends}", part)
+            or re.search(rf"\bon at {t}\b[^.;\d]{{0,20}}\boff at {t}{ends}", part)):  # fmt: skip
+        start, end = _hour(m[1], m[2], m[3]), _hour(m[4], m[5], m[6])
+        late = m[6] == "pm" or not m[6] and end <= 12 and re.search(r"\b(?:evening|afternoon)\b", part)
+        if late and not m[3] and start < 12 and start < end - 12 * (end > 12):  # "from 7 to 10 pm"
+            start += 12
+        end += 12 if late and not m[6] and end < 12 else 0
+        if start > 24 or end > 24 or start == end:
+            return []
+        hours = (end - start) % 24
+    elif (m := re.search(rf"{NUM} ?h(?:ours?|rs?)? ?(?:a|per|each|every|/) ?day\b", part)) and 0 < _f(m[1]) < 24:
+        start, hours = 7.0, _f(m[1])
+        said.append("You didn't say when it starts. We took 7:00.")
+    else:
+        return []
+    said.append("After a power cut it stays off until it starts again the next day.")
+    return [Rule(when="clock", value=start % 24, then=k, seconds=round(hours * 3600)) for k in acts]
 
 
 def _thermostat(does: list[str], t: str, said: list[str]) -> Rule:

@@ -212,6 +212,40 @@ def test_a_rack_for_bikes_is_no_shelf(goal):
     assert parse_goal(goal).object is None and parse_goal("a rack for spices").object.ready == "wall_shelf"
 
 
+@pytest.mark.parametrize(("goal", "kind"), [
+    ("a remote controlled car", "rover"), ("an rc truck", "rover"), ("a robot car", "rover"), ("a dog ramp for my car", "system"),
+    ("a car mount for my phone", "system"), ("a phone holder for my bike", "system"), ("a phone holder for my desk", "object"),
+    ("a wall mount for a 3 kg speaker", "object"),
+])  # fmt: skip
+def test_a_car_can_be_the_thing_or_where_it_goes(goal, kind):
+    s = parse_goal(goal)
+    assert s.vehicle_type == kind and (kind != "system" or s.beyond)  # what it calls the new thing
+
+
+def test_a_drone_that_sprays_carries_the_water():
+    s = parse_goal("a drone that sprays 2 liters on my crops")
+    assert s.object.ready == "lift_drone" and s.object.own["kg"] == 2 and s.missing == ["Spraying"]
+
+
+@pytest.mark.parametrize(("goal", "start", "hours"), [
+    ("a plant light on a timer from 7 to 19", 7, 12), ("turn on the lamp from 7 am to 7 pm", 7, 12), ("lights on at 7 and off at 19", 7, 12),
+    ("a lamp from 7 to 10 pm", 19, 3), ("a lamp that is on from 6 to 8 in the evening", 18, 2), ("a fan that runs from 10pm to 6am", 22, 8),
+    ("heater on from 5:30 to 7:00 every day", 5.5, 1.5), ("a grow light that is on 16 hours a day", 7, 16),
+])  # fmt: skip
+def test_what_runs_for_part_of_the_day(goal, start, hours):
+    from bonkbuild.report import rule_text
+
+    s = parse_goal(goal)
+    (r,) = s.rules
+    assert (r.when, r.value, r.seconds) == ("clock", start, hours * 3600) and f"for {hours} hours" in rule_text(s, r)
+    assert any("power cut" in x for x in s.assumptions_made)
+
+
+@pytest.mark.parametrize("goal", ["a servo that moves from 7 to 19 degrees", "a light with 5 to 7 LEDs", "an LED strip from 5 to 7 m long"])
+def test_other_numbers_are_no_hours(goal):
+    assert not parse_goal(goal).rules
+
+
 def test_a_plane_that_should_take_off_straight_up_says_it_cant():
     assert parse_goal("a VTOL plane").missing == ["Taking off straight up"]
 

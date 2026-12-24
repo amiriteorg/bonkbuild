@@ -101,7 +101,11 @@ def rule_text(spec, r) -> str:
         return f"{when} turns {then} up and down."
     lead = lead or (f"When {when} is {r.is_} {r.value:g}" if r.value is not None and r.is_ != "on" else f"When {when} says yes")
     lead += "".join(f", and only if {too(spec, a)}" if a.when != "clock" else f", and only {too(spec, a)}" for a in r.also)
-    return f"{lead}: {then}" + (f" for {r.seconds:g} seconds" if r.seconds else "") + "."
+    return f"{lead}: {then}" + (f" for {_long(r.seconds)}" if r.seconds else "") + "."
+
+
+def _long(seconds: float) -> str:
+    return f"{seconds / 3600:.3g} hours" if seconds >= 5400 else f"{seconds:g} seconds"
 
 
 def _span(minutes: float) -> str:
