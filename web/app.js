@@ -105,7 +105,7 @@ async function renderSpec() {
     onchange: (e) => e.target.validity.valid && change((x) => set(x, e.target.valueAsNumber > 0 ? e.target.valueAsNumber * scale : null)) }), h("span", {}, unit)));
   $("spec").replaceChildren(...[
     h("fieldset", {},
-      pick("vehicle", "Kind", v, [["multirotor", "Quadcopter"], ["rover", "Rover"], ["fixed_wing", "Plane"], ["manipulator", "Robot arm"], ["system", "Electronics"], ["object", "Print or saw"]], (x, y) => { x.beyond = null; x.missing = []; if (y === "object") x.object ??= { ready: "box", own: {} }; if (free || made || y === "system" || y === "object") { x.constraints = {}; x.mission_tags = []; } x.vehicle_type = y; }),
+      pick("vehicle", "Kind", v, [["multirotor", "Quadcopter"], ["rover", "Rover"], ["fixed_wing", "Plane"], ["manipulator", "Robot arm"], ["system", "Electronics"], ["object", "Something to make"]], (x, y) => { x.beyond = null; x.missing = []; if (y === "object") x.object ??= { ready: "box", own: {} }; if (free || made || y === "system" || y === "object") { x.constraints = {}; x.mission_tags = []; } x.vehicle_type = y; }),
       ...(made ? thing.editor(h, s, b, change, ready) : [
       pick("place", "Where", s.environment, [["indoor", "Indoors"], ["outdoor", "Outdoors"], ["mixed", "Both"]], (x, y) => { x.environment = y; }),
       pick("best", "Best means", s.optimize, [["balanced", "Balanced"], ["cost", "Cheapest"], ["endurance", "Runs longest"], ["light", "Lightest"]], (x, y) => { x.optimize = y; })]),
