@@ -27,7 +27,7 @@ Point = tuple[Num, Num]
 Spot = tuple[Num, Num, Num]
 
 GIVEN = {"g": 9.81, "gap": 0.3, "pla": 15.0, "wood": 10.0}  # g; room around a printed part that has to slide in; what we load a material with, in MPa
-WET = ("all_draft", "all_deck", "all_gm", "all_drag", "all_lift")  # and what the water does to it: mm, mm, mm, N at its speed, g
+WET = ("all_draft", "all_deck", "all_gm", "all_back", "all_drag", "all_lift")  # and what the water does to it: mm, mm, mm, degrees, N at its speed, g
 FLIES = ("all_hover", "all_cruise", "all_spare", "all_stall")  # W to hover, W to fly level, full thrust in times its weight, m/s it needs at least
 DRIVES = ("all_drive", "all_fast", "all_climb")  # W to drive on the flat, m/s at full power, degrees it can climb
 WHOLE = ("all_grams", "all_usd", "all_long", "all_wide", "all_high", *WET, *FLIES, *DRIVES, "all_warm")  # what the drawing comes to, for goals
@@ -208,7 +208,8 @@ class Goal(Strict):
     label: Word
     value: Num = Field(
         description="the sum that says what this thing reaches, from the sizes and all_grams, all_usd, all_long, all_wide and all_high of the whole thing. "
-        "With `water` also all_draft, all_deck, all_gm in mm and all_drag in N at its speed. With `depth` all_lift: grams it floats up with, below 0 it sinks. "
+        "With `water` also all_draft, all_deck, all_gm in mm, all_drag in N at its speed and all_back: degrees it can be tipped and still come back. "
+        "With `depth` all_lift: grams it floats up with, below 0 it sinks. "
         "With `air` all_hover and all_cruise: W from the battery to hover and to fly level, all_spare: its full thrust in times its weight, all_stall in m/s. "
         "With `ground` all_drive: W from the battery to drive on the flat, all_fast: its highest speed in m/s, all_climb: the steepest slope in degrees. "
         "With `heat` all_warm: °C of the air in its housing"

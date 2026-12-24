@@ -244,3 +244,26 @@ def test_a_motor_that_flies_gets_its_numbers_from_the_data_sheet(monkeypatch):
     thing, bad = invent.fill(Thing.model_validate({"name": "F", "pieces": pieces, "air": {"rotors": [rotor]}}))
     r = thing.air.rotors[0]
     assert not bad and (r.d, r.pitch, r.kv, r.ohm, r.idle, r.amps, r.volts, r.blades) == (254, 119.4, 950, 0.038, 1.8, 45, 14.4, 3)
+
+
+def test_words_that_the_sums_contradict_come_back():
+    """Both stood in drawings that a model made: a boat that `rights itself` though it stays over from 45°, and 25 W of heat beside a sum with 17."""
+    pieces = [
+        {"id": "hull", "label": "Hull", "shapes": [{"kind": "box", "size": [200, 100, 50]}, {"do": "cut", "kind": "box", "size": [195, 95, 50], "at": [0, 0, 2.5]}]},
+        {"id": "bat", "label": "Battery", "make": "buy", "grams": 200, "usd": 20, "shapes": [{"kind": "box", "size": [60, 30, 20]}], "at": [[0, 0, 3, 0, 0, 0]]},
+    ]  # fmt: skip
+    goal = {"label": "Stability", "value": "all_gm", "at_least": 5, "unit": "mm"}
+
+    def says(why, how="", **kw):
+        ask = {"id": "e1", "words": "Heat in the hull", "by": "Stability", "how": how}
+        t = Thing.model_validate({"name": "Boat", "pieces": pieces, "water": {"hull": ["hull"]}, "goals": [goal | {"why": why}], "asks": [ask], "stands": False} | kw)
+        return invent.untrue(t, invent.work(Wish(drawn=t)))
+
+    assert "Goal `Stability` says that it rights itself, but tipped to" in says("The battery lies low, so the boat rights itself after a roll.")[0]
+    assert not says("The battery lies low. It doesn't right itself. Whether it comes back up by itself is open.")
+    heat = {"housing": ["hull"], "watts": 17}
+    assert "`e1` counts with 25 W of heat, but `heat` has 17 W" in says("", "25 W assumed at hardest use.", heat=heat)[0]
+    assert not says("", "17 W assumed at hardest use.", heat=heat)
+    back = {"label": "Rights itself", "value": "all_back", "at_least": 180, "unit": "°"}
+    w = invent.work(Wish(drawn=Thing.model_validate({"name": "Boat", "pieces": pieces, "water": {"hull": ["hull"]}, "goals": [back], "stands": False})))
+    assert next(c for c in w.checks if c.id == "goal_0").status == "FAIL"

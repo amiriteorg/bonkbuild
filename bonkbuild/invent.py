@@ -23,7 +23,7 @@ from .study import numbers, pins, study, together
 from .things import kernel, ready
 from .things.build import _limits
 from .things.circuit import BOARDS, look, pins_h
-from .things.judge import STUFF, work
+from .things.judge import STUFF, Work, work
 from .things.model import (
     Aim,
     Air,
@@ -262,10 +262,32 @@ def wrong(thing: Thing, wish: Wish, first: bool = True, spec: RequirementsSpec |
             out.append(f"{c.label}: {c.detail}")
         elif first and c.id == "joins":
             out.append(f"{c.label}: {c.detail} Put the joints into `joins`.")
+    out += untrue(thing, w)
     if thing.new and not (thing.open and thing.plan):
         out.append("It is `new`, so `open` and `plan` can't be empty.")
     if not thing.goals and not thing.loads and first:
         out.append("It has no `goals` and no `loads`. Turn what the user asked for into sums that can be checked, or say in `about` why nothing can.")
+    return out
+
+
+RIGHTS = re.compile(r"\brights? itself|\bself-?\s?right|\b(?:comes?|rolls?) back up(?:right)?\b", re.I)
+DOUBT = re.compile(r"\b(?:not|never|no|whether|open|unless|cannot|without)\b|n't\b", re.I)
+
+
+def untrue(thing: Thing, w: Work) -> list[str]:
+    """What the drawing's own words claim, where code worked out something else."""
+    out = []
+    says = [(f"Goal `{g.label}`", g.label, g.why) for g in thing.goals] + [(f"Request `{a.id}`", a.words, a.how) for a in thing.asks]
+    if thing.water and w.totals.get("back", 180) < 180:
+        for name, _, text in [*says, ("`about`", "", thing.about)]:
+            if any(RIGHTS.search(s) and not DOUBT.search(s) for s in re.split(r"(?<=[.;!?])\s", text)):
+                out.append(f"{name} says that it rights itself, but tipped to {w.totals['back']:.0f}° it doesn't come back. Say how it is, or change the hull.")
+    if thing.heat and "warm" in w.totals:
+        watts = value(thing.heat.watts, w.numbers)
+        for name, about, text in says:
+            said = [float(n) for n in re.findall(r"(\d+(?:\.\d+)?) ?W\b(?! ?/)", text)] if re.search(r"\b(?:heat|warm)", about, re.I) else []
+            if said and not any(abs(n - watts) <= 0.06 * watts for n in said):
+                out.append(f"{name} counts with {said[0]:g} W of heat, but `heat` has {watts:g} W. Use the number that is right in both places.")
     return out
 
 

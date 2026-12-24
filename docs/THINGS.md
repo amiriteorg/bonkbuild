@@ -106,7 +106,7 @@ A beam is a simple picture. It doesn't see where stress gathers in a corner, how
 Code puts the drawn hull into water, slice by slice, until it pushes away as much as everything weighs. From that come:
 
 - how deep it sits and how much stays above the water,
-- whether it stays upright: how far its weight is below the point it swings around, and how far it can be tipped before it stops coming back,
+- whether it stays upright: how far its weight is below the point it swings around, and how far it can be tipped before it stops coming back. A boat that has to right itself gets that as a goal, and a drawing whose words say it does when the sum says no is sent back,
 - whether it floats level,
 - the drag at its speed: friction by the ITTC 1957 line, waves by a curve fitted to 1018 towing tank measurements of 70 yacht hulls ([Caprace](https://doi.org/10.17632/gw23dgzn6h.4), CC BY 4.0). On hulls left out of the fit, nine of ten results were between 24 % too low and 20 % too high, and the worst was half of what was measured. Those hulls are smooth and pointed. A box needs more. Above a Froude number of 0.8 the curve rests on two hulls.
 

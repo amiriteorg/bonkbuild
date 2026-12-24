@@ -171,8 +171,8 @@ def _judge(d: Draw, wish: Wish) -> Work:
         totals |= {"draft": box[2], "deck": 0.0} | _dives(checks, d, body)
     elif thing.water:
         f = _floats(checks, d, body)  # what sinks has no draft. Its sums still have to work, and "Floats" says what is wrong
-        totals |= {"draft": f.draft, "deck": f.deck, "gm": f.gm, "drag": f.drag(value(thing.water.speed or 0, known))} if f else {
-            "draft": box[2], "deck": 0.0, "gm": 0.0, "drag": 1000.0}  # fmt: skip
+        totals |= {"draft": f.draft, "deck": f.deck, "gm": f.gm, "back": f.back, "drag": f.drag(value(thing.water.speed or 0, known))} if f else {
+            "draft": box[2], "deck": 0.0, "gm": 0.0, "back": 0.0, "drag": 1000.0}  # fmt: skip
         totals["lift"] = 0.0
     if thing.air:
         totals |= _flies(checks, d, body)
@@ -820,7 +820,7 @@ def _dives(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:
     h = water.dive(k, k.join([s for m in made if m.piece.id in w.hull for s, _ in m.placed]))
     if not h:
         _check(out, "floats", "physics", "Hovers", "FAIL", "No room of its hull stays dry, so water fills it. Close it, with nothing open wider than 12 mm.")
-        return {"gm": 0.0, "drag": 0.0, "lift": -total}
+        return {"gm": 0.0, "back": 0.0, "drag": 0.0, "lift": -total}
     up, at, guess = h.volume * rho, [h.volume * rho * v for v in h.at], []
     for m in made:
         for s, _ in m.placed if m.piece.id not in w.hull else []:
@@ -881,7 +881,7 @@ def _dives(out: list[Check], d: Draw, made: list[Made]) -> dict[str, float]:
                f"Along x the water holds it back with about {push:.2g} N, so {push * v:.2g} W have to reach the water. "
                "We count it as a blunt block, and a cable isn't in it.",
                value=round(v, 2), unit="m/s")  # fmt: skip
-    return {"gm": over, "drag": push, "lift": lift}
+    return {"gm": over, "back": 180.0 if over > 0 else 0.0, "drag": push, "lift": lift}
 
 
 def _walls(out: list[Check], d: Draw, made: list[Made], down: float, mpa: float) -> None:
