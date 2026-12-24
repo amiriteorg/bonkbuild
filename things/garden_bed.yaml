@@ -2,7 +2,7 @@ words: '\braised (?:garden |vegetable |flower |planting )?beds?\b|\b(?:garden|ve
 xyz: [l, w, h]
 thing:
   name: Raised garden bed
-  about: Wet soil pushes outward like water does, hardest at the bottom. That is why long sides need a post in the middle.
+  about: Wet soil pushes outward like water does, hardest at the bottom. That is why long sides need a post in the middle, and a steel strip that ties it to the post across from it.
   sizes:
     - {id: l, label: Length, value: 1800, min: 400, max: 4000, say: 'long|length'}
     - {id: w, label: Width, value: 900, min: 300, max: 1500, say: 'wide|width', why: 'You should reach the middle from both sides without stepping in.'}
@@ -11,6 +11,13 @@ thing:
     - {id: b, label: Each board high, value: 'h / rows', result: true, why: 'Take the nearest width your shop has. A few millimeters more or less change nothing.'}
     - {id: t, label: Board thickness, value: 28, min: 18, max: 50, only: [18, 21, 24, 28, 38, 45], say: 'thick'}
     - {id: mid, label: Posts per long side, value: 'max(0, ceil(l / 900) - 1)', min: 0, max: 5, unit: '', whole: true, why: 'One for every 900 mm.'}
+    - {id: bay, label: Between two posts, value: 'l / (mid + 1)', result: true}
+    - {id: soil, label: Soil against the lowest board, value: '(h - b / 2) * b * bay / 1000000', unit: kg, result: true, why: 'Between two posts. Wet soil at rest pushes about as hard as water.'}
+    - {id: soil2, label: The same at the end, value: '(h - b / 2) * b * w / 1000000', unit: kg, result: true, hide: true}
+    - {id: ties, label: Strips per pair of posts, value: '1 if h <= 500 else 2', result: true, unit: '', whole: true}
+    - {id: z1, label: Lower strip at, value: 'max(35, h / 3) if ties < 2 else h * 0.15', result: true, hide: true}
+    - {id: z2, label: Upper strip at, value: 'h / 2', result: true, hide: true}
+    - {id: pull, label: Pull on each strip, value: 'bay * h * h / 2000000 * (1 if ties < 2 else 0.53) * min(1, mid)', unit: kg, result: true}
     - {id: liters, label: Soil, value: 'l / 100 * w / 100 * h / 100 * 0.95', unit: L, result: true, why: 'Length times width times height. Fill the lower half with branches and leaves to save money.'}
   pieces:
     - {id: long, label: Long board, make: cut, material: pine, shapes: [{kind: box, size: [l, 'h / rows - 1', t]}], at: [[0, 'w / 2', 'h / rows / 2', 90, 0, 0]], n: rows, step: [0, 0, 'h / rows']}
@@ -18,14 +25,26 @@ thing:
     - {id: end, label: End board, make: cut, material: pine, shapes: [{kind: box, size: ['w - 2 * t', 'h / rows - 1', t]}], at: [['l / 2 - t', 0, 'h / rows / 2', 90, 0, 90]], n: rows, step: [0, 0, 'h / rows']}
     - {id: end2, label: 'End board, other side', make: cut, material: pine, shapes: [{kind: box, size: ['w - 2 * t', 'h / rows - 1', t]}], at: [['-l / 2', 0, 'h / rows / 2', 90, 0, 90]], n: rows, step: [0, 0, 'h / rows']}
     - {id: post, label: Corner post, make: cut, material: pine, shapes: [{kind: box, size: [h, 60, 60]}], at: [['l / 2 - t', 'w / 2 - t - 30', 'h / 2', 0, -90, 0], ['t + 60 - l / 2', 'w / 2 - t - 30', 'h / 2', 0, -90, 0], ['l / 2 - t', 't + 30 - w / 2', 'h / 2', 0, -90, 0], ['t + 60 - l / 2', 't + 30 - w / 2', 'h / 2', 0, -90, 0]]}
-    - {id: mpost, label: Middle post, make: cut, material: pine, shapes: [{kind: box, size: [h, 60, 60]}], at: [['l / (mid + 1) - l / 2 + 30', 'w / 2 - t - 30', 'h / 2', 0, -90, 0]], n: mid, step: ['l / (mid + 1)', 0, 0]}
-    - {id: mpost2, label: 'Middle post, other side', make: cut, material: pine, shapes: [{kind: box, size: [h, 60, 60]}], at: [['l / (mid + 1) - l / 2 + 30', 't + 30 - w / 2', 'h / 2', 0, -90, 0]], n: mid, step: ['l / (mid + 1)', 0, 0]}
+    - {id: mpost, label: Middle post, make: cut, material: pine, shapes: [{kind: box, size: [h, 60, 60]}, {do: cut, kind: cylinder, d: 9, h: 62, at: ['z1 - h / 2', 0, -1]}, {do: cut, kind: cylinder, d: 9, h: 62, at: ['z2 - h / 2', 0, -1], when: 'ties - 1'}], at: [['l / (mid + 1) - l / 2 + 30', 'w / 2 - t - 30', 'h / 2', 0, -90, 0]], n: mid, step: ['l / (mid + 1)', 0, 0]}
+    - {id: mpost2, label: 'Middle post, other side', make: cut, material: pine, shapes: [{kind: box, size: [h, 60, 60]}, {do: cut, kind: cylinder, d: 9, h: 62, at: ['z1 - h / 2', 0, -1]}, {do: cut, kind: cylinder, d: 9, h: 62, at: ['z2 - h / 2', 0, -1], when: 'ties - 1'}], at: [['l / (mid + 1) - l / 2 + 30', 't + 30 - w / 2', 'h / 2', 0, -90, 0]], n: mid, step: ['l / (mid + 1)', 0, 0]}
+    - {id: tie, label: Steel strip, make: saw, material: steel, shapes: [{kind: box, size: ['w - 2 * t', 30, 3]}, {do: cut, kind: cylinder, d: 9, h: 5, at: ['w / 2 - t - 30', 0, -1]}, {do: cut, kind: cylinder, d: 9, h: 5, at: ['t + 30 - w / 2', 0, -1]}], at: [['l / (mid + 1) - l / 2 + 30', 0, z1, 90, 0, 90]], n: mid, step: ['l / (mid + 1)', 0, 0]}
+    - {id: tie2, label: Upper steel strip, make: saw, material: steel, shapes: [{kind: box, size: ['w - 2 * t', 30, 3]}, {do: cut, kind: cylinder, d: 9, h: 5, at: ['w / 2 - t - 30', 0, -1]}, {do: cut, kind: cylinder, d: 9, h: 5, at: ['t + 30 - w / 2', 0, -1]}], at: [['l / (mid + 1) - l / 2 + 30', 0, z2, 90, 0, 90]], n: 'mid * (ties - 1)', step: ['l / (mid + 1)', 0, 0]}
+  loads:
+    - {kg: soil, label: Wet soil against the lowest long board, how: span, spread: true, aside: true, piece: long, held: ['-l / 2', 'w / 2', 'b / 2'], pulls: ['bay - l / 2', 'w / 2', 'b / 2']}
+    - {kg: soil2, label: Wet soil against the lowest end board, how: span, spread: true, aside: true, piece: end, held: ['l / 2', 't - w / 2', 'b / 2'], pulls: ['l / 2', 'w / 2 - t', 'b / 2']}
+  joins:
+    - {label: Long board to corner post, how: screws, kg: 0, out: 'soil / 2', piece: post, wall: t, n: 2, d: 5, deep: 42}
+    - {label: End board to corner post, how: screws, kg: 0, out: 'soil2 / 2', piece: post, wall: t, n: 2, d: 5, deep: 42}
+    - {label: Long board to middle post, how: screws, kg: 0, out: 'soil * min(1, mid)', piece: mpost, wall: t, n: 2, d: 5, deep: 42}
+    - {label: Strip to middle post, how: bolts, kg: pull, piece: mpost, wall: 60, n: 1, d: 8, grade: '4.6'}
   buy:
-    - {name: 'Outdoor wood screw 5 × 70 mm', n: 'rows * (16 + 4 * mid)'}
+    - {name: 'Outdoor wood screw 5 × {t + 42} mm', n: 'rows * (16 + 4 * mid)'}
+    - {name: 'Bolt M8 × 80 mm with a nut and two washers', n: '2 * mid * ties', why: 'Through the steel strips and the middle posts. Zinc plated or stainless'}
     - {name: 'Wire mesh for the bottom', why: 'Keeps voles out'}
   steps:
     - Screw the end boards to the corner posts.
     - Stand both ends up and screw the long boards on, the lowest first.
+    - Bolt the steel strips between the middle posts, across the bed. Without them the soil slowly pushes the long sides apart.
     - 'Put it in its place, level it, lay the mesh in and only then fill it. Full, it weighs more than a car.'
   care:
     - Use larch, Douglas fir or untreated wood for food. Old railway sleepers and old treated wood can poison the soil.

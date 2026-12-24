@@ -123,6 +123,7 @@ class Load(Strict):
     held: Spot = Field(description="where it is held, in the finished thing")
     pulls: Spot = Field(description="arm: where the weight hangs. span: the other support")
     spread: bool = Field(False, description="span: over the whole length instead of in the middle")
+    aside: bool = Field(False, description="span: it pushes level against the piece instead of down on it, such as soil, wind or someone who leans on it")
     screws: Num | None = Field(None, description="arm on a wall: how many screws take the pull")
     lever: Num | None = Field(None, description="arm on a wall: from those screws down to the lower edge")
 

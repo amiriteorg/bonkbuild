@@ -486,6 +486,8 @@ def _beam(d: Draw, q: Load, made: list[Made]) -> Beam | None:
         for s, _ in m.placed[: 1 if q.piece else None]:  # one of them, when it is named
             # turned so that the way to the weight becomes z, and up becomes -x
             parts.append((m, k.put(k.put(s, (0, 0, 0), (-a[0], -a[1], 0)), (0, 0, -yaw), (0, 0, 0))))
+    if q.aside:  # what pushes level is turned until it pushes down
+        parts = [(m, k.put(s, (90, 0, 0), (0, 0, 0))) for m, s in parts]
     parts = [(m, k.put(s, (0, -90, 0), (0, 0, 0))) for m, s in parts]
     ways = {id(m): _layers(m, yaw) for m, _ in parts}
     n, bend = 24, 0.0
@@ -591,9 +593,9 @@ def _holds(out: list[Check], i: int, b: Beam, q: Load, known: dict[str, float]) 
 def _legs(out: list[Check], d: Draw, made: list[Made], g: float) -> None:
     """Whether thin legs fold under what they carry. An uneven floor puts all of it on two of them."""
     under = posts.posts(d.k, made)
-    if not under or not d.thing.loads:
+    if not under or all(q.aside for q in d.thing.loads):
         return
-    kg = g / 1000 + sum(value(q.kg, d.known) for q in d.thing.loads)
+    kg = g / 1000 + sum(value(q.kg, d.known) for q in d.thing.loads if not q.aside)
     each = kg / min(2, sum(p.n for p in under))
     can, p = min(((p.carries(s.along, s.stiff) / 9.81, p) for p in under if (s := STUFF.get(p.made.piece.material, STUFF["pla"]))), key=lambda c: c[0])
     on, most = "two of its legs, as on an uneven floor" if sum(p.n for p in under) > 1 else "its only leg", f"about {_n(can)} kg"
@@ -1128,7 +1130,7 @@ def _stands(out: list[Check], placed: list, thing: Thing, d: Draw, known: dict[s
         mass += g
         c = [a + g * b for a, b in zip(c, mid, strict=True)]
     middle = tuple((max(p[i] for p in foot) + min(p[i] for p in foot)) / 2 for i in (0, 1))
-    loads = [(value(q.kg, known) * 1000, d.spot(q.pulls) if q.how == "arm" else (*middle, d.spot(q.held)[2])) for q in thing.loads]
+    loads = [(value(q.kg, known) * 1000, d.spot(q.pulls) if q.how == "arm" else (*middle, d.spot(q.held)[2])) for q in thing.loads if not q.aside]
     worst = None
     for extra in [None, *loads]:
         g, at = extra or (0.0, (0.0, 0.0, 0.0))

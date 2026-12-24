@@ -314,3 +314,17 @@ def test_what_is_kept_apart_doesnt_count_as_weight_or_size():
     assert max(p[1] for id, _, (v, _) in both.placed if id == "remote" for p in v) < min(p[1] for id, _, (v, _) in both.placed if id == "case" for p in v)
     with pytest.raises(ValueError, match="nothing is left of the thing itself"):
         work(Wish.model_validate({"drawn": {"name": "Car", "pieces": [remote]}}))
+
+
+def test_soil_pushes_a_bed_apart_and_the_strips_hold_it():
+    def bed(**own):
+        b = build.judge(RequirementsSpec(vehicle_type="object", object=Wish(ready="garden_bed", own=own)))
+        return b, {c.id: c for c in b.checks}
+
+    b, c = bed()
+    assert b.status == "FEASIBLE" and c["hold_0"].limit == pytest.approx((290 - 72.5) * 145 * 900 / 1e6, rel=0.01)  # pressed like by water
+    flat = c["hold_0"].value
+    assert bed(t=18)[1]["hold_0"].value == pytest.approx(flat * (18 / 28) ** 2, rel=0.03)  # bent across its thickness, not its height
+    weak, c = bed(w=1500, h=800, t=18)
+    assert weak.status == "INFEASIBLE" and c["hold_1"].status == "FAIL"
+    assert "tie" in {p.id for p in b.thing.pieces} and not any(p.id == "tie" and p.n for p in bed(l=800)[0].thing.pieces)
