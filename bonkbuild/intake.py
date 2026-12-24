@@ -141,7 +141,8 @@ def _parse(text: str) -> RequirementsSpec:
         it = None if beyond else subject(t)
         named = it and not s.functions and re.search(r"(?:holder|mount|stand|rack|hanger|organi[sz]er|tray|clamp|clip|ramp|opener|cover|case)s?$", it[0])
         named = named or it and re.search(r"\b(?:lift|hoist|crane|winch|jack|elevator)s?$", it[0])  # more than the motor in it
-        if it and (it[1] in s.unread or named) and not found(it[2]):
+        idle = it and it[1] and not s.functions and not re.search(PART_OF_IT, f"{it[0]} ")  # "a dog house" does nothing, and is all that was asked for
+        if it and (it[1] in s.unread or named or idle) and not found(it[2]):
             s.beyond = it[0]  # "a stirling engine" has something that turns, and is no motor on a plug
         return s
 

@@ -99,7 +99,9 @@ DOES: dict[str, Does] = {
         r"\boled\b|readout|dashboard on|\bclock\b"),
     "color_screen": Does("Color screen", "show", r"colou?r (?:screen|display)|\btft\b|\blcd\b"),
     "paper": Does("E-paper screen", "show", r"e-?ink\b|e-?paper"),
-    "camera": Does("Camera", "show", r"camera|webcam|\bvideo\b|\bphotos?\b|\bcctv\b|baby monitor|see who"),
+    "camera": Does("Camera", "show", r"camera|webcam|\bvideo\b|"
+        r"\b(?:tak|send|snap|shoot|sav|mak|record|show)\w* (?:me )?(?:(?:a|an|the|my|some) )?(?:\w+ )?photos?\b|"
+        r"\bphotos? (?:of|when|if|every|to my)\b|\bcctv\b|baby monitor|see who"),
     "lights": Does("Colored lights", "show", r"\bleds?\b|neopixel|(?<!gets )(?<!get )(?<!is )(?<!becomes )\blights?\b(?! (?:level|sensor))|\blamp\b|\bglow|"
         r"\bstrip\b|traffic light|night ?light", "", None,
                    {"leds": Need("How many LEDs", "", 7)}),

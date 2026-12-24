@@ -1,4 +1,4 @@
-words: '(?:laptop|notebook|macbook|monitor|screen|keyboard)[- ](?:stand|riser|holder|shelf)|(?:stand|riser) for (?:my |a |the )?(?:laptop|notebook|macbook)'
+words: '(?:laptop|notebook|macbook|monitor|screen|keyboard)[- ](?:stand|riser|holder|shelf)|(?:stand|riser) for (?:my |a |the )?(?:laptop|notebook|macbook|(?:\d+[ -]?(?:inch|") )?(?:monitor|screen))'
 thing:
   name: Laptop stand
   about: Two wedges and two bars. It lifts the screen toward your eyes and lets air in below.

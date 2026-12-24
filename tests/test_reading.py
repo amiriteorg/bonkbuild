@@ -404,3 +404,24 @@ def test_furniture_that_moves_is_not_swapped_for_fixed_furniture(goal, kind):
 @pytest.mark.parametrize(("goal", "id"), [("a table for folding laundry", "table"), ("a laundry folding table", "table"), ("a shelf for my folding chairs", "wall_shelf")])
 def test_a_place_to_fold_does_not_fold(goal, id):
     assert parse_goal(goal).object.ready == id
+
+
+@pytest.mark.parametrize(
+    ("goal", "kind"),
+    [
+        ("a dog house for a labrador", "a dog house"),
+        ("a loft bed for my son", "a loft bed"),
+        ("a metal detector", "a metal detector"),
+        ("a picture frame for a 30 x 40 cm photo", "a picture frame"),
+        ("a photo frame", "a photo frame"),
+    ],
+)
+def test_what_does_nothing_by_itself_still_has_a_name(goal, kind):
+    """Its last word is one that we know from other goals, so nothing seemed to be left over, and the answer was an empty machine."""
+    s = parse_goal(goal)
+    assert s.beyond == kind and not s.functions
+
+
+def test_a_hook_for_each_coat_and_a_stand_for_a_screen():
+    assert parse_goal("a coat rack for 6 coats").fleet_size == 6 and parse_goal("a coat rack for 6 coats").unread == []
+    assert parse_goal("a stand for my 27 inch monitor 12 cm high").object.ready == "laptop_stand"
