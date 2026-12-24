@@ -1,0 +1,43 @@
+# How hard someone may lean on its edge is the domestic table standard EN 12521, 200 to 400 N by the size of the top, as Catas lists it:
+# https://catas.com/uploads/media/catas-tables-comparative-requirements-2024eng.pdf. Tables up to 600 mm high are exempt there. Here only small ones are
+words: '\b(?:round|circular) (?:(?:wood(?:en)?|small|large|big|little|low|high|pine|oak|plywood) )*(?:coffee |dining |kitchen |side |garden |bedside |bistro |bar |sofa |couch )?tables?\b(?! (?:lamp|light|clock|organi|fan|arm|stand))'
+usual:
+  - ['\b(?:coffee|sofa|couch) tables?\b', {d: 800, h: 450}, 'A table like that is about 450 mm high and 800 mm across.']
+  - ['\b(?:side|bedside) tables?\b', {d: 450, h: 550}, 'A table like that is about 550 mm high and 450 mm across.']
+  - ['\bbistro tables?\b', {d: 700}, 'A bistro table is about 700 mm across.']
+  - ['\b(?:bar|high|standing) tables?\b|\bto stand at\b', {d: 700, h: 1050}, 'To stand at it, we took 1050 mm. Your elbow height is the right one.']
+  - ['\bfor (?:a |my |the |our |\d+ )?(?:kids?|child(?:ren)?|toddlers?|kindergarten)\b', {h: 500}, 'For small children we took 500 mm of height.']
+  - ['\b(?:for|seats?|seating) (\d+)(?: (?:people|persons|adults|guests|seats))?\b', {d: 'max(700, 50 * ceil(600 * N / 3.1416 / 50))'}, 'For {n} people we counted 600 mm of edge each.']
+thing:
+  name: Round table
+  about: A round top on a square frame with four legs. The legs stand as far out as they can without looking out from under the top, because a table tips over the line between two legs.
+  sizes:
+    - {id: d, label: Across, value: 900, min: 350, max: 1220, say: 'across|diameter|wide|width|top', why: 'A usual sheet is 1220 mm wide.'}
+    - {id: h, label: Height, value: 740, min: 250, max: 1100, say: 'high|tall|height', why: '740 mm to eat and write, 450 mm for a coffee table, about 1050 mm to stand at.'}
+    - {id: t, label: Top, value: 18, min: 12, max: 40, only: [12, 15, 18, 21, 24, 27, 30, 36, 40], say: 'thick', tune: true}
+    - {id: leg, label: Leg, value: 60, min: 38, max: 120, say: 'legs?', why: 'Thicker legs wobble less.'}
+    - {id: rail, label: Frame height, value: 90, min: 40, max: 200, why: 'Twice as high is eight times as stiff. It costs room for your knees.', tune: true}
+    - {id: kg, label: Holds in the middle, value: 80, min: 10, max: 400, unit: kg, say: 'hold|carr|support', why: 'Someone may sit on it, but in the middle.'}
+    - {id: screws, label: Screws in each end of a rail, value: 'max(2, ceil(kg / 2 * g / 230))', min: 1, max: 6, unit: '', whole: true, why: 'They go into the end of the rail, where a screw holds a third of what it does elsewhere.'}
+    - {id: f, label: 'Frame, outside', value: '2 * floor(0.7071 * (d / 2 - 15))', result: true, why: 'Its corners end 15 mm inside the edge of the top.'}
+  pieces:
+    - {id: top, label: Top, make: cut, material: plywood, shapes: [{kind: cylinder, d: d, h: t}], at: [[0, 0, 'h - t', 0, 0, 0]], note: 'Cut it with a jigsaw, or with a router on a strip of wood that turns around a nail in the middle. Break the edge with sandpaper.'}
+    - {id: leg, label: Leg, make: cut, material: pine, shapes: [{kind: box, size: ['h - t', leg, leg]}], at: [['f / 2', 'f / 2 - leg / 2', '(h - t) / 2', 0, -90, 0], ['leg - f / 2', 'f / 2 - leg / 2', '(h - t) / 2', 0, -90, 0], ['f / 2', 'leg / 2 - f / 2', '(h - t) / 2', 0, -90, 0], ['leg - f / 2', 'leg / 2 - f / 2', '(h - t) / 2', 0, -90, 0]]}
+    - {id: rail, label: Rail, make: cut, material: pine, shapes: [{kind: box, size: ['f - 2 * leg', rail, 20]}], at: [[0, 'f / 2 - 10', 'h - t - rail / 2', 90, 0, 0], [0, '30 - f / 2', 'h - t - rail / 2', 90, 0, 0], ['f / 2 - 30', 0, 'h - t - rail / 2', 90, 0, 90], ['10 - f / 2', 0, 'h - t - rail / 2', 90, 0, 90]]}
+  loads:
+    - {kg: kg, label: Someone in the middle, how: span, piece: rail, held: ['leg - f / 2', 'f / 2 - 20', 'h - t - rail / 2'], pulls: ['f / 2 - leg', 'f / 2 - 20', 'h - t - rail / 2']}
+    - {kg: kg, label: Someone on the top between the rails, how: span, piece: top, strip: '100 + 0.6 * (f - 40)', held: [0, '20 - f / 2', 'h - t / 2'], pulls: [0, 'f / 2 - 20', 'h - t / 2'], edge: '20.4 * (1 + min(1, max(0, d / 800 - 1))) if max(h, d) > 600 else 0'}
+  joins:
+    - {label: Rail to leg, how: screws, kg: 'kg / 2', piece: rail, wall: leg, n: screws, d: 6, deep: 50, end: true}
+  buy:
+    - {name: 'Wood screw 6 × {leg + 50} mm', n: '8 * screws', why: 'Through the legs into the ends of the rails. If you find none that long, drill 14 mm holes into the legs, sink the heads, and take shorter ones.'}
+    - {name: 'Wood screw 4 × 35 mm', n: 8, why: 'Through the frame into the top'}
+    - {name: Wood glue}
+  care:
+    - Don't let anyone sit on its edge. Between two legs a round top reaches past them, so there it tips over.
+  steps:
+    - Screw and glue a rail between two legs. Do that twice.
+    - Join the two halves with the other two rails, upside down on a flat floor.
+    - Measure both diagonals of the frame. Push until they are equal, then let the glue dry.
+    - Draw the circle with a pencil on a string around a nail, and cut it. The nail hole goes on the underside.
+    - Lay the frame in the middle of the top, and screw the top on from below. Make its holes a little wide, because wood moves with the seasons.

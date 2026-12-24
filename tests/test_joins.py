@@ -103,9 +103,9 @@ def test_a_screw_that_hardly_reaches_the_other_board_holds_nothing():
     assert found(arm("aluminium", how="screws", wall=60, d=8, deep=60, n=4)).status == "UNKNOWN"
 
 
-@pytest.mark.parametrize("id", ["table", "workbench", "bookshelf", "wall_shelf"])
+@pytest.mark.parametrize("id", ["table", "round_table", "workbench", "bookshelf", "wall_shelf"])
 def test_the_furniture_holds_together_with_the_screws_on_its_list(id):
-    for own in ({}, {"kg": 100} if id == "table" else {"kg": 40}) if id != "bookshelf" else ({}, {"w": 1200}):
+    for own in ({}, {"kg": 100} if "table" in id else {"kg": 40}) if id != "bookshelf" else ({}, {"w": 1200}):
         b = judge(RequirementsSpec(vehicle_type="object", object=Wish(ready=id, own=own)))
         j = b.thing and next(c for c in b.checks if c.id == "join_0")
         assert j.status == "PASS", j.detail

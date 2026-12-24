@@ -363,4 +363,6 @@ def test_tall_furniture_says_what_pushes_it_over():
     c = status(Wish(ready="bookshelf"), "pushed")
     assert c.status == "WARN" and "wall" in c.detail and c.limit == 44.5
     assert status(Wish(ready="workbench"), "pushed").status == "PASS"
+    round_ = Wish(ready="round_table", own={"d": 900})
+    assert status(round_, "edge").limit == 22.9 and status(round_, "edge").status == "PASS"  # what EN 12521 asks of a top that long
     assert all(c.id != "pushed" for c in work(Wish(ready="stool")).checks)  # too low to fall on anyone

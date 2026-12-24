@@ -199,6 +199,7 @@ def test_what_says_what_it_does_is_still_built(goal):
         ("a phone with 7000 mAh battery and e-ink display", "phone"),
         ("a small rack", "wall_shelf"),
         ("a wooden desk", "table"),
+        ("a small round wooden table", "round_table"),
     ],
 )
 def test_the_thing_that_was_asked_for_is_picked(goal, id):
@@ -221,6 +222,7 @@ def test_a_headphone_is_no_phone_and_a_thing_with_knobs_is_no_knob():
     ("a table for 8 people", "table", {"l": 2000, "w": 900}), ("a dining table for 6 people 180 cm long", "table", {"l": 1800, "w": 900}),
     ("a standing desk 140 cm wide", "table", {"l": 1400, "h": 1050}), ("a nightstand", "table", {"l": 450, "w": 400, "h": 550}),
     ("a coffee table 100 x 60 cm", "table", {"l": 1000, "w": 600, "h": 450}), ("a step stool for a toddler", "stool", {"h": 220}),
+    ("a round coffee table 80 cm across", "round_table", {"d": 800, "h": 450}), ("a round table for 5 people", "round_table", {"d": 1000}),
     ("a birdhouse for starlings", "birdhouse", {"hole": 45, "a": 150, "h": 300}), ("a birdhouse for blue tits", "birdhouse", {"hole": 28}),
     ("a gear with 40 teeth and one with 20 teeth module 1.5", "gear", {"z": 40, "z2": 20, "m": 1.5}), ("a gear with 30 teeth", "gear", {"z": 30}),
     ("a drawer divider 40 x 30 cm with 8 boxes", "divider", {"l": 400, "w": 300, "nx": 4, "ny": 2}),
