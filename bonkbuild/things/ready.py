@@ -63,7 +63,20 @@ def _lift_files(own: dict[str, float]) -> dict[str, str]:
     return {"ardupilot.param": lift.settings(own)}
 
 
-MADE_BY = {"lift": (_lift, _lift_files)}  # things whose parts change with what is asked of them, so code draws them
+@lru_cache(maxsize=64)
+def _fpv(own: tuple[tuple[str, float], ...]) -> Thing:
+    from . import fpv
+
+    return fpv.thing(dict(own))
+
+
+def _fpv_files(own: dict[str, float]) -> dict[str, str]:
+    from . import fpv
+
+    return {"ardupilot.param": fpv.settings(own)}
+
+
+MADE_BY = {"lift": (_lift, _lift_files), "fpv": (_fpv, _fpv_files)}  # things whose parts change with what is asked of them, so code draws them
 
 
 @cache

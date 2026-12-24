@@ -12,6 +12,7 @@ from .functions import CAN_DO, DOES, ON_OFF, found
 from .leftover import leftover
 from .schemas import Also, Constraints, Function, RequirementsSpec, Rule
 from .things import ready
+from .things.model import Wish
 
 NUM = r"(\d+(?:[.,]\d+)?)"
 LESS = r"(?:<|≤|under|below|less than|at most|max(?:imum)?(?: of)?|up to|within|smaller than|no more than)\s*"
@@ -88,7 +89,7 @@ KINDS = {"a robot arm": ("manipulator", r"\brobot(?:ic)? arm\b"), "a drone": ("m
 
 def _two(t: str, got: str) -> str:
     """A drone and a rover are two machines. Only one is worked out, so say which."""
-    got = "multirotor" if got == "lift_drone" else got
+    got = "multirotor" if got in ("lift_drone", "fpv_drone") else got
     here = {name: m.start() for name, (_, rx) in KINDS.items() if (m := re.search(rx, t))}
     mine = next((name for name in here if KINDS[name][0] == got), None)
     for name, at in here.items():
@@ -244,8 +245,8 @@ def _parse(text: str) -> RequirementsSpec:
         opt = "balanced"
 
     _nothing(c, said)
-    if vehicle == "multirotor" and not beyond and not (inside and not outside) and (big := _lifter(t, c, fleet)):
-        return big
+    if vehicle == "multirotor" and not beyond and not (inside and not outside) and (own := _racer(t, c, fleet) or _lifter(t, c, fleet)):
+        return own
     missing = [name for name, rx in (LACKS | {SIGHT: NOT_YET[SIGHT]}).items() if re.search(rx, t)]
     if "photography" in tags:
         ask.append("Cameras aren't in the parts list yet. How heavy is yours? Add it as payload.")
@@ -371,6 +372,70 @@ def _nothing(c: dict, said: list[str]) -> None:
 
 LIFTS = r"deliver\w*|cargo|parcels?|packages?|heavy|transport\w*|bring\w*|payload|load|carr(?:y|ies|ying)|lift\w*|picks? up"
 FAR, PACE = rf"{NUM} ?(km|kilomet\w+|miles?|mi)\b(?! ?/| ?per| ?an)", 10.0  # m/s it flies from one place to another
+
+
+RACES = r"\bfpv\b|\bfree[- ]?styl\w*|\brac(?:e|es|ing|er)\b"
+PROPS = rf"{NUM} ?-?(?:inch(?:es)?|in\b|\"|\u2033|'')"
+ACTION = {155.0: r"\bgo-?pro\b(?: hero)?(?: ?\d+)?", 100.0: r"\baction ?cam(?:era)?\b"}  # g
+
+
+def _racer(t: str, c: dict, fleet: int) -> RequirementsSpec | None:
+    """A drone that is flown through goggles, on open propellers from 5 inch. Smaller ones are kits with guards."""
+    size = re.search(PROPS, t)
+    named = size and re.match(r"(?: (?!and|with|for)[a-z]+){0,3} (?:drone|quad|copter|props?\b|propeller)", t[size.end() :])
+    if not re.search(RACES, t) and not (named and 4.5 <= _f(size[1]) <= 8.5):
+        return None
+    if re.search(r"duct|guard|whoop|cage|safe around|near people|\bsmall|\bmicro\b|\bmini\b|\btiny\b|palm|swarm|autonom|waypoint", t):
+        return None
+    inch, minutes, extra = _f(size[1]) if size else 0.0, c.get("min_flight_time_min", 0.0), c.get("payload_mass_g", 0.0)
+    if 0 < inch < 4.5 or minutes > 25 or extra > 400 or c.get("max_mass_g", 1000) < 450 or c.get("max_footprint_mm", 1000) < 250:
+        return None
+    far, race = re.search(r"\blong[- ]range\b|\bcruis\w+", t), re.search(r"\brac(?:e|es|ing|er)\b", t)
+    said, own = [], {}
+    if inch:
+        own["inch"] = 5.0 if inch < 5.6 else 7.0 if inch < 7.5 else 8.0
+        if abs(own["inch"] - inch) > 0.4:
+            said.append(f"We can't draw one with propellers of {inch:g} inch yet, so it gets {own['inch']:g} inch.")
+    elif far or minutes > 12:
+        own["inch"] = 7.0
+        said.append("It gets propellers of 7 inch, because they fly longer on the same battery.")
+    else:
+        said.append("You didn't say how large. It gets propellers of 5 inch, the usual size.")
+    if "min_thrust_to_weight" in c:
+        own["punch"] = c["min_thrust_to_weight"]
+    elif race:
+        own["punch"] = 8.0
+        said.append("For racing it gets 8 times its weight in thrust.")
+    elif far or minutes > 8:
+        own["punch"] = 3.0
+        said.append("To fly long it gets 3 times its weight in thrust. That is enough for calm flying, not for tricks.")
+    if minutes or far:
+        own["minutes"] = minutes or 15.0
+    elif race:
+        own["minutes"] = 4.0
+    if not minutes:
+        said.append(f"You didn't say how long it flies. We count on {own.get('minutes', 6):g} minutes in hover. Flown hard, it is less than half of that.")
+    if not extra and (cam := next(((g, m) for g, rx in ACTION.items() if (m := re.search(rx, t))), None)):
+        extra = cam[0]
+        said.append(f"We count {extra:g} g for the {cam[1][0].strip()}.")
+    if extra:
+        own["extra"] = extra
+    if far:
+        said.append("Out of your sight a drone needs a permit almost everywhere, and a radio that reaches that far. Neither is planned here.")
+    if re.search(r"\bgps\b|return[- ](?:to[- ])?home|\brth\b", t):
+        said.append("It has no GPS, so it can't fly home by itself.")
+    if "min_speed_mps" in c:
+        said.append("How fast it flies isn't worked out for a drone like this.")
+    keep = {k: v for k, v in c.items() if k in ("max_budget_usd", "max_mass_g", "max_footprint_mm", "payload_mass_g", "min_flight_time_min")}
+    lacks = {k: rx for k, rx in LACKS.items() if k != "Live video"}  # it has that
+    used = [
+        RACES, PROPS, FLIES, LIFTS, AIMS["cost"], *ACTION.values(), r"long[- ]range|cruis\w+|thrust[- ]to[- ]weight|twr|goggles?|outdoors?|outside|hover\w*",
+        r"\bfast\b|tricks?|\bquick\b|camera|\bdji\b|video", *(rx for words in (TAGS, LOCALIZATION, COMMS, LACKS) for rx in words.values()),
+    ]  # fmt: skip
+    return RequirementsSpec(
+        vehicle_type="object", environment="outdoor", constraints=Constraints(**keep), fleet_size=min(fleet, 500), assumptions_made=said,
+        object=Wish(ready="fpv_drone", own=own), missing=[k for k, rx in lacks.items() if re.search(rx, t)], unread=leftover(t, used, acts=False),
+    )  # fmt: skip
 
 
 def _lifter(t: str, c: dict, fleet: int) -> RequirementsSpec | None:

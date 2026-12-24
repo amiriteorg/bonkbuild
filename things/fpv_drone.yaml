@@ -1,0 +1,4 @@
+# A small fast drone that is flown through goggles. Which motors, propellers and battery it gets is chosen from the parts list
+# by bonkbuild/things/fpv.py, each time anew for the size, the thrust and the time, and the frame is drawn for them.
+words: (?!)
+made_by: fpv

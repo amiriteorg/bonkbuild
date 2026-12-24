@@ -58,7 +58,7 @@ def test_and_other_things_arent(goal):
         ("A rover that avoids obstacles", ["Avoiding obstacles by itself"]),
         ("Weather station with wind, rain and temperature", ["Wind", "Rain"]),
         ("A water leak detector under my sink", ["Water on the floor"]),
-        ("FPV racing drone", ["Live video"]),
+        ("A tiny FPV racing drone", ["Live video"]),
         ("A pan tilt camera that follows faces", ["Recognizing what a camera sees"]),
         ("A robot arm that sorts coloured blocks with a camera", ["Recognizing what a camera sees"]),
         ("A motion alarm that sends a message to my phone", ["Messages to your phone"]),
@@ -102,7 +102,8 @@ def test_numbers_that_arent_hours_stay_out():
 @pytest.mark.parametrize(
     ("goal", "words"),
     [
-        ("FPV racing drone 5 inch, fast", ["racing", "5 inch"]),
+        ("Tiny FPV racing drone 3 inch, fast", ["racing", "3 inch"]),
+        ("FPV racing drone 5 inch, fast", []),
         ("a drone that waters my plants", ["waters", "plants"]),
         ("a box that opens with a riddle and tells the moon phase", ["opens", "riddle", "moon", "phase"]),
         ("A CO2 monitor for my classroom that shows the value on a screen and lights up red above 1200 ppm", []),
@@ -117,7 +118,7 @@ def test_words_we_didnt_use_are_listed(goal, words):
 def test_the_report_lists_them_too():
     from bonkbuild.report import markdown
 
-    assert "Not used from what you wrote: racing, 5 inch." in markdown(solve(parse_goal("FPV racing drone 5 inch, fast"))[0])
+    assert "Not used from what you wrote: racing, 3 inch." in markdown(solve(parse_goal("Tiny FPV racing drone 3 inch, fast"))[0])
 
 
 def test_the_examples_and_the_briefs_read_without_leftovers():

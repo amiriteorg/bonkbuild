@@ -84,7 +84,7 @@ def manifold() -> None:
     (out / "version").write_text(MANIFOLD, encoding="utf-8")
 
 
-LISTS = ("tmotor", "gensace", "carbon")  # bonkbuild/things/lift.py picks from them. The others are only fetched for a search
+LISTS = ("tmotor", "gensace", "carbon", "thobby", "iflight")  # bonkbuild/things/lift.py and fpv.py pick from them. The others are only fetched for a search
 
 
 def engine() -> None:

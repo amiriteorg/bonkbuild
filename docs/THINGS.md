@@ -128,9 +128,11 @@ How far that can be trusted:
 |---|---|---|
 | Thrust and power of propellers, 4 to 21 in | [UIUC Propeller Database](https://m-selig.ae.illinois.edu/props/propDB.html), about 23 000 points in a wind tunnel. Our curves are fitted to them | nine of ten within about 25 % |
 | How fast a propeller turns for its thrust, 12 to 26 in | T-Motor's test bench, 282 points that nothing was fitted to | nine of ten between 5 % too slow and 8 % too fast |
-| Power for a given thrust, motor and propeller | [T-Motor](https://store.tmotor.com), 59 motors on their bench. Not used for the curves | nine of ten between 13 % too low and 19 % too high |
-| Thrust at full power | the same. One factor is fitted to 28 of the tests | nine of ten between 12 % too low and 21 % too high |
-| Power to fly level | [a flying wing of 60 cm in a wind tunnel](https://doi.org/10.3390/en19081892), at three weights | the real one needed 0.8 to 1.4 times our sum |
+| The same for 4.5 to 11 in on small fast motors | [T-Motor's bench for small drones](https://www.ligpower.com), 555 points that nothing was fitted to | nine of ten between 9 % too slow and 15 % too fast |
+| Power for a given thrust, motor and propeller | [T-Motor](https://store.tmotor.com), 59 motors on their bench. Not used for the curves | nine of ten between 14 % too low and 19 % too high |
+| The same for small fast motors | the 555 points. Three blades got 20 % on top because of them | nine of ten between 31 % too low and 35 % too high |
+| Thrust at full power | both benches, 416 tests with propellers from 4.5 in. One factor is fitted to them | eight of ten between 11 % too low and 32 % too high |
+| Power to fly level | [a flying wing of 60 cm in a wind tunnel](https://doi.org/10.3390/en19081892), at three weights | the real one needed 0.7 to 1.15 times our sum |
 
 That last line holds from 1.4 times the slowest speed on. Closer to it the real plane needed up to three times as much, so the page warns there. That a small wing carries a lift coefficient of 1.0 with a profile and 0.7 without is our own figure, on the careful side. Drag along the skin (0.010) comes from two small planes: that one, and [another in free flight](https://hal-enac.archives-ouvertes.fr/hal-01333870).
 
@@ -148,6 +150,18 @@ Not in it: how it steers, spins and lands, whether its tail and fin keep it stra
 - It stops near 5 kg for a few minutes, 3 kg for ten minutes, or 2 kg for 40 minutes, because one board controls all four motors and takes 6 cells and 45 A each.
 
 Nobody has built one of these yet. The holes for the motor's screws are missing in the plates, because T-Motor shows them only in pictures. What a hard landing does isn't worked out, and neither is how arms, legs and load swing together.
+
+### A drone to fly through goggles
+
+"A 5 inch FPV drone" works the same way. [`fpv.py`](../bonkbuild/things/fpv.py) goes through the motors that T-Motor tested with a propeller somebody in the parts list sells, and through the batteries. It takes the cheapest set that has the thrust and the time you ask for: 5 times its weight and 6 minutes of hovering if you say nothing, 8 times for racing, 7 inch propellers and 15 minutes for long range. The main plate with its four arms is drawn for that set, just long enough that no propeller comes near another one or the battery. You get the plates to have milled, the holder for the camera to print, the wiring and settings for ArduPilot.
+
+- Hovering time follows the maker's own measurements, with 8 W for the video. DJI doesn't say how much it takes, so that is a guess.
+- Arms may carry 100 MPa and give 3 % of their length at full thrust. None is thinner than 5 mm, because a crash isn't worked out.
+- As with the drone for a load, no arm may swing by itself about as fast as its propeller turns in hover. Carbon plate differs a lot, so this has to hold from 30 to 60 GPa.
+- The holes for the motors are 16 × 16 mm, and 19 × 19 mm above 25 mm of stator, as in iFlight's list. T-Motor shows them only in pictures. Measure your motor before you order the plate.
+- Below 5 inch and at 6 inch nobody in the list both tests a motor and sells its propeller. For smaller ones you get a kit with guards.
+
+Nobody has built one of these yet either. What flying fast takes isn't worked out, and prices in euros are counted as dollars.
 
 ### Things that drive
 
