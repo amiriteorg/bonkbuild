@@ -118,6 +118,9 @@ h1 { font-size: clamp(25px, 2.1vw, 33px); line-height: 1.12; letter-spacing: -.0
 .fixes:empty { display: none; }
 .fixes p { width: 100%; font-weight: 600; font-size: 14px; }
 .fixes button { font-size: 14px; min-height: 34px; padding: 5px 11px; border-color: var(--act-dark); background: #fff8ee; }
+#sold .button { font-size: 14px; min-height: 34px; padding: 5px 11px; text-decoration: none; }
+#sold .link { padding: 5px 6px; border: 0; background: none; }
+#sold span { color: var(--dim); font-weight: 400; }
 .fixes button:hover { background: var(--act); border-color: var(--act); }
 
 .stage { position: sticky; top: 0; z-index: 3; height: var(--stage); background: var(--view); overflow: hidden; margin-inline: -24px; }

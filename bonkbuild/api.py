@@ -10,6 +10,7 @@ from .db import default_db
 from .export import files
 from .functions import catalogue
 from .intake import parse_goal
+from .library.buy import part, ready_made
 from .looks import scene
 from .report import verdict
 from .schemas import RequirementsSpec, VerifiedBuild
@@ -31,15 +32,15 @@ def handle(req: dict[str, Any]) -> dict[str, Any]:
     db, op = default_db(), req.get("op")
     if op == "solve":
         if "spec" in req:
-            spec = RequirementsSpec.model_validate(req["spec"])
+            spec, sold = RequirementsSpec.model_validate(req["spec"]), False
         else:
             goal = str(req.get("goal", "")).strip()
             if not goal:
                 raise ValueError("Say what the machine should do.")
-            spec = parse_goal(goal[:MAX_GOAL])
+            spec, sold = parse_goal(goal[:MAX_GOAL]), bool(part(goal[:MAX_GOAL])[0])
         exclude = [str(x) for x in req.get("exclude", [])]
         builds = solve(spec, db, exclude=exclude)
-        return {"spec": spec.model_dump(mode="json"), "builds": [_build(b) for b in builds], "parts_known": len(db)}
+        return {"spec": spec.model_dump(mode="json"), "builds": [_build(b) for b in builds], "parts_known": len(db), "sold": sold}
     if op == "files":
         spec = RequirementsSpec.model_validate(req["spec"])
         return {"files": files(rebuild(spec, list(req["key"]), db), db)}
@@ -61,6 +62,8 @@ def handle(req: dict[str, Any]) -> dict[str, Any]:
         from .library.find import page
 
         return page(str(req.get("q", ""))[:200], str(req.get("kind", "")))
+    if op == "buy":
+        return {"items": ready_made(str(req.get("q", ""))[:MAX_GOAL])}
     if op == "functions":
         return catalogue()
     raise ValueError(f"unknown op {op!r}")

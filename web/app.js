@@ -1,6 +1,6 @@
 import { design } from "./design.js";
 import { call, warm } from "./engine.js";
-import { library } from "./library.js";
+import { library, usd } from "./library.js";
 import { drawers, prose, reader, readers } from "./reader.js";
 import { editor } from "./system.js";
 import * as thing from "./thing.js";
@@ -37,7 +37,7 @@ async function solve(req, keep = false) {
     Object.assign(state, { spec: r.spec, builds: r.builds, at: 0, files: null });
     const to = keep ? location.hash : await address(); if (mine !== turn) return true;
     if (to !== location.hash) history.pushState(null, "", to);
-    render(); bonk(); say(r.builds[0].searched ? `Compared ${r.builds[0].searched.toLocaleString("en-US")} machine${r.builds[0].searched > 1 ? "s" : ""}` : "");
+    render(); shop(r.sold ? req.goal : "", mine); bonk(); say(r.builds[0].searched ? `Compared ${r.builds[0].searched.toLocaleString("en-US")} machine${r.builds[0].searched > 1 ? "s" : ""}` : "");
     busy(false); // the files can follow, the next goal needn't wait for them
     await loadFiles(mine); return true;
   } catch (e) { if (mine === turn) { say(e.message, true); view?.relax(); } return false; } finally { if (mine === turn) busy(false); }
@@ -158,6 +158,14 @@ function render() {
   design($("designBody"), h, { spec: state.spec, build: b, onDone: (d) => { if (b !== state.builds[state.at]) return; numbers(d?.physics ?? p, new Set()); state.drawn = draw(b, d); } }).catch((e) => $("designBody").replaceChildren(h("p", { className: "quiet" }, e.message)));
 }
 
+/** A ball bearing or a water pump is for sale. Then nobody has to make it. */
+async function shop(goal, mine) {
+  $("sold").replaceChildren();
+  const { items = [] } = goal ? await call({ op: "buy", q: goal }, () => {}).catch(() => ({})) : {};
+  if (mine !== turn || !items.length) return;
+  const made = state.builds[state.at].key.length; if (!made) { $("verdict").textContent = "You can buy this"; $("machine").replaceChildren(); }
+  $("sold").replaceChildren(h("p", {}, made ? "You can also buy one:" : "From the parts list:"), ...items.map((x) => h("a", { className: "button", href: x.url, target: "_blank", rel: "noopener noreferrer" }, `${x.name} `, h("span", {}, usd(x.usd)))), h("button", { type: "button", className: "link", onclick: () => browse(goal) }, "See more"));
+}
 /** Nobody has drawn it: a language model can, and there is something to start from. */
 function lost(beyond) {
   const help = drawers(h, () => $("goal").value.trim(), () => $("goalForm").requestSubmit());
@@ -412,10 +420,11 @@ function show(id, focus = false) {
 tabs.forEach((t) => t.addEventListener("click", () => show(t.id.slice(4))));
 
 let parts = null;
-$("library").addEventListener("click", () => {
+function browse(q) {
   parts ??= library(h, (x) => { $("goal").value = `${$("goal").value.trim().replace(/[.,]?$/, "")}, with the ${x.name}`.replace(/^, with/, "Something with"); $("goal").focus(); });
-  parts.open();
-});
+  parts.open(q);
+}
+$("library").addEventListener("click", () => browse());
 
 /** With the details away the machine has the whole window. */
 function fold(away) { $("result").classList.toggle("alone", away); $("fold").textContent = away ? "Show details" : "Hide details"; $("fold").setAttribute("aria-expanded", !away); }

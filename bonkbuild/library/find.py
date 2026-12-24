@@ -21,6 +21,7 @@ NAMES = {"Nm": r"torque", "A": r"current|\bamps?\b", "V": r"volt|supply|vin\b|vc
 HEAD = re.compile(r"\b(?:for|to|with|that|which|compatible)\b|,")  # before it: what it is. After it: what it is for
 MORE = {"Nm", "A", "Ah", "Wh", "W", "N", "cpr", "bit"}  # a bare number of these means at least
 # The word for the kind itself. The others say more: a load cell isn't just any sensor, a lead screw not just any screw
+TWO = ("sound", "hub", "pump", "pneumatic")
 ALIKE = {
     "sensor": r"sensors?",
     "board": r"boards?",
@@ -28,6 +29,7 @@ ALIKE = {
     "profile": r"profiles?",
     "stepper": r"stepper(?: motors?)?",
     "linear": r"linear|motion",
+    **dict.fromkeys(TWO, r"(?!)"),  # two things in one kind: an amplifier is no speaker
 }
 NOT_PLAIN = r"slot|\bt[ -]?nut|square|wing|\bcap\b|spring|flange|thin|plate|lock"
 METALS = {"steel", "aluminium", "aluminum", "carbon", "brass", "copper", "titanium", "plastic", "pvc", "acrylic", "stainless"}
@@ -166,6 +168,7 @@ def get(id: str) -> Item | None:
 def tokens(text: str) -> list[str]:
     text = re.sub(r"\bimu\b", "imu accelerometer", text, flags=re.I)  # the shops only say the second
     text = re.sub(r"\b(mgn|hg[whr])[ -]?(\d+)([a-z]*)", r"\1\2 \1\2\3", text, flags=re.I)  # linear rails: 12 is their size
+    text = re.sub(r"\bcouplings?\b", "coupler", text, flags=re.I)
     text = re.sub(r"\bthreaded spindle", "threaded spindle lead screw", text, flags=re.I)
     text = re.sub(r"\banti-(?=[a-z])", "anti", text, flags=re.I)  # an anti-slip plate is no slip ring
     text = re.sub(r"\bnema[ -]?(\d+)", r"nema\1 ", text, flags=re.I)  # 17 and 23 are sizes, not a number of something
@@ -244,7 +247,7 @@ def kinds(q: str) -> list[str]:
     return []
 
 
-def _meets(i: Item, what: str, how: str, a: float, b: float) -> float | None:
+def _meets(i: Item, what: str, how: str, a: float, b: float, alone: bool = False) -> float | None:
     """1 when it does, less the further off it is, None when the part doesn't say."""
     if what == "usd":
         return None if i.usd is None else 1.0 if i.usd <= b else 0.0
@@ -257,6 +260,8 @@ def _meets(i: Item, what: str, how: str, a: float, b: float) -> float | None:
         said += [("size", what, v, v) for v in i.size_mm]
     if named := [s for s in said if re.search(NAMES.get(what, "."), s[0], re.I)]:
         said = named
+    if alone and what == "mm" and i.kind == "bearing" and (bore := [s for s in said if re.search(r"bore|internal|inner", s[0], re.I)]):
+        said = bore  # a bearing of 8 mm fits a shaft of 8 mm
     return _score(how, a, b, [(lo, hi) for *_, lo, hi in said]) if said else None
 
 
@@ -300,13 +305,13 @@ def rated(q: str, kind: str | None = None, limit: int = 20, only: Iterable[str] 
     if not score and (want or kind) and not words:
         score = Counter({i.id: 1.0 for i in parts.values() if not kind or i.kind == kind})
     best = score.most_common(1)[0][1] if score else 0
-    out = []
+    out, lengths = [], sum(w[0] == "mm" for w in want)
     for id, s in score.items():
         if s < best * 0.3:
             continue
         i, fit = parts[id], 1.0
         for w in want:
-            m = _meets(i, *w)
+            m = _meets(i, *w, alone=lengths == 1)
             fit *= 0.35 if m is None else 0.02 + 0.98 * m
         if i.kind == "nut" and re.search(NOT_PLAIN, i.name, re.I) and not re.search(NOT_PLAIN + "|nyloc", q, re.I):
             s *= 0.7  # a nut is a hexagon one when nobody says more

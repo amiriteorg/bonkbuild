@@ -195,6 +195,7 @@ UNITS: dict[str, tuple[str, float]] = {  # as written: (what it measures, how ma
     "PPR": ("cpr", 1),
     "°C": ("°C", 1),
     "℃": ("°C", 1),
+    "N/mm": ("N/mm", 1),
     "kN": ("N", 1e3),
     "N": ("N", 1),
     "kgf": ("N", 9.80665),

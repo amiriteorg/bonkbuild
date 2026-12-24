@@ -20,7 +20,7 @@ async function start() {
   postMessage({ ready: true });
 }
 
-/** The big list of parts, about 1.5 MB. Only fetched when somebody searches it. */
+/** The big list of parts, about 2 MB. Only fetched when somebody searches it. */
 async function library() {
   postMessage({ stage: "Loading the list of parts" });
   py.FS.mkdirTree("/engine/bonkbuild/_data/library");
@@ -33,6 +33,6 @@ async function library() {
 const started = start().catch((e) => postMessage({ failed: String(e.message || e) }));
 onmessage = async ({ data }) => {
   await started;
-  if (handle && data.req.startsWith('{"op":"find"')) await (lists ??= library().catch(() => { lists = null; }));
+  if (handle && /^\{"op":"(?:find|buy)"/.test(data.req)) await (lists ??= library().catch(() => { lists = null; }));
   if (handle) postMessage({ id: data.id, reply: handle(data.req) });
 };

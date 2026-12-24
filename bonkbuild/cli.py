@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import pipeline
 from .db import default_db, load_dir
+from .library.buy import ready_made
 from .report import verdict
 
 
@@ -121,6 +122,10 @@ def _build(a: argparse.Namespace) -> int:
         raise ValueError(f"unknown part: {', '.join(unknown)}. See: bonkbuild parts list")
     r = pipeline.run(a.goal, db, **_llm(a), exclude=a.without)
     print(r.best.model_dump_json(indent=2) if a.json else r.report)
+    if not a.json and (sold := ready_made(a.goal)):
+        print("## You can buy this\n\nFrom the parts list:\n")
+        for i in sold:
+            print(f"- {i['name']}", "" if i["usd"] is None else f"${i['usd']:.2f}", i["url"], sep="  ")
     for n in r.notes:
         print(n, file=sys.stderr)
     if a.out:

@@ -121,6 +121,10 @@ try {
   await type("A boat that measures water temperature");
   await until("a boat isn't called buildable", `document.querySelector("h1").textContent === "Nobody has drawn a boat yet" && document.getElementById("fixes").textContent.includes("bonkbuild serve") && document.getElementById("machine").textContent.startsWith("Only this part of it")`);
   await until("the next goal can be built as soon as this one shows", `window.dead === false`);
+  await type("a ball bearing");
+  await until("what is for sale can be bought", `document.querySelector("h1").textContent === "You can buy this" && document.querySelectorAll("#sold a[href^='https://']").length === 3 && document.getElementById("sold").textContent.includes("$")`);
+  await type("A stirling engine");
+  await until("what nobody has drawn is named, and isn't for sale", `document.querySelector("h1").textContent === "Nobody has drawn a stirling engine yet" && !document.getElementById("sold").childElementCount`);
   await type("FPV racing drone 5 inch, under 250 grams");
   await until("what wasn't used is said", `document.querySelector("h1").textContent.includes("without live video") && document.querySelector(".unread")?.textContent.includes("racing, 5 inch") && document.getElementById("max_mass_g").value === "250"`);
   await egg("Phone");

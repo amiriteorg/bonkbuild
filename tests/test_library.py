@@ -66,6 +66,7 @@ def test_units(text, want):
     [
         ("M3x12 countersunk screw", "screw", "M3 × 12"),
         ("bearing 8 mm bore 22 mm outside", "bearing", "608"),
+        ("ball bearing 8 mm", "bearing", "608"),
         ("servo 20 kg·cm under $30", "servo", "servo"),
         ("LiPo charger 1A", "charger", ""),
         ("10x4.7 propeller", "propeller", "10x4.7"),
@@ -321,3 +322,25 @@ def test_a_size_with_the_unit_at_the_end_is_the_whole_size():
 def test_the_codes_of_rails_are_read_with_and_without_a_space():
     for q in ("MGN12 linear rail", "MGN 12 linear rail"):
         assert re.search(r"MGN[ -]?12", f.rated(q)[0][0].name), q
+
+
+@pytest.mark.parametrize(("goal", "kind"), [("a bolt M8x30", "screw"), ("a ball bearing", "bearing"), ("a 12V water pump", "pump"), ("a heat sink", "heatsink"), ("a compression spring", "spring")])
+def test_a_goal_that_is_a_part_can_be_bought(goal, kind):
+    from bonkbuild.library.buy import ready_made
+
+    got = ready_made(goal)
+    assert got and all(i["kind"] == kind and i["fits"] for i in got)
+
+
+@pytest.mark.parametrize("goal", ["a chess board", "a wheelbarrow", "a wheelchair ramp", "a stirling engine", "a bookshelf", "a water pump that turns on when the soil is dry", "a plant waterer"])
+def test_and_other_goals_cant(goal):
+    from bonkbuild.library.buy import ready_made
+
+    assert ready_made(goal) == []
+
+
+def test_a_speaker_is_no_amplifier():
+    assert "speaker" in f.rated("speaker 8 ohm 3W")[0][0].name.lower()
+    from bonkbuild.library.buy import ready_made
+
+    assert all("speaker" in i["name"].lower() for i in ready_made("a bluetooth speaker"))

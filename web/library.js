@@ -2,7 +2,7 @@
 import { call } from "./engine.js";
 import { searcher } from "./reader.js";
 
-const usd = (v) => (v == null ? "" : `$${v < 0.1 ? +v.toFixed(4) : v.toFixed(2)}`);
+export const usd = (v) => (v == null ? "" : `$${v < 0.1 ? +v.toFixed(4) : v.toFixed(2)}`);
 const num = (v) => +v.toFixed(v < 10 ? 2 : 1);
 const size = (x) => (x.size_mm ? (x.round && x.size_mm[0] === x.size_mm[1] ? `${num(x.size_mm[0])} mm round, ${num(x.size_mm[2])} mm long` : `${x.size_mm.map(num).join(" × ")} mm`) : "");
 const link = (h, url, text) => (/^https:\/\//.test(url ?? "") ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, text) : null);
@@ -55,5 +55,5 @@ export function library(h, use) {
       from.replaceChildren(...r.sources.flatMap((s, i, a) => [i ? (i < a.length - 1 ? ", " : " and ") : "From: ", link(h, s.url, s.name) ?? s.name, ` (${s.checked})`]), ". Prices change, so look at the shop before you order.");
     } catch (e) { if (mine === turn) note.textContent = e.message; }
   }
-  return { open: () => { box.showModal(); words.focus(); look(); } };
+  return { open: (q) => { if (q) { words.value = q; kind.value = ""; } box.showModal(); words.focus(); look(); } };
 }
