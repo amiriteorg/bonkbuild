@@ -596,3 +596,19 @@ def test_a_dose_counts_in_full():
 def test_the_radio_tells_that_the_door_was_opened():
     _, text, _ = told("A mailbox sensor with a LoRa radio, on a battery")
     assert "deep_sleep" in text and '_door_seen).state ? " door=1" : " door=0"' in text
+
+
+@pytest.mark.parametrize(("goal", "when", "way", "value"), [
+    ("a thermostat for my boiler", "temperature", "below", 20), ("a thermostat for my terrarium at 28 °C", "temperature", "below", 28),
+    ("a fridge thermostat", "probe", "above", 5), ("a thermostat that keeps my room at 68 F", "temperature", "below", 20)])
+def test_a_thermostat_switches_something(goal, when, way, value):
+    """It used to be a thermometer: it measured and did nothing."""
+    s = parse_goal(goal)
+    assert [(r.when, r.is_, r.value, r.then) for r in s.rules] == [(when, way, value, "relay")] and not s.unread
+    assert any("For mains buy" in x for x in s.assumptions_made)
+    p = solve(s, DB)[0]
+    assert not [c for c in p.checks if c.status == "FAIL"], [c.detail for c in p.checks if c.status == "FAIL"]
+
+
+def test_a_thermostat_that_names_its_heater_gets_no_second_switch():
+    assert [f.does for f in parse_goal("a thermostat that switches a heating pad").functions] == ["temperature", "heater"]

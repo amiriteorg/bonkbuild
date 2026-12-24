@@ -616,6 +616,9 @@ def _system(t: str, beyond: str | None = None) -> RequirementsSpec:
     for part in re.split(r"[.;!?](?!\d)|\n|, and (?=when|if)| and (?=when |if )", t):
         for clause in _clauses(part):
             rules += _rules(clause, does, said)
+    if not rules and re.search(r"\bthermostat", t) and not _can(t):
+        does.append("relay")
+        rules = [_thermostat(does, t, said)]
     if not rules:
         rules = _obvious([k for k in does if k != "buzzer" or "speaker" not in does], said, bool(re.search(r"thermostat|heat|boiler|radiator", t)))
     for r in rules:  # "when it gets dark" names no sensor, but it needs one
@@ -720,7 +723,7 @@ AROUND = (  # what else is read out of a sentence about a system
     r"measur\w*|report\w*|logs?\b|send\w*|checks?\b|reads?\b|updat\w*|record\w*|monitor\w*|detect\w*|warn\w*|alert\w*|remind\w*|sounds?\b|"
         r"rings?\b|plays?\b|greenhouse|chicken|"
     r"mailbox|letterbox|water\w*|plants?|tomato\w*|flowers?|herbs?|soil|wi-?fi|home assistant|thermostat|heat\w*|cool\w*|\bair\b|\bred\b|"
-        r"\bgreen\b|\bblue\b|colou?r\w*|"
+        r"\bgreen\b|\bblue\b|colou?r\w*|boilers?\b|radiators?\b|terrarium|"
     r"\b(?:too|gets?|is|very) (?:high|low)\b|\b(?:closed|empty|shut)\b|weigh\w*|lift\w*|hold\w*|hang\w*|servos?|strong|force|travel|stroke|"
         r"eggs?|\btags?\b|except|unless"
 )
@@ -881,6 +884,19 @@ def _rules(part: str, does: list[str], said: list[str]) -> list[Rule]:
         part)) and not re.search(r"(?:measur|report|log|send|check|read|updat|record)\w*[^.;]{0,40}?every", part):
         out += [Rule(when="every", value=_minutes(m[1] or "1", m[2]), then=k, seconds=secs or HOLD.get(k, 5)) for k in acts]
     return out
+
+
+def _thermostat(does: list[str], t: str, said: list[str]) -> Rule:
+    """A thermostat switches something, also when nobody says what."""
+    k = next((k for k in ("hot", "probe") if k in does), "temperature")
+    cold = re.search(r"\bfridge|freezer|\bcool|\bair ?con|\bkegerator", t)
+    given = re.search(rf"{NUM} ?(?:°|degrees\b)", t)
+    usual = -18.0 if "freezer" in t else 5.0 if "fridge" in t else 20.0 if k == "temperature" else DOES[k].usual
+    value = _threshold(k, t[given.start() :])[1] if given else usual
+    way = "above" if cold else "below"
+    said.append(f"It closes a switch for low voltage when it is {way} {value:g} °C." + ("" if given else " That number is our guess.")
+        + " Use it only where the thermostat wires carry low voltage. For mains buy a finished, certified switch.")
+    return Rule(when=k, is_=way, value=value, then="relay")
 
 
 def _obvious(does: list[str], said: list[str], heats: bool = False) -> list[Rule]:
