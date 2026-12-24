@@ -215,6 +215,46 @@ def test_a_headphone_is_no_phone_and_a_thing_with_knobs_is_no_knob():
     assert parse_goal("a box with a lid").object.ready == "box"
 
 
+@pytest.mark.parametrize(("goal", "ready", "own"), [
+    ("a bench for two people", "stool", {"l": 1000, "kg": 200}), ("a bench 120 cm long", "stool", {"l": 1200, "kg": 200}),
+    ("a table for 8 people", "table", {"l": 2000, "w": 900}), ("a dining table for 6 people 180 cm long", "table", {"l": 1800, "w": 900}),
+    ("a standing desk 140 cm wide", "table", {"l": 1400, "h": 1050}), ("a nightstand", "table", {"l": 450, "w": 400, "h": 550}),
+    ("a coffee table 100 x 60 cm", "table", {"l": 1000, "w": 600, "h": 450}), ("a step stool for a toddler", "stool", {"h": 220}),
+    ("a birdhouse for starlings", "birdhouse", {"hole": 45, "a": 150, "h": 300}), ("a birdhouse for blue tits", "birdhouse", {"hole": 28}),
+    ("a gear with 40 teeth and one with 20 teeth module 1.5", "gear", {"z": 40, "z2": 20, "m": 1.5}), ("a gear with 30 teeth", "gear", {"z": 30}),
+    ("a drawer divider 40 x 30 cm with 8 boxes", "divider", {"l": 400, "w": 300, "nx": 4, "ny": 2}),
+    ("a hose adapter from 32 mm to 40 mm", "adapter", {"a": 32, "b": 40}), ("a shelf for my garage", "bookshelf", {"per": 60, "d": 400}),
+])  # fmt: skip
+def test_words_that_say_how_big_it_is(goal, ready, own):
+    s = parse_goal(goal)
+    assert (s.object.ready, s.object.own, s.unread) == (ready, own, [])
+
+
+def test_a_number_the_user_gives_counts_more_than_what_is_usual():
+    s = parse_goal("a coffee table 90 x 50 cm, 40 cm high")
+    assert s.object.own == {"l": 900, "w": 500, "h": 400} and not s.assumptions_made
+
+
+@pytest.mark.parametrize(("goal", "n"), [("a coat rack with 5 hooks", 5), ("a cable clip for 8 mm cable, 10 pieces", 10), ("a set of 4 wall hooks", 4), ("a hook", 1)])
+def test_how_many(goal, n):
+    s = parse_goal(goal)
+    assert s.fleet_size == n and not s.unread
+
+
+def test_a_weight_that_fits_nowhere_is_named():
+    assert parse_goal("shelves for a garage, 2 m wide, 5 levels, 100 kg each").unread == ["100 kg"]
+    assert parse_goal("a bookshelf 80 cm wide from 21 mm plywood").unread == []
+
+
+def test_a_welding_table_has_no_wooden_top():
+    s = parse_goal("a welding table 1200 x 600 that holds 500 kg")
+    assert s.object.ready == "steel_table" and any("burns" in x for x in s.assumptions_made)
+
+
+def test_a_higher_wedge_is_longer():
+    assert solve(parse_goal("a door wedge 3 cm high"))[0].status == "FEASIBLE"
+
+
 @pytest.mark.parametrize(("goal", "z", "m"), [("a gear with 40 teeth module 2", 40, 2), ("a gear, module 0.8, 30 teeth", 30, 0.8), ("a 2 mod gear with 25 teeth", 25, 2)])
 def test_the_module_of_a_gear_is_read_on_either_side(goal, z, m):
     s = parse_goal(goal)

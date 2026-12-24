@@ -1,4 +1,6 @@
 words: '\bgears?\b|\bcog(?:wheel|s)?\b'
+usual:
+  - ['\b(?:and|with|drives|turns|to|on) (?:a |an |the )*(?:one|another|second|other|smaller|larger|gear|pinion)\b[^.,;\d]{0,20}(\d+) teeth\b', {z2: N}, 'The second gear gets {n} teeth.']
 thing:
   name: Pair of gears
   about: Two gears trade speed for force. The small one turns faster and the large one turns with more force, by the same factor. Their teeth roll on each other because of a curve called an involute.

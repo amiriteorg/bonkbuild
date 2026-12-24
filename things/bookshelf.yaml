@@ -1,4 +1,6 @@
-words: '\bbook ?(?:shelf|shelves|case|cases)\b|\bshelving\b|(?:storage|garage|kitchen|record|vinyl|shoe) (?:shelf|shelves|rack)|\bshel(?:f|ves) (?:unit|rack)'
+words: '\bbook ?(?:shelf|shelves|case|cases)\b|\bshelving\b|(?:storage|garage|kitchen|record|vinyl|shoe) (?:shelf|shelves|rack)|\bshel(?:f|ves) (?:unit|rack)|\bshel(?:f|ves) (?:for|in) (?:a |my |the |our )?(?:garage|basement|cellar|shed|workshop|pantry)\b'
+usual:
+  - ['\b(?:garage|basement|cellar|shed|workshop)\b', {per: 60, d: 400}, 'Boxes and tools are heavier than books, so we counted 60 kg for each meter of shelf, and 400 mm of depth.']
 thing:
   name: Bookshelf
   about: Two sides, some shelves and a thin back. The back looks like decoration, but without it the whole thing folds sideways like a cardboard box without its bottom.

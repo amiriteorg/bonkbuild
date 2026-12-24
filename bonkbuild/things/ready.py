@@ -7,10 +7,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cache, cached_property, lru_cache
 from pathlib import Path
+from typing import Any
 
 import yaml
 
 from .model import Size, Thing, Wish
+from .sums import value
 
 NUM = r"(\d+(?:[.,]\d+)?)"
 MM = {"mm": 1, "cm": 10, "m": 1000, "in": 25.4, "inch": 25.4, "inches": 25.4, '"': 25.4, "ft": 304.8, "feet": 304.8, "foot": 304.8, "'": 304.8}
@@ -29,6 +31,7 @@ class Ready:
     ignore: str = ""
     tell: list[list[str]] = field(default_factory=list)  # what people ask of it that it doesn't do: words, and the answer
     xyz: list[str] = field(default_factory=list)
+    usual: list[tuple[str, dict[str, Any], str]] = field(default_factory=list)  # words that say how big it is without a number: sizes, and why
     also: Callable[[dict[str, float]], dict[str, str]] | None = None  # files that only this thing has
 
     @cached_property
@@ -69,7 +72,8 @@ def all_ready() -> dict[str, Ready]:
     for p in sorted(_folder().glob("*.yaml")):
         d = yaml.safe_load(p.read_text(encoding="utf-8"))
         make, also = MADE_BY[d["made_by"]] if "made_by" in d else (_always(Thing.model_validate(d["thing"])), None)
-        out[p.stem] = Ready(p.stem, d["words"], make, d.get("ignore", ""), d.get("tell", []), d.get("xyz", []), also)
+        out[p.stem] = Ready(p.stem, d["words"], make, d.get("ignore", ""), d.get("tell", []), d.get("xyz", []),
+                            [(rx, set_, say) for rx, set_, say in d.get("usual", [])], also)
     return out
 
 
@@ -150,6 +154,16 @@ def read(r: Ready, t: str, at: int = 0) -> tuple[Wish, int, list[str], list[str]
             said.append(answer)
             left = re.sub(rx, " ", left)
             used.append(rx)
+    meant: dict[str, float] = {}  # "for 8 people". A number the user gives counts more
+    because: list[tuple[set[str], str]] = []
+    for rx, set_, why in r.usual:
+        if (m := re.search(rx, t)) and not set(set_) & set(meant):
+            n = float(m[1]) if m.groups() and m[1] else 1.0
+            meant |= {k: value(v, {"N": n}) for k, v in set_.items()}
+            many = round(meant.pop("many", many))
+            because.append((set(set_), why.format(n=f"{n:g}")))
+            left = left.replace(m[0], " ", 1)
+            used.append(re.escape(m[0].strip()))
     prints = any(p.make == "print" for p in r.thing.pieces)
     plastic = "petg" if prints and (m := re.search(WEATHER, t)) else "pla" if prints and re.search(r"\bpla\b", t) else None
     if plastic == "petg" and any(p.material != "petg" for p in r.thing.pieces if p.make == "print"):
@@ -195,6 +209,11 @@ def read(r: Ready, t: str, at: int = 0) -> tuple[Wish, int, list[str], list[str]
         for s in free:
             if m := re.search(rf"{NUM} ?-?{UNITS[kind][0]}", left):
                 take(s, m[1], m[2], m[0])
+    said += [why for of, why in because if of - set(own)]
+    own = {k: v for k, v in meant.items() if k not in own} | own
+    if many == 1 and (m := re.search(r"\b(?:set of (\d{1,3})|(\d{1,3}) (?:pieces|pcs|copies|of them)|(?:x|times) ?(\d{1,3})$)(?! ?(?:mm|cm|x))", left.strip())):
+        many = int(m[1] or m[2] or m[3])
+        used.append(re.escape(m[0]))
     before = t[:at]
     if (m := re.search(rf"(?<![\d.,])\b(\d{{1,3}}) (?:(?!{UNIT})[a-z-]+ ){{0,2}}$", before)) and "n" not in own:
         many = int(m[1])

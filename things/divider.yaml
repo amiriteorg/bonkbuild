@@ -1,5 +1,7 @@
 words: '(?:drawer|box|cutlery|sock|desk)[- ](?:dividers?|organi[sz]ers?|inserts?|separators?)|\borgani[sz]ers?\b'
 xyz: [l, w, h]
+usual:
+  - ['\b(?:with |into |for )?(\d+) (?:boxes|compartments|sections|fields|parts|slots)\b', {nx: 'max(2, ceil(N / (2 if N <= 12 else 3)))', ny: '2 if N <= 12 else 3'}, 'For {n} boxes we took even rows. If they don''t come out even there is one more.']
 thing:
   name: Drawer divider
   about: Thin boards with slots that go into each other, half from above and half from below. No glue, and it comes apart again.

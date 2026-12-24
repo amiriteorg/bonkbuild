@@ -1,4 +1,10 @@
 words: '\bstools?\b|\bstep ?stool\b|\bbench(?:es)?\b(?! (?:test|top|power|supply))'
+usual:
+  - ['\b(?:step[- ]?stools?|to reach|for (?:a |my |the |our )?toddlers?)\b', {h: 220}, 'To step on, 220 mm is a comfortable height.']
+  - ['\bbar ?stools?\b|\bcounter stools?\b', {h: 650, w: 400}, 'For a kitchen counter we took 650 mm. A bar needs about 750 mm.']
+  - ['\bfor (?:a |my |the |our )?(?:kids?|child(?:ren)?)\b|\b(?:kids|children)(?:''s)? (?:stool|bench|chair)', {h: 300}, 'For children we took 300 mm of height.']
+  - ['\b(?:for|seats?|seating) (\d+)(?: (?:people|persons|adults|guests|seats))\b', {l: 'max(420, 500 * N)', kg: 'max(130, 100 * N)'}, 'For {n} people we counted 500 mm and 100 kg each.']
+  - ['\bbench(?:es)?\b', {l: 1000, kg: 200}, 'A bench is for two people here, so 200 kg, and 1000 mm long unless you say how long.']
 thing:
   name: Stool
   about: Two sides, a seat and a board between them. That board stops the sides from folding inward when you sit down.

@@ -1,4 +1,8 @@
 words: '\bbird ?(?:house|box)(?:es)?\b|\bnest(?:ing)?[- ]?box(?:es)?\b'
+usual:
+  - ['\bstarlings?\b', {hole: 45, a: 150, h: 300}, 'Starlings want a hole of 45 mm and more room.']
+  - ['\b(?:great tits?|sparrows?|nuthatch(?:es)?)\b', {hole: 32}, 'A hole of 32 mm suits them.']
+  - ['\b(?:blue tits?|coal tits?|marsh tits?|small tits?|wrens?|chickadees?)\b', {hole: 28}, 'A hole of 28 mm keeps larger birds out.']
 thing:
   name: Birdhouse
   about: The size of the hole decides who moves in. Everything else is about keeping them dry, cool and out of a cat's reach.

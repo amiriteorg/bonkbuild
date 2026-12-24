@@ -1,5 +1,7 @@
-words: '(?:\b(?:steel|metal) (?:[a-z]+ )?(?:tables?|desks?|work ?bench(?:es)?)\b|\b(?:tables?|desks?|work ?bench(?:es)?) (?:with|on) (?:a |four )?(?:steel|metal) (?:legs|frame))(?! (?:lamp|light|clock|organi|fan|arm|stand))'
+words: '(?:\b(?:steel|metal|welding|welded) (?:[a-z]+ )?(?:tables?|desks?|work ?bench(?:es)?)\b|\b(?:tables?|desks?|work ?bench(?:es)?) (?:with|on) (?:a |four )?(?:steel|metal) (?:legs|frame))(?! (?:lamp|light|clock|organi|fan|arm|stand))'
 xyz: [l, w, h]
+tell:
+  - ['\bwelding\b', 'The top drawn here is wood, which burns. For welding, put a steel plate of at least 5 mm on the frame instead. Its weight counts as load.']
 thing:
   name: Steel table
   about: A frame of square steel tube with a wooden top. Thin legs carry a lot, because steel is much stiffer than wood.

@@ -1,5 +1,12 @@
-words: '(?:coffee |dining |kitchen |side |garden |work |standing |computer )?(?:\btables?\b|\bdesks?\b)(?! (?:lamp|light|clock|organi|fan|arm|stand))'
+words: '(?:coffee |dining |kitchen |side |garden |work |standing |computer )?(?:\btables?\b|\bdesks?\b|\bnight ?stands?\b)(?! (?:lamp|light|clock|organi|fan|arm|stand))'
 xyz: [l, w, h]
+usual:
+  - ['\b(?:coffee|side|sofa|couch) tables?\b', {l: 900, w: 500, h: 450}, 'A table like that is about 450 mm high and 900 × 500 mm.']
+  - ['\b(?:night ?stand|(?:bedside|night) tables?)\b', {l: 450, w: 400, h: 550}, 'A table like that is about as high as the mattress, 550 mm.']
+  - ['\bstand(?:ing)?(?:[- ]up)?[- ]desks?\b|\bto stand at\b|\b(?:bar|high|standing) tables?\b', {h: 1050}, 'To stand at it, we took 1050 mm. Your elbow height is the right one.']
+  - ['\bfor (?:a |my |the |our |\d+ )?(?:kids?|child(?:ren)?|toddlers?|kindergarten)\b|\b(?:kids|children)(?:''s)? (?:table|desk)', {h: 500}, 'For small children we took 500 mm of height.']
+  - ['\b(?:for|seats?|seating) (\d+)(?: (?:people|persons|adults|guests|seats))\b', {l: 'max(700, 600 * ceil(N / 2)) if N < 6 else 600 * ceil((N - 2) / 2) + 200', w: '700 if N < 6 else 900'},
+     'For {n} people we counted 600 mm of edge each, and from six on, one sits at each end.']
 thing:
   name: Table
   about: Four legs and a frame under the top. The frame does two jobs. It keeps the top from sagging and the legs from folding.

@@ -3,8 +3,8 @@ thing:
   name: Door wedge
   about: The harder the door pushes the harder the wedge presses on the floor. That only works up to an angle of about 15°. Steeper ones slide.
   sizes:
-    - {id: l, label: Length, value: 110, min: 30, max: 300, say: 'long|length'}
     - {id: h, label: Height, value: 26, min: 8, max: 80, say: 'high|tall|height|gap', why: 'About 10 mm more than the gap under the door.'}
+    - {id: l, label: Length, value: 'max(110, ceil(h * 3.9 / 5) * 5)', min: 30, max: 300, say: 'long|length', why: 'Long enough for its height, so that it doesn''t slide.'}
     - {id: w, label: Width, value: 40, min: 15, max: 150, say: 'wide|width'}
     - {id: angle, label: Angle, value: 'h / l * 57.3', unit: °, why: 'From the height and the length.'}
   goals:

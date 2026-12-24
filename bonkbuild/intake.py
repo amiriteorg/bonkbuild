@@ -449,10 +449,15 @@ def _object(t: str) -> RequirementsSpec | None:
         c["max_mass_g"] = m
     if best != "balanced" and r.id != "lift_drone" and not any(s.tune for s in r.thing.sizes):
         said.append("Nothing here can be left out without changing what it does. Smaller sizes make it cheaper and lighter.")
+    read = [m.span() for rx in used for m in re.finditer(rx, t)]
+    over = [m[0].strip() for m in re.finditer(rf"(?<![\d.,x×]){NUM} ?(?:kg|kilos?|lbs?|mm|cm|m|inch(?:es)?)\b(?! ?[x×])", t)
+            if not any(a <= m.start() < b for a, b in read)]
+    if "max_mass_g" in c:
+        over = [x for x in over if not re.search(r"k|lb", x)]
     _nothing(c, said)
     return RequirementsSpec(
         vehicle_type="object", environment="outdoor" if re.search(ready.WEATHER, t) else "indoor", constraints=Constraints(**c), fleet_size=many,
-        assumptions_made=said, object=wish, optimize=best, unread=leftover(ready.ASIDE.sub(lambda m: " ; " * bool(m), t), used, acts=False),
+        assumptions_made=said, object=wish, optimize=best, unread=[*leftover(ready.ASIDE.sub(lambda m: " ; " * bool(m), t), used, acts=False), *over],
     )  # fmt: skip
 
 

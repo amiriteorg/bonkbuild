@@ -1,4 +1,4 @@
-words: '(?:hose|pipe|tube|vacuum|duct|dust)[- ](?:adapt[eo]r|reducer|connector|coupl(?:er|ing))|\breducer\b'
+words: '(?:hose|pipe|tube|vacuum|duct|dust)[- ](?:adapt[eo]r|reducer|connector|coupl(?:er|ing))|\breducer\b|\badapt[eo]r from (?:a )?[\d.,]+ ?(?:mm|cm|in(?:ch)?|")[^.;]*?(?:hose|pipe|tube|to)\b'
 thing:
   name: Hose adapter
   about: Two tubes and a cone between them. The cone is gentle so that air keeps moving and dust doesn't settle.

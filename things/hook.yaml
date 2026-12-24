@@ -1,4 +1,6 @@
 words: '(?:wall |coat |towel |key |bike |headphone )?hooks?\b|coat (?:hanger|rack)|headphone (?:holder|hanger)|hold (?:my |the )?headphones'
+usual:
+  - ['\b(?:with|of) (\d+) (?:[a-z]+ )?hooks?\b', {many: N}, 'We made {n} single hooks. Screw them on one board for a rack.']
 thing:
   name: Wall hook
   about: A hook with a lip, held by two screws. It is printed lying on its side, so the lines of plastic run along the arm. Printed standing up, the layers would peel apart.
