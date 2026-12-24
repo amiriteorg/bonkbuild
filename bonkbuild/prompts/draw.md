@@ -77,6 +77,7 @@ What it must do:
 What moves:
 - Everything that turns or slides when it is used gets a `move`: a lid, a drawer, a rudder, a wheel, a leg, gears. Draw the pieces where they are at rest. `joints` say what turns or slides around which shaft, and `by` how far: 0 is where it is drawn.
 - `pieces` of a joint lists all it carries, with what is screwed or glued to them. The motor's body stays with what holds it. A piece in two joints, such as a shin on a thigh, is listed in both: its own joint first.
+- `off` names what is taken off before: propellers before the arms fold, a lid before the drawer comes out. Those pieces can't be in the way then, and the page hides them.
 - Things that move together are joints of one move. Two gears with 24 and 12 teeth: `by: 360` and `by: -720`. For cranks, links and steps write `by` as a sum with `way`, which goes from 0 to 1, with sin, cos, asin, acos and atan2: `30 * sin(360 * way)`. `loop: true` for what goes round.
 - Code follows each move and tells you where something is in the way. Leave room for the whole way, cables and horns included.
 - `gives` is what the motor or spring has at that joint, after the gears, from its data sheet: N·m to turn (1 kg·cm is 0.098 N·m), N to slide. `load` is what it works against besides the weight of its pieces: what the arm lifts, or the share of the robot a leg carries. Code adds the weight of the pieces and says whether it is enough. Plan for half as much again as it needs.

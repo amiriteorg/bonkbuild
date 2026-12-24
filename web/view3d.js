@@ -98,7 +98,7 @@ export class View {
   settle(now) { const x = Math.min(1, (now - this.settling) / SETTLE); this.k = x < 1 ? APART * (1 - x) ** 3 : 0; this.place(); if (x === 1) this.settling = 0; return x < 1; }
 
   /** Shows the nth move, `x` of the way from 0 to 1. Without arguments everything goes back to where it is drawn. */
-  move(n, x) { this.way = n == null ? null : [n, x]; this.items.forEach((i) => { i.now = null; }); if (this.way) this.pose(n, x); this.settling = 0; this.place(); if (this.k < 0.001 && !this.way) this.gauge(); }
+  move(n, x) { this.way = n == null ? null : [n, x]; const off = this.way && x > 0 ? this.moves[n].off ?? [] : []; this.items.forEach((i, k) => { i.now = null; i.g.visible = !off.includes(k); }); if (this.way) this.pose(n, x); this.settling = 0; this.place(); if (this.k < 0.001 && !this.way) this.gauge(); }
   /** Starts the nth move, or stops it where it is. `told` hears how far it is. */
   play(n, told) { this.playing = n == null ? null : { n, told, from: performance.now(), at: this.way?.[0] === n ? this.way[1] : 0 }; this.wake(); }
   /** Puts the pieces between two of the places that code worked out. */

@@ -194,6 +194,8 @@ class Move(Strict):
         description="everything that moves at the same time. A piece in several joints: its own joint first, then the one that carries it along"
     )
     loop: bool = Field(False, description="it goes round and starts again. False: there and back")
+    off: list[Word] = Field([], max_length=40, description="pieces that are taken off before, such as propellers before the arms fold. "
+                             "`prop`, or `prop.1` for one of several")  # fmt: skip
 
 
 class Buy(Strict):
@@ -468,7 +470,7 @@ class Thing(Strict):
             raise ValueError(f"a size can't be called {', '.join(sorted(bad))}")
         if self.moves and any(s.id == "way" for s in self.sizes):
             raise ValueError("a size can't be called way, because moves use that")
-        if gone := {x.split(".")[0] for m in self.moves for j in m.joints for x in j.pieces} - {p.id for p in self.pieces}:
+        if gone := {x.split(".")[0] for m in self.moves for x in [*m.off, *(x for j in m.joints for x in j.pieces)]} - {p.id for p in self.pieces}:
             raise ValueError(f"`moves` names pieces that don't exist: {', '.join(sorted(gone))}")
         if gone := {j.piece for j in self.joins} - {p.id for p in self.pieces}:
             raise ValueError(f"`joins` names pieces that don't exist: {', '.join(sorted(gone))}")

@@ -452,7 +452,7 @@ def _together(out: list[Check], k: Any, placed: list) -> list[Clash]:
 
 def _moves(out: list[Check], i: int, m: moves.Motion) -> None:
     unit = lambda v: f"{round(v) + 0}{m.unit}"  # noqa: E731
-    whole = f"from {unit(m.span[0])} to {unit(m.span[1])}"
+    whole = f"from {unit(m.span[0])} to {unit(m.span[1])}" + (f" with the {' and the '.join(x.lower() for x in m.without)} taken off" if m.without else "")
     if m.hit:
         far, a, b, deep, q = m.hit
         _check(out, f"move_{i}", "mechanical", f"Moves: {m.label}", "FAIL",

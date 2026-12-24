@@ -42,6 +42,8 @@ class Motion:
     hits: int = 0
     first: int = 0
     skipped: bool = False
+    off: set[Key] = field(default_factory=set)  # taken off before it moves
+    without: list[str] = field(default_factory=list)  # what those are called
     needs: list[tuple[Joint, float, float | None]] = field(default_factory=list)  # the most each joint has to push with, and what it has
 
 
@@ -85,10 +87,13 @@ class _Way:
                     raise ValueError(f"{move.label}: there is no `{name}`. {m.piece.label} is there {len(m.placed)} times")
                 keys += [(id, int(no) - 1)] if no else [(id, i) for i in range(len(m.placed))]
             self.joints.append((j, tuple(a / long for a in axis), list(spot(j.at)), keys))
+        self.off = {(id, i) for name in move.off for id, _, no in [name.partition(".")] if id in there
+                    for i in ([int(no) - 1] if no.isdigit() else range(len(there[id].placed)))}  # fmt: skip
         self.of: dict[Key, list[int]] = {}
         for n, (*_, keys) in enumerate(self.joints):
             for k in keys:
-                self.of.setdefault(k, []).append(n)
+                if k not in self.off:
+                    self.of.setdefault(k, []).append(n)
 
     def by(self, n: int, way: float) -> float:
         j = self.joints[n][0]
@@ -151,13 +156,14 @@ def _moved(k: Any, move: Move, known: dict[str, float], made: list[Made], grams:
         return None
     solid = {m.piece.id: m.solid for m in made}
     label = {m.piece.id: m.piece.label for m in made}
-    rest = {(m.piece.id, i): q for m in made if not m.piece.apart for i, (_, q) in enumerate(m.placed)}
-    still = {(m.piece.id, i): s for m in made if not m.piece.apart for i, (s, _) in enumerate(m.placed)}
+    rest = {(m.piece.id, i): q for m in made if not m.piece.apart for i, (_, q) in enumerate(m.placed) if (m.piece.id, i) not in w.off}
+    still = {(m.piece.id, i): s for m in made if not m.piece.apart for i, (s, _) in enumerate(m.placed) if (m.piece.id, i) not in w.off}
     own = {m.piece.id: k.bounds(m.solid) for m in made}
     box = {q: k.bounds(s) for q, s in still.items()}
     first = w.joints[0][0]
     goes = [w.by(0, i / 48) for i in range(49)]
-    out = Motion(move.label, move.loop, " mm" if first.how == "slide" else "°", (min(goes), max(goes)))
+    out = Motion(move.label, move.loop, " mm" if first.how == "slide" else "°", (min(goes), max(goes)), off=w.off)
+    out.without = list(dict.fromkeys(label[id] for id, _ in sorted(w.off)))
     travel = _far(w, rest, {q: own[q[0]] for q in w.of})
     out.steps = max(FEW, min(MANY, ceil(travel / FINE)))
     keys = list(rest)

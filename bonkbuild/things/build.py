@@ -470,6 +470,8 @@ def scene(b: VerifiedBuild) -> dict[str, Any]:
             if p.id in lift:
                 sc.items[-1]["lift"] = lift[p.id]
             for q, out in zip(w.moves, moves, strict=True):
+                if (p.id, i) in q.off:
+                    out.setdefault("off", []).append(len(sc.items) - 1)
                 if (p.id, i) in q.shown[0][1]:
                     out["items"][len(sc.items) - 1] = [_pose(now[p.id, i], mid) for _, now in q.shown]
     sc.view = [0.62, -0.72, 0.5]

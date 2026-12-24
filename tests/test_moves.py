@@ -27,6 +27,18 @@ LID = block("lid", [100, 100, 5], (0, 0, 10))
 OPEN = {"label": "Open", "joints": [{"pieces": ["lid"], "axis": [0, 1, 0], "at": [-50, 0, 15], "by": -110}]}
 
 
+def test_what_is_taken_off_before_is_not_in_the_way():
+    """The arms of a tricopter folded while its propellers, which have to come off for that, stayed in the air."""
+    wall = block("wall", [10, 100, 80]) | {"at": [[-65, 0, 0, 0, 0, 0], [300, 0, 0, 0, 0, 0]]}
+    b, w, by = built([BASE, LID, wall], OPEN | {"off": ["wall.1"]})
+    assert by["move_0"].status == "PASS" and "with the wall taken off" in by["move_0"].detail
+    shown = scene(b)
+    assert [shown["items"][i]["label"] for i in shown["moves"][0]["off"]] == ["Wall 1"]
+    assert "off" not in scene(built([BASE, LID], OPEN)[0])["moves"][0]
+    with pytest.raises(ValueError, match="mast"):
+        built([BASE, LID], OPEN | {"off": ["mast"]})
+
+
 def test_a_lid_that_opens_and_one_that_hits_something():
     b, w, by = built([BASE, LID], OPEN)
     assert by["move_0"].status == "PASS" and "from -110° to 0°" in by["move_0"].detail
