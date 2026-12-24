@@ -127,6 +127,7 @@ class Load(Strict):
     strip: Num | None = Field(
         None, description="span: a weight on one spot of a wide board, such as a table top: mm of its width that help. About 100 plus 0.6 times the way "
                           "between its supports")  # fmt: skip
+    edge: Num | None = Field(None, description="kg of a person who can also sit, stand or lean near the edge of `piece`. The thing mustn't tip over then")
     screws: Num | None = Field(None, description="arm on a wall: how many screws take the pull")
     lever: Num | None = Field(None, description="arm on a wall: from those screws down to the lower edge")
 

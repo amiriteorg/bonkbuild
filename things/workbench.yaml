@@ -20,7 +20,7 @@ thing:
     - {id: shelf, label: Lower shelf, make: cut, material: plywood, shapes: [{kind: box, size: ['l - 40 - 2 * leg', 'w - 50', 18]}], at: [[0, 0, '120 + rail', 0, 0, 0]]}
   loads:
     - {kg: kg, label: A load in the middle, how: span, piece: long, held: ['20 + leg - l / 2', 'w / 2 - 45', 'h - t - rail / 2'], pulls: ['l / 2 - 20 - leg', 'w / 2 - 45', 'h - t - rail / 2']}
-    - {kg: kg, label: A load on the top between the rails, how: span, piece: top, strip: '100 + 0.6 * (w - 90)', held: [0, '45 - w / 2', 'h - t / 2'], pulls: [0, 'w / 2 - 45', 'h - t / 2']}
+    - {kg: kg, label: A load on the top between the rails, how: span, piece: top, strip: '100 + 0.6 * (w - 90)', held: [0, '45 - w / 2', 'h - t / 2'], pulls: [0, 'w / 2 - 45', 'h - t / 2'], edge: 'min(kg, 100)'}
   joins:
     - {label: Long rail to leg, how: screws, kg: 'kg / 2', piece: long, wall: leg, n: screws, d: 8, deep: 50, end: true}
   buy:

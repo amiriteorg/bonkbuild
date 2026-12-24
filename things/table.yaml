@@ -26,7 +26,7 @@ thing:
     - {id: short, label: Short rail, make: cut, material: pine, shapes: [{kind: box, size: ['w - 80 - 2 * leg', rail, 20]}], at: [['l / 2 - 70', 0, 'h - t - rail / 2', 90, 0, 90], ['50 - l / 2', 0, 'h - t - rail / 2', 90, 0, 90]]}
   loads:
     - {kg: kg, label: Someone in the middle, how: span, piece: long, held: ['40 + leg - l / 2', 'w / 2 - 60', 'h - t - rail / 2'], pulls: ['l / 2 - 40 - leg', 'w / 2 - 60', 'h - t - rail / 2']}
-    - {kg: kg, label: Someone on the top between the rails, how: span, piece: top, strip: '100 + 0.6 * (w - 120)', held: [0, '60 - w / 2', 'h - t / 2'], pulls: [0, 'w / 2 - 60', 'h - t / 2']}
+    - {kg: kg, label: Someone on the top between the rails, how: span, piece: top, strip: '100 + 0.6 * (w - 120)', held: [0, '60 - w / 2', 'h - t / 2'], pulls: [0, 'w / 2 - 60', 'h - t / 2'], edge: 'min(kg, 100)'}
   joins:
     - {label: Long rail to leg, how: screws, kg: 'kg / 2', piece: long, wall: leg, n: screws, d: 6, deep: 50, end: true}
   buy:

@@ -328,3 +328,38 @@ def test_soil_pushes_a_bed_apart_and_the_strips_hold_it():
     weak, c = bed(w=1500, h=800, t=18)
     assert weak.status == "INFEASIBLE" and c["hold_1"].status == "FAIL"
     assert "tie" in {p.id for p in b.thing.pieces} and not any(p.id == "tie" and p.n for p in bed(l=800)[0].thing.pieces)
+
+
+# ------------------------------------------------------------------------------------ people on it
+
+
+def _post(top, foot, **load):
+    """A board on a post on a foot, 450 high, like a piano stool."""
+    board = lambda id, s, z: {"id": id, "label": id, "make": "cut", "material": "plywood", "shapes": [box(s, s, 18)], "at": [[0, 0, z, 0, 0, 0]]}  # noqa: E731
+    post = {"id": "post", "label": "Post", "make": "cut", "material": "pine", "shapes": [box(60, 60, 414)], "at": [[0, 0, 18, 0, 0, 0]]}
+    sits = {"kg": 100, "how": "span", "piece": "seat", "held": [-30, 0, 441], "pulls": [30, 0, 441]} | load
+    return drawn(board("foot", foot, 0), post, board("seat", top, 432), stands=True, loads=[sits])
+
+
+def test_someone_at_the_edge_of_a_narrow_foot_tips_it():
+    """EN 1022: 60 mm in from the edge and 20 N outward. The seat reaches 200 mm, the foot 100, so they sit 40 mm outside it."""
+    c = status(_post(400, 200, edge=100), "edge")
+    assert c.status == "FAIL" and "40 mm outside its feet" in c.detail
+    kg = work(_post(400, 200, edge=100)).totals["grams"] / 1000
+    assert c.value == pytest.approx(max(0, (kg * 100 - 20 / 9.81 * 450) / 40), abs=0.1)
+    wide = status(_post(400, 300, edge=100), "edge")
+    assert wide.status == "PASS" and wide.value is None  # they sit 10 mm inside its foot
+    assert all(c.id != "edge" for c in work(_post(400, 200)).checks)  # nobody said that someone sits on it
+
+
+def test_a_push_outward_counts_when_they_sit_right_above_the_edge_of_the_foot():
+    c = status(_post(400, 282, edge=1), "edge")  # 1 mm inside, and 1 kg holds nothing down
+    kg = work(_post(400, 282, edge=1)).totals["grams"] / 1000
+    assert (c.status == "PASS") == (kg * 141 + 1 >= 20 / 9.81 * 450)
+
+
+def test_tall_furniture_says_what_pushes_it_over():
+    c = status(Wish(ready="bookshelf"), "pushed")
+    assert c.status == "WARN" and "wall" in c.detail and c.limit == 44.5
+    assert status(Wish(ready="workbench"), "pushed").status == "PASS"
+    assert all(c.id != "pushed" for c in work(Wish(ready="stool")).checks)  # too low to fall on anyone

@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
 from itertools import combinations
-from math import atan2, cos, degrees, hypot, radians, sin, tan
+from math import atan2, cos, degrees, hypot, inf, radians, sin, tan
 from typing import Any
 
 from ..schemas import Check, Status
@@ -51,6 +51,10 @@ THIN = 0.8  # mm: two lines of a usual nozzle
 BRIDGE = 12.0  # mm that a printer spans in the air
 SHEET = (2440.0, 1220.0)
 KERF = 4.0
+SITS = 60.0  # mm from the edge, where EN 1022 puts someone's weight on a chair
+NUDGE = 20.0  # N outward at the same time, from the same test
+TALL, HEAVY = 686.0, 10.0  # mm and kg. Furniture from there up can hurt a child when it falls. The height is from ASTM F2057, the weight is ours
+PUSH, REACH = 44.5, 1422.0  # N at the top, but no higher than this many mm: the push that ASTM F2057 uses on a chest of drawers
 BAR, SHORT, PLANK = 6000.0, 2000.0, 4000.0  # mm, the lengths that metal, carbon and pine are sold in
 WIDE = 250.0  # mm. Wider pine is glued from strips and sold as a panel
 Line2 = tuple[float, float]
@@ -1154,3 +1158,40 @@ def _stands(out: list[Check], placed: list, thing: Thing, d: Draw, known: dict[s
         _check(out, "stands", "physics", "Stands", "PASS" if tilt >= 8 else "WARN",
                f"You can tilt it {tilt:.0f}° before it falls, {who}."
                + ("" if tilt >= 8 else " A bump is enough, so fix it to something or make its foot wider."), value=round(tilt, 1), limit=8, unit="°")
+    if edge <= 0 or len(foot) < 3:
+        return
+    sides = list(zip(foot, [*foot[1:], foot[0]], strict=True))
+    for q in thing.loads:
+        if q.edge is not None:
+            _sits(out, q, placed, sides, mass / 1000, [v / (mass or 1) for v in c], low, known)
+    high = max(v[2] for *_, t in placed for v in t[0]) - low
+    if high >= TALL and mass >= HEAVY * 1000:
+        at = min(high, REACH)
+        push = min(_inside(p, q, c[0] / mass, c[1] / mass) for p, q in sides) * mass / 1000 * air.G / at
+        _check(out, "pushed", "physics", "Pushed at the top", "PASS" if push >= PUSH else "WARN",
+               f"A push at {at:.0f} mm tips it over when it is as strong as lifting {push / air.G:.1f} kg."
+               + ("" if push >= PUSH else " A child that climbs it does that. Fix it to the wall at the top."), value=round(push, 1), limit=PUSH, unit="N")
+
+
+def _sits(out: list[Check], q: Any, placed: list, sides: list, kg: float, c: list[float], low: float, known: dict[str, float]) -> None:
+    """Someone at its edge, as chairs are tested: 60 mm in from the edge, with a small push outward."""
+    who = value(q.edge, known)
+    top = [v for m, _, _, t in placed for v in t[0] if q.piece in (None, m.piece.id)]
+    if not top or who <= 0:
+        return
+    high = max(v[2] for v in top)
+    rim = [v for v in top if v[2] > high - 1]
+    least, over = inf, 0.0
+    for a, b in sides:
+        far = [_inside(a, b, v[0], v[1]) for v in rim]
+        x = min(min(far) + SITS, (min(far) + max(far)) / 2)  # how far inside this edge of the foot they are. Below 0 they are outside it
+        rest = kg * _inside(a, b, c[0], c[1]) - NUDGE / air.G * (high - low)
+        most = inf if x >= 0 and rest + who * x >= 0 else max(0.0, rest / -x) if x < 0 else 0.0
+        if most < least:
+            least, over = most, -x
+    ok = least >= who
+    _check(out, "edge", "physics", "Someone at its edge", "PASS" if ok else "FAIL",
+           (f"With {who:.0f} kg near any edge it stays up." if ok else
+            f"With {who:.0f} kg near its edge it tips over. That spot is {over:.0f} mm outside its feet, and {least:.0f} kg is the most there. "
+            "Set its feet further out." if over > 0 else f"With {who:.0f} kg near its edge a small push tips it over. Set its feet further out."),
+           value=None if least == inf else round(least, 1), limit=round(who, 1), unit="kg")

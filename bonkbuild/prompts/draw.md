@@ -70,7 +70,7 @@ What gets warm:
 
 What it must do:
 - Every number the user gave becomes a `goal` with a sum that works it out from the sizes: hours from capacity and power, speed from rpm and wheel, thickness from the layers. `why` says how it was worked out and what was left out. Never write the wanted number itself as the result. If the goal can't be reached, let it fail and say what the best is. Honest numbers matter more than a passed check. A limit you only set yourself to see how good it is gets `target: true`.
-- Whatever carries weight gets a `load`: a person counts as 1.5 times their weight. `held` and `pulls` are points inside the material of the finished thing. What pushes level against a board or a rail gets one with `aside: true`: wet soil and water (depth in m × 1000 kg on every m²), wind (about 50 kg on every m² in a storm), and someone who leans on a rail (50 kg).
+- Whatever carries weight gets a `load`: a person counts as 1.5 times their weight. `held` and `pulls` are points inside the material of the finished thing. What pushes level against a board or a rail gets one with `aside: true`: wet soil and water (depth in m × 1000 kg on every m²), wind (about 50 kg on every m² in a storm), and someone who leans on a rail (50 kg). Where a person can sit, stand or lean on something that stands by itself, that load names the seat or top as its `piece` and gets `edge`, what the person weighs, so that code sees whether it tips over with them at its edge.
 - `stands: false` for everything that is screwed on, worn, hung up or held in the hand.
 - `care` says what can hurt someone or break. `steps` say how to put it together, one sentence first, then details.
 

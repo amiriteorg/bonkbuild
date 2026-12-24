@@ -20,7 +20,7 @@ thing:
     - {id: side, label: Side, make: cut, material: plywood, shapes: [{kind: box, size: ['h - t', 'w - 20', t]}, {do: cut, kind: outline, h: 't + 2', round: 10, at: [0, 0, -1], points: [['t / 2 - h / 2 - 25', '-w * 0.28'], ['60 - h / 2 + t / 2', '-w * 0.12'], ['60 - h / 2 + t / 2', 'w * 0.12'], ['t / 2 - h / 2 - 25', 'w * 0.28']]}], at: [['l / 2 - 30', 0, '(h - t) / 2', 0, -90, 0], ['30 + t - l / 2', 0, '(h - t) / 2', 0, -90, 0]]}
     - {id: rail, label: Rail, make: cut, material: plywood, shapes: [{kind: box, size: ['l - 60 - 2 * t', rail, t]}], at: [[0, 't / 2', 'h - t - rail / 2', 90, 0, 0]]}
   loads:
-    - {kg: 'kg * 1.5', label: A hard landing, how: span, spread: true, piece: seat, held: ['30 + t - l / 2', 0, 'h - t / 2'], pulls: ['l / 2 - 30 - t', 0, 'h - t / 2']}
+    - {kg: 'kg * 1.5', label: A hard landing, how: span, spread: true, piece: seat, held: ['30 + t - l / 2', 0, 'h - t / 2'], pulls: ['l / 2 - 30 - t', 0, 'h - t / 2'], edge: 'min(kg, 200)'}
   buy:
     - {name: 'Wood screw 5 × {t + 42} mm, flat head', n: 14}
     - {name: Wood glue}

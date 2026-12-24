@@ -42,7 +42,7 @@ thing:
       at: [['l / 2 - 30 - tube / 2', 0, 'h - t - tube', 0, 0, 90], ['30 + tube / 2 - l / 2', 0, 'h - t - tube', 0, 0, 90]]
   loads:
     - {kg: kg, label: A weight in the middle, how: span, piece: long, held: ['30 + tube - l / 2', 'w / 2 - 30 - tube / 2', 'h - t - tube / 2'], pulls: ['l / 2 - 30 - tube', 'w / 2 - 30 - tube / 2', 'h - t - tube / 2']}
-    - {kg: kg, label: A weight on the top between the rails, how: span, piece: top, strip: '100 + 0.6 * (w - 60 - tube)', held: [0, '30 + tube / 2 - w / 2', 'h - t / 2'], pulls: [0, 'w / 2 - 30 - tube / 2', 'h - t / 2']}
+    - {kg: kg, label: A weight on the top between the rails, how: span, piece: top, strip: '100 + 0.6 * (w - 60 - tube)', held: [0, '30 + tube / 2 - w / 2', 'h - t / 2'], pulls: [0, 'w / 2 - 30 - tube / 2', 'h - t / 2'], edge: 'min(kg, 100)'}
   joins:
     - {label: Long rail to leg, how: weld, kg: 'kg / 2', arm: '(l - 60 - 2 * tube) / 4', piece: leg, wall: wall, seam: wall, wide: tube, high: tube}
   buy:
