@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import time
+from math import cos, radians
 from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
@@ -23,7 +24,7 @@ from .study import numbers, pins, study, together
 from .things import kernel, ready
 from .things.build import _limits
 from .things.circuit import BOARDS, look, pins_h
-from .things.judge import STUFF, Work, work, yours
+from .things.judge import METAL, STUFF, Work, work, yours
 from .things.model import (
     Aim,
     Air,
@@ -266,12 +267,33 @@ def wrong(thing: Thing, wish: Wish, first: bool = True, spec: RequirementsSpec |
             out.append(f"{c.label}: {c.detail}")
         elif first and c.id == "joins":
             out.append(f"{c.label}: {c.detail} Put the joints into `joins`.")
-    out += untrue(thing, w)
+    out += untrue(thing, w) + (leans(thing, w) if first else [])
     if thing.new and not (thing.open and thing.plan):
         out.append("It is `new`, so `open` and `plan` can't be empty.")
     if not thing.goals and not thing.loads and first:
         out.append("It has no `goals` and no `loads`. Turn what the user asked for into sums that can be checked, or say in `about` why nothing can.")
     return out
+
+
+SHEER = 40  # times as long as it is thick
+
+
+def leans(thing: Thing, w: Work) -> list[str]:
+    """Upright metal plates that nothing pushes sideways. A rack held bikes up between two such plates, and was only checked
+    for a bike that falls on its rail."""
+    pushed = {q.piece for q in thing.loads if q.aside}
+    out = []
+    for m in w.made:
+        p, size = m.piece, sorted(m.size)
+        if p.make != "cut" or p.material not in METAL or p.id in pushed or p.apart or size[2] < SHEER * size[0]:
+            continue
+        rx, ry = (radians(v) for v in m.placed[0][1][3:5])
+        if abs(cos(rx) * cos(ry)) < 0.5:  # its thin side doesn't point up
+            out.append(f"`{p.id}` ({size[0]:g} mm thick, {size[2]:.0f} mm long)")
+    if not out:
+        return []
+    return [f"Upright plates that nothing checks for a push sideways: {', '.join(out)}. Whatever leans on one bends it. Give it a load with `aside: true`, "
+            "`held` where it is fixed and `pulls` where something leans on it. If it bends too far, fold it, brace it or hold both ends."]
 
 
 RIGHTS = re.compile(r"\brights? itself|\bself-?\s?right|\b(?:comes?|rolls?) back up(?:right)?\b", re.I)

@@ -19,7 +19,7 @@ from . import air, deep, ground, heat, joins, kernel, moves, posts, ready, water
 from .draw import Draw, Made
 from .kernel import Poly, Tri
 from .model import Join, Load, Thing, Wish
-from .sums import value
+from .sums import say, value
 
 
 @dataclass(frozen=True)
@@ -106,6 +106,11 @@ class Work:
     clashes: list[Clash] = field(default_factory=list)
     moves: list[moves.Motion] = field(default_factory=list)
 
+    @property
+    def words(self) -> dict[str, float]:
+        """What a text may name in braces: the sizes, and what the whole thing comes to."""
+        return self.numbers | {f"all_{k}": v for k, v in self.totals.items()}
+
 
 def _check(out: list[Check], id: str, group: str, label: str, status: Status, detail: str, **kw: Any) -> None:
     out.append(Check(id=id, group=group, label=label, status=status, detail=detail, **kw))  # type: ignore[arg-type]
@@ -181,8 +186,9 @@ def _judge(d: Draw, wish: Wish) -> Work:
         totals |= _drives(checks, d, body)
     if thing.heat:
         totals |= _warms(checks, d, body)
+    whole = known | {f"all_{q}": v for q, v in totals.items()}
     for i, g in enumerate(thing.goals):
-        _goal(checks, i, g, known | {f"all_{q}": v for q, v in totals.items()}, yours(thing, g), g.value in {s.id for s in thing.sizes if not s.result})
+        _goal(checks, i, g, whole, yours(thing, g), g.value in {s.id for s in thing.sizes if not s.result})
     placed = [(m, i, s, k.tris(s)) for m in made for i, (s, _) in enumerate(m.placed)]
     _whole(checks, k, made)
     _printer(checks, k, made, wish)
@@ -202,7 +208,7 @@ def _judge(d: Draw, wish: Wish) -> Work:
         _legs(checks, d, body, totals["grams"])
     _joins(checks, d)
     for i, c in enumerate(thing.care):
-        _check(checks, f"care_{i}", "mission", "Safety", "WARN", c)
+        _check(checks, f"care_{i}", "mission", "Safety", "WARN", say(c, whole))
 
     out = Work(thing, known, made, checks, totals, beams, clashes=clashes, moves=motions)
     out.placed = [(m.piece.id, m.piece.label + (f" {i + 1}" if len(m.placed) > 1 else ""), t) for m, i, _, t in placed]
@@ -228,18 +234,18 @@ def _named(words: str, g: Any) -> bool:
 
 def _goal(out: list[Check], i: int, g: Any, known: dict[str, float], asked: bool = True, given: bool = False) -> None:
     """`given`: it is a size that somebody set, not a sum that can be a little off."""
-    v = value(g.value, known)
+    v, why = value(g.value, known), say(g.why, known)
     least, most = (None if x is None else value(x, known) for x in (g.at_least, g.at_most))
     ok = (least is None or v >= least * 0.999) and (most is None or v <= most * 1.001)
     if not ok and g.target:
-        text = f"{_n(v)}{f' {g.unit}' if g.unit else ''}. Our own target was {_n(most if least is None else least)}. {g.why}".strip()
+        text = f"{_n(v)}{f' {g.unit}' if g.unit else ''}. Our own target was {_n(most if least is None else least)}. {why}".strip()
         return _check(out, f"goal_{i}", "mission", g.label, "WARN", text, value=round(v, 3), unit=g.unit)
     near = ok and not given and (least is not None and v < least * 1.1 or most is not None and v > most * 0.95)
     limit = least if least is not None and v < least else most if most is not None else least
     want = " and ".join(x for x in (least is not None and f"at least {_n(least)}", most is not None and f"at most {_n(most)}") if x)
     unit, want = f" {g.unit}" if g.unit else "", f"{'you want' if asked else 'it should be'} {want}"
     _check(out, f"goal_{i}", "mission", g.label, "PASS" if ok and not near else "WARN" if ok else "FAIL",
-           f"{_n(v)}{unit}, and {want}{unit}. {g.why}{' That is close, and sums like this one are never exact.' if near else ''}".strip(),
+           f"{_n(v)}{unit}, and {want}{unit}. {why}{' That is close, and sums like this one are never exact.' if near else ''}".strip(),
            value=round(v, 3), limit=round(limit or 0, 3), unit=g.unit, requirement=f"goal:{i}")  # fmt: skip
 
 

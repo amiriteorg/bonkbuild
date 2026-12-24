@@ -125,7 +125,7 @@ DOES: dict[str, Does] = {
         r"face|hand|head)|\bturn(?:s|ing)? (?:the |my )?eggs?\b|\bwalk(?:s|ing)?\b(?! (?:in|by|past))|animatronic|blinds", "", None,
                   TURNS),
     "spin": Does("Keep turning", "act", r"(?<!stepper )(?<!servo )\bmotors?\b(?! driver)|\bspin|\brotat|turntable|conveyor|\bmixer|\bstir|\bwinch|\broller|"
-        r"carousel|\bwheels?\b|\bcurtains?\b|\bdrapes\b", "", None,
+        r"carousel|(?<!front )(?<!back )(?<!rear )(?<!bike )\bwheels?\b|\bcurtains?\b|\bdrapes\b", "", None,
                  TURNS | {"rpm": Need("Speed", "rpm", 30)}),
     "step": Does("Turn exact steps", "act", r"stepper|\bcnc\b|plotter|\bslider\b|x[- ]?y (?:table|stage)|precise(?:ly)? (?:turn|mov|position)|telescope|"
         r"star tracker|3d scanner|\baxis\b|\baxes\b", "", None, TURNS),

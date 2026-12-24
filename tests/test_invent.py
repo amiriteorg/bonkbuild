@@ -316,3 +316,51 @@ def test_a_size_that_was_given_is_not_close():
     assert c.status == "PASS" and "never exact" not in c.detail
     t = t.model_copy(update={"goals": [t.goals[0].model_copy(update={"value": "kg * 1.01"})]})
     assert next(c for c in invent.work(Wish(drawn=t)).checks if c.id == "goal_0").status == "WARN"
+
+
+RACK = {
+    "name": "Rack",
+    "about": "Fins of 4 mm plate hold a wheel. It weighs {all_grams / 1000} kg and {strange} stays.",
+    "sizes": [{"id": "t", "label": "Fin", "value": 4, "min": 3, "max": 6, "tune": True}, {"id": "long", "label": "Length", "value": 600, "min": 300, "max": 800}],
+    "pieces": [
+        {"id": "rail", "label": "Rail", "make": "cut", "material": "steel", "shapes": [{"kind": "box", "size": [500, 80, 8]}], "note": "Plate of 8 mm."},
+        {"id": "fin", "label": "Fin", "make": "cut", "material": "steel", "shapes": [{"kind": "box", "size": ["long", 180, "t"]}],
+         "at": [[0, "40 + long / 2", 90, 90, 0, 90]], "note": "Laser-cut, 4 mm."},
+    ],
+    "joins": [{"label": "Fin to rail", "how": "weld", "kg": 20, "piece": "fin", "wall": "t", "high": 80}],
+    "steps": ["Cut the fin from {t} mm plate. Weld it on, {long / 2} mm out."],
+    "care": ["It weighs {all_grams / 1000} kg."],
+    "stands": False,
+}  # fmt: skip
+
+
+def test_a_plate_that_nothing_pushes_sideways():
+    """A model drew a rack that held bikes up between plates of 3 mm, 660 mm long. A bike that leans on one with 10 kg bends it for good."""
+    def says(**more):
+        t = Thing.model_validate(RACK | more)
+        return invent.leans(t, invent.work(Wish(drawn=t)))
+
+    assert "sideways: `fin` (4 mm thick, 600 mm long). " in says()[0]
+    lean = {"kg": 15, "label": "A bike leans", "piece": "fin", "how": "arm", "aside": True, "held": [2, 41, 90], "pulls": [2, 600, 90]}
+    assert not says(loads=[lean])
+    t = Thing.model_validate(RACK | {"loads": [lean]})
+    assert next(c for c in invent.work(Wish(drawn=t)).checks if c.id == "hold_0").status == "FAIL"
+    lying = [RACK["pieces"][0], RACK["pieces"][1] | {"at": [[0, 400, 0, 0, 0, 90]]}]
+    assert not says(pieces=lying)
+
+
+def test_texts_follow_the_sizes():
+    from bonkbuild.things.build import steps
+    from bonkbuild.things.tune import _reworded
+
+    spec = RequirementsSpec(vehicle_type="object", object=Wish(drawn=Thing.model_validate(RACK)))
+    b = solve(spec)
+    kg = f"{b.physics['grams'] / 1000:.3g}" if "grams" in b.physics else ""
+    assert b.thing.about.endswith("kg and {strange} stays.") and "{all" not in b.thing.about and kg in b.thing.about
+    assert steps(b)[-1]["title"] == "Cut the fin from 4 mm plate" and steps(b)[-1]["text"] == "Weld it on, 300 mm out."
+    assert "{" not in next(c for c in b.checks if c.id == "care_0").detail
+    thin = Thing.model_validate(RACK | {"sizes": [RACK["sizes"][0] | {"value": 3}, RACK["sizes"][1]]})
+    t = _reworded(spec.model_copy(update={"object": Wish(drawn=thin)}), {"t": (4, 3)}).object.drawn
+    assert t.about.startswith("Fins of 3 mm plate") and t.pieces[1].note == "Laser-cut, 3 mm." and t.pieces[0].note == "Plate of 8 mm."
+    same = _reworded(spec.model_copy(update={"object": Wish(drawn=thin)}), {"t": (8, 3)}).object.drawn
+    assert same.pieces[0].note == "Plate of 8 mm."  # the rail still has that

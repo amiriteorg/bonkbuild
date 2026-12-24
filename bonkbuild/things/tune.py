@@ -7,6 +7,7 @@ is worth up to 5 % of the aim, except for a ready thing that was asked for as ch
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Callable
 from math import ceil
@@ -128,8 +129,36 @@ def tune(spec: RequirementsSpec, seconds: float = 90, *, repair: bool = False, s
         return start[0] if repair else _note(start[0], Tuned(before=_sign(aim, first), after=_sign(aim, first), tries=tries), aim)
     if repair:
         return best[0]
+    best = _reworded(best[0], {s.id: (usual[s.id], now[s.id]) for s in sizes if s.unit == "mm" and now[s.id] != usual[s.id]}), best[1]
     said = [f"{s.label}: {s.value:g} → {now[s.id]:g} {s.unit}".strip() for s in sizes if now[s.id] != usual[s.id]]
     return _note(best[0], Tuned(before=_sign(aim, first), after=_sign(aim, goal), tries=tries, sizes=said), aim)
+
+
+PROSE = ("about", "concept", "steps", "care", "goals", "asks", "pieces", "buy", "open", "plan", "sizes")
+
+
+def _reworded(spec: RequirementsSpec, changed: dict[str, tuple[float, float]]) -> RequirementsSpec:
+    """The texts of a drawing say "4 mm plate" where it has 3 mm now. A number that something else still has stays."""
+    wish = spec.object
+    if not wish or not wish.drawn or not changed:
+        return spec
+    w = work(wish)
+    here = [*(v for k, v in w.numbers.items()), *(x for m in w.made for x in m.size)]
+    new = {f"{old:g}": f"{v:g}" for old, v in changed.values() if not any(abs(old - x) < 0.05 for x in here)}
+    if not new:
+        return spec
+    rx = re.compile(rf"(?<![\d.,])({'|'.join(map(re.escape, new))})(?= mm\b)")
+
+    def told(x: Any, key: str = "") -> Any:
+        if isinstance(x, str):
+            return x if key in ("words", "label", "by", "value") else rx.sub(lambda m: new[m[1]], x)
+        if isinstance(x, dict):
+            return {k: told(v, k) for k, v in x.items()}
+        return [told(v, key) for v in x] if isinstance(x, list | tuple) else x
+
+    raw = wish.drawn.model_dump()
+    drawn = Thing.model_validate(raw | {k: told(raw[k]) for k in PROSE})
+    return spec.model_copy(update={"object": wish.model_copy(update={"drawn": drawn})})
 
 
 def _near(s: Size) -> Size:

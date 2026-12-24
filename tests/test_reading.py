@@ -425,3 +425,8 @@ def test_what_does_nothing_by_itself_still_has_a_name(goal, kind):
 def test_a_hook_for_each_coat_and_a_stand_for_a_screen():
     assert parse_goal("a coat rack for 6 coats").fleet_size == 6 and parse_goal("a coat rack for 6 coats").unread == []
     assert parse_goal("a stand for my 27 inch monitor 12 cm high").object.ready == "laptop_stand"
+
+
+def test_a_front_wheel_in_a_rack_does_not_turn():
+    s = parse_goal("A steel rack for four bicycles that stands in the yard and holds each bike by its front wheel")
+    assert not s.functions and s.beyond == "a steel rack"

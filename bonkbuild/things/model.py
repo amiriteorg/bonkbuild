@@ -124,7 +124,7 @@ class Load(Strict):
     held: Spot = Field(description="where it is held, in the finished thing")
     pulls: Spot = Field(description="arm: where the weight hangs. span: the other support")
     spread: bool = Field(False, description="span: over the whole length instead of in the middle")
-    aside: bool = Field(False, description="span: it pushes level against the piece instead of down on it, such as soil, wind or someone who leans on it")
+    aside: bool = Field(False, description="it pushes level against the piece instead of down on it, such as soil, wind or what leans on it")
     strip: Num | None = Field(
         None, description="span: a weight on one spot of a wide board, such as a table top: mm of its width that help. About 100 plus 0.6 times the way "
                           "between its supports")  # fmt: skip

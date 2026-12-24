@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterable
 from math import ceil, floor, log, log10
 from typing import Any
@@ -15,6 +14,7 @@ from .judge import FLOW, METAL, STUFF, Work, grams, usd, used, work
 from .model import Aim, Better, Piece, Rotor, Size, Tuned, Wish
 from .moves import Place
 from .ready import thing_of
+from .sums import say
 
 LOOK = {"white": "pla_white", "black": "satin", "gray": "grey", "metal": "alu", "glass": "glass", "green": "mask_green", "blue": "blue", "orange": "orange",
         "red": "red"}  # fmt: skip
@@ -180,7 +180,7 @@ def material(p: Piece) -> str:
 
 def _shown(w: Work, wish: Wish) -> Shown:
     t, known = w.thing, w.numbers
-    return Shown(
+    out = Shown(
         new=t.new, drawn=wish.drawn is not None, about=t.about,
         sizes=[ShownSize(id=s.id, label=s.label, value=round(known[s.id], 2), min=s.min, max=s.max, unit=s.unit, whole=s.whole, why=s.why,
                          result=s.result, set=s.id in wish.own, follows=isinstance(s.value, str) and s.id not in wish.own,
@@ -189,13 +189,23 @@ def _shown(w: Work, wish: Wish) -> Shown:
                            size=tuple(round(v, 1) for v in m.size), grams=round(grams(m, known), 1), usd=round(usd(m, known), 2),
                            hours=round(used(m) / FLOW / 3600, 2) if m.piece.make == "print" else 0, note=m.piece.note, url=m.piece.url,
                            apart=m.piece.apart) for m in w.made],
-        buy=[{"name": _filled(b.name, known), "n": max(0, ceil(_num(b.n, known) - 1e-9)), "why": b.why} for b in t.buy if _num(b.n, known) > 0],
+        buy=[{"name": b.name, "n": max(0, ceil(_num(b.n, known) - 1e-9)), "why": b.why} for b in t.buy if _num(b.n, known) > 0],
         open=[UNTRIED] * (wish.drawn is not None)
         + [o.model_dump(exclude={"when"}) for o in t.open if o.when is None or _num(o.when, known)], plan=[s.model_dump() for s in t.plan],
         concept=t.concept.model_dump(exclude={"sources"}) if t.concept else None, asks=_asks(w), sources=_sources(w), circuit=_circuit(w), program=_program(w),
         saves=bool(wish.ready) and any(s.tune for s in t.sizes),
         tuned=t.tuned.model_dump() | {"label": t.aim.label, "unit": t.aim.unit, "why": t.aim.why, "most": t.aim.most} if t.tuned and t.aim else None,
     )  # fmt: skip
+    return Shown.model_validate(_told(out.model_dump(), w.words))
+
+
+def _told(x: Any, words: dict[str, float]) -> Any:
+    """Every text with its sums worked out."""
+    if isinstance(x, str):
+        return say(x, words) if "{" in x else x
+    if isinstance(x, dict):
+        return {k: _told(v, words) for k, v in x.items()}
+    return [_told(v, words) for v in x] if isinstance(x, list | tuple) else x
 
 
 def _picked(wish: Wish, s: Size) -> str:
@@ -257,11 +267,6 @@ def _program(w: Work) -> dict[str, Any] | None:
 
     c, p = w.thing.circuit, w.thing.program
     return {"board": board_name(c), "libs": p.libs, "use": p.use, "lines": p.main.count("\n") + 1} if p and c else None
-
-
-def _filled(name: str, known: dict[str, float]) -> str:
-    """`Wood screw 4 × {t + 27} mm` with its number in it."""
-    return re.sub(r"\{([^{}]+)\}", lambda m: f"{_num(m[1], known):.4g}", name)
 
 
 def _num(v: Any, known: dict[str, float]) -> float:
@@ -562,7 +567,9 @@ def steps(b: VerifiedBuild) -> list[dict[str, Any]]:
     if cut := [p for p in b.thing.pieces if p.make == "cut" and p.material not in metal]:
         text = "The cutting plan is in the files. " + " ".join(f"{p.label}: {p.n} × {p.size[0]:g} × {p.size[1]:g} mm." for p in cut)
         out.append(("Cut the boards", text + "".join(f" {p.label}: {p.note}" for p in cut if p.note), [p.id for p in cut]))
-    for line in thing_of(b.spec.object).steps:
+    w = work(b.spec.object)
+    for line in w.thing.steps:
+        line = say(line, w.words)
         title, _, text = line.partition(". ")
         out.append((title.rstrip("."), text, [p.id for p in b.thing.pieces if p.label.lower() in line.lower()]))
     return [{"title": t, "text": x.strip(), "parts": ids, "wires": []} for t, x, ids in out]

@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import math
 import operator
+import re
 from collections.abc import Callable, Mapping
 
 LONGEST = 200
@@ -31,6 +32,21 @@ def names(text: str | float) -> set[str]:
     except (SyntaxError, ValueError, RecursionError, MemoryError):
         return set()
     return {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} - set(CALLS)
+
+
+def say(text: str, known: Mapping[str, float]) -> str:
+    """`Wood screw 4 × {t + 27} mm` with its number in it. Braces that hold no sum of known names stay as they are."""
+
+    def one(m: re.Match[str]) -> str:
+        if not (of := names(m[1])) or not of <= set(known):
+            return m[0]
+        try:
+            v = value(m[1], known)
+        except ValueError:
+            return m[0]
+        return f"{v:.0f}" if abs(v) >= 1000 else f"{v:.4g}" if m[1].isidentifier() else f"{v:.3g}"
+
+    return re.sub(r"\{([^{}]+)\}", one, text)
 
 
 def value(text: str | float, known: Mapping[str, float]) -> float:
