@@ -23,6 +23,7 @@ On the page it is behind "Parts". The step that draws new things picks from it, 
 | `pololu` | Gearmotors, steppers, drivers, encoders, regulators, sensors and wheels, from the specification tables of [Pololu](https://www.pololu.com) | every month |
 | `gobilda` | Gearmotors, servos, controllers, batteries, bearings, gears, belts, hubs and wheels, from the specification tables of [goBILDA](https://www.gobilda.com) | every month |
 | `tmotor` | Brushless motors, ESCs and propellers for larger drones, from the specification tables of [T-Motor](https://store.tmotor.com). Over a hundred motors come with the thrust and the power that T-Motor measured with real propellers | every month |
+| `thobby` | Motors for small, fast drones with what they pulled on T-Motor's bench, and the propellers for them, from [T-Motor's shop for small drones](https://www.ligpower.com) | every month |
 | `iflight` | Motors, ESCs, flight controllers and propellers for small drones, and gimbal motors, from [iFlight](https://shop.iflight.com) | every month |
 | `gensace` | LiPo batteries from 180 mAh to 30 Ah and chargers, with size, weight, plug and most current, from [Gens ace and Tattu](https://genstattu.com) | every month |
 | `cubemars` | Actuators for robot joints, frameless and gimbal motors, and underwater thrusters, from [CubeMars](https://www.cubemars.com) | every month |

@@ -237,6 +237,123 @@ def _tested(page: str, kv: str | None, most: int = 5) -> dict[str, str]:
     return out
 
 
+# ------------------------------------------------------------------------------------------- T-Hobby, the small drones of T-Motor
+
+THOBBY = "https://www.ligpower.com"  # T-Motor sells them under its new name
+ODD = {"51466": (5.1, 4.66), "49436": (4.94, 3.6), "70403": (7.0, 4.0)}  # inches. The others are like 5143, 5.1 across with a pitch of 4.3
+STATED = {"6143": 3, "51466": 3, "70403": 3, "7042": 2}  # blades, where one table says them and the next one doesn't
+
+
+def thobby(web: Web, say: Callable[[str], None] = lambda _: None) -> tuple[str, list[Item]]:
+    """Motors for small drones with what they pulled on the maker's bench, and propellers. Only the pages about small drones are followed."""
+    todo, seen, out = [""], set(), []
+    while todo:
+        at = todo.pop()
+        if at in seen:
+            continue
+        seen.add(at)
+        try:
+            page = web.text(f"{THOBBY}/{at}")
+        except (urllib.error.HTTPError, Refused):
+            continue
+        if at and "fpv" not in _group(page):
+            continue
+        todo += [link for link in re.findall(rf'href="(?:{THOBBY})?/?(product/[\w.-]+\.html)"', page) if link not in seen]
+        if at:
+            out += _thobby(f"{THOBBY}/{at}", page)
+        if len(seen) % 50 == 0:
+            say(f"{len(seen)} pages read, {len(todo)} to go")
+    return "Bench tests and lists of T-Motor for small drones", sorted(out, key=lambda i: (i.usd is None, i.id))
+
+
+def _group(page: str) -> str:
+    return " ".join(re.findall(r'item_category\d?: "([^"]*)"', page)[:3]).lower()
+
+
+def blades(text: str) -> tuple[str, float, float, int] | None:
+    """Name, inches across, pitch in inches and blades of a propeller that a bench test names, such as "T-HOBBY T5143S-3"."""
+    t = re.sub(r"^T-HOBBY |^GEMFAN ", "", text.upper().replace("*", "X").replace("TRI", "3")).strip()
+    t = re.sub(r"^(GF|HQ) ", r"\1", t)
+    if re.search(r"DUCT|MM|\bD\d", t):
+        return None
+    if m := re.search(r"(\d+(?:\.\d+)?) ?X ?(\d+(?:\.\d+)?)", t):
+        d, pitch, key = float(m[1]), float(m[2]), ""
+    elif m := re.search(r"\d{4,5}", t):
+        key = m[0]
+        if key in ODD:
+            d, pitch = ODD[key]
+        elif len(key) == 4:
+            d, pitch = (float(key[:2]) if key[:2] in ("10", "11", "13") else int(key[:2]) / 10), int(key[2:]) / 10
+        else:
+            return None
+    else:
+        return None
+    n = re.search(r"^[ -]*(\d) ?- ?BLADE|^S?[ -]*(?:3|X ?\d|-\d)\b", t[m.end():])
+    many = int(re.findall(r"\d", n[0])[0]) if n else STATED.get(key)
+    return (t[: m.end()] + ("S" if t[m.end():].startswith("S") else ""), d, pitch, many) if many else None  # fmt: skip
+
+
+def _thobby(url: str, page: str) -> list[Item]:
+    title, group = plain((re.findall(r'<h1 class="title">.*?</h1>', page, re.S) or [""])[0]), _group(page)
+    price = re.search(r"(?m)^\s*price: ([\d.]+)", page)
+    usd = float(price[1]) if price and float(price[1]) else None
+    slug = url.rsplit("/", 1)[1].removesuffix(".html").lower()
+    if "propeller" in group:
+        got, bag = blades(re.sub(r"\d ?Pairs?.*", "", title, flags=re.I) + "-3"), re.search(r"(\d) ?Pairs?", title, re.I)
+        if not got or not bag:
+            return []
+        name, d, pitch, n = got
+        return [Item(f"thobby-{name.lower().replace(' ', '-')}", f"T-Motor {name} propeller", "propeller", "T-Motor",
+                     {"Diameter": f"{d:g} in", "Pitch": f"{pitch:g} in", "Blades": str(n), "In a bag": str(2 * int(bag[1]))},
+                     usd=round(usd / 2 / int(bag[1]), 2) if usd else None, url=url)]  # fmt: skip
+    if "motor" not in group:
+        return []
+    kinds: list[dict[str, str]] = []
+    for t in re.findall(r"<table.*?</table>", page.partition('class="basicParameterBox"')[2].split("testParameterBox")[0], re.S):
+        for row in grid(t):
+            for k, v in zip(row[::2], row[1::2], strict=False):
+                k = "KV" if k == "Test Item" else _name(k).replace("(Incl. Cable)", "(Incl.Cable)")
+                if k == "KV" and (kv := re.search(r"\d+", v)):
+                    kinds.append({"KV": f"{kv[0]} KV"})
+                elif k and v and kinds:
+                    kinds[-1][k] = _value(v)
+    title = re.sub(r"\s+", " ", title).replace("T-HOBBY ", "")
+    model = re.split(r"(?i) (?:fpv|brushless|racing|motor|tiny|\d+-\d+(?:mm|s|\"))\b| \d\"| ?-?kv ?\d", title)[0].strip()
+    base, own = re.sub(r"-?kv\d+|-?fpv-motor", "", slug), re.search(r"kv(\d+)", slug)
+    out = []
+    for facts in kinds:
+        kv = facts["KV"].split()[0]
+        specs = {k: v for k, v in facts.items() if not re.search(r"^(?:Configuration|Lead)$", k)}
+        if stator := re.search(r"(?<!\d)(\d\d)(\d\d(?:\.\d)?)(?![\d.])", model):
+            specs["Stator"] = f"{int(stator[1])} × {float(stator[2]):g} mm"
+        weight = next((v for k, v in facts.items() if k.startswith("Weight")), "")
+        n = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", next((v for k, v in facts.items() if "Dimension" in k), ""))]
+        name = f"T-Motor {model} brushless motor {kv} KV"
+        out.append(Item(f"thobby-{base}-kv{kv}", name, "bldc", "T-Motor", specs | _pulled(page, kv),
+                        size_mm=[n[0], n[0], n[1]] if len(n) == 2 else None, round=len(n) == 2,
+                        grams=next((lo for x, lo, _ in amounts(weight) if x == "g" and lo > 0), None),
+                        usd=usd if not own or own[1] == kv else None, url=url))  # fmt: skip
+    return out
+
+
+def _pulled(page: str, kv: str, points: int = 5) -> dict[str, str]:
+    """The bench tests of one winding, each with a few points from idle to full power."""
+    runs: dict[tuple[float, tuple[str, float, float, int]], list[dict[str, Any]]] = {}
+    for b in bench(page):
+        its, prop = re.search(r"KV ?(\d+)|(\d{3,5}) ?(?:KV)?$", b["motor"], re.I), blades(b["prop"])
+        if prop and its and kv in its.groups():
+            runs.setdefault((round(b["volts"] / 4), prop), []).append(b)
+    out = {}
+    for (_, (name, d, pitch, n)), rows in runs.items():
+        rows.sort(key=lambda b: b["throttle"])
+        usual = sorted(b["grams"] / b["rpm"] ** 2 for b in rows)[len(rows) // 2]  # thrust goes with the square of the speed, so a slip of the pen shows
+        rows = [b for b in rows if 0.6 < b["grams"] / b["rpm"] ** 2 / usual < 1.6]
+        some = [rows[round(i * (len(rows) - 1) / (points - 1))] for i in range(points)] if len(rows) > points else rows
+        out[f"Measured at {rows[0]['volts']:.3g} V with {name}, {d:g}x{pitch:g}x{n} in"] = ", ".join(
+            f"{b['grams']:.0f} g for {b['watts']:.0f} W at {b['rpm']:.0f} rpm" for b in some)
+    return out
+
+
 def _name(k: str) -> str:
     return re.sub(r"\s*\(\s*", " (", k.replace("（", "(").replace("）", ")")).strip().rstrip(":：")[:48]
 

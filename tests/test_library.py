@@ -301,6 +301,37 @@ def test_bench_tests_of_a_motor():
     assert shops._tested(page, "340") == {"Measured at 24 V with 15x5 in": "800 g for 84 W at 4000 rpm"}
 
 
+@pytest.mark.parametrize(("text", "is_"), [
+    ("T5143S-3", ("T5143S", 5.1, 4.3, 3)), ("T-HOBBY T5143S-3<br>6S", ("T5143S", 5.1, 4.3, 3)), ("GF51466-3", ("GF51466", 5.1, 4.66, 3)),
+    ("HQ 70403", ("HQ70403", 7.0, 4.0, 3)), ("GF7042", ("GF7042", 7.0, 4.2, 2)), ("GF1050-3", ("GF1050", 10.0, 5.0, 3)),
+    ("T5146", None), ("D90 duct", None), ("HQ 40mm", None),
+])  # fmt: skip
+def test_the_codes_of_propellers(text: str, is_: tuple | None) -> None:
+    from bonkbuild.library import shops
+
+    assert shops.blades(text) == is_
+
+
+def test_the_bench_of_small_motors_is_read_without_its_slips():
+    from bonkbuild.library import shops
+
+    group = 'item_category: "FPV Drone Parts", item_category2: "FPV Drone %s",\n   price: 17.50\n'
+    head = "".join(f"<td>{h}</td>" for h in ("Type", "Propeller", "Throttle", "Thrust<br>(g)", "Voltage<br>(V)", "Current<br>(A)", "RPM", "Power<br>(W)"))
+    bench = ((50, 547, 23.77, 5.85, 18761, 139.03), (60, 7413, 23.58, 9.93, 21863, 234.31), (80, 1141, 23.17, 19.98, 26916, 462.9), (100, 1508, 22.51, 33.17, 31106, 746.43))
+    rows = "".join(f"<tr><td>V2207.5 V2 KV1750</td><td>T5143S-3</td><td>{t}%</td>" + "".join(f"<td>{v}</td>" for v in r) + "</tr>" for t, *r in bench)
+    page = (f"""<h1 class="title">T-HOBBY V2207.5 V2 5"FPV Freestyle&Racing Motor 4-6S KV1750/KV1950</h1>{group % "Motors"}<div class="basicParameterBox">
+        <table><tr><td>Test Item</td><td>1750</td><td>Configuration</td><td>12N14P</td></tr><tr><td>Internal Resistance</td><td>74m&#8486;</td>
+        <td>Motor Dimensions</td><td>&Phi;27.6*31.45mm</td></tr><tr><td>Weight(Incl.Cable)</td><td>34.6g</td></tr></table></div>
+        <div class="testParameterBox"><table><tr>{head}</tr>{rows}</table></div>""")  # fmt: skip
+    (m,) = shops._thobby("https://www.ligpower.com/product/v2207-5-v2-fpv-motor.html", page)
+    assert (m.kind, m.usd, m.grams, m.size_mm) == ("bldc", 17.5, 34.6, [27.6, 27.6, 31.45]) and m.specs["Stator"] == "22 × 7.5 mm"
+    # 7413 g at 21863 rpm is a comma too few: ten times what it pulls just below and above that speed
+    assert m.specs["Measured at 23.8 V with T5143S, 5.1x4.3x3 in"] == "547 g for 139 W at 18761 rpm, 1141 g for 463 W at 26916 rpm, 1508 g for 746 W at 31106 rpm"
+    prop = f'<h1 class="title">T-HOBBY T5143S 2Pairs/bag</h1>{group % "Propellers"}'
+    (p,) = shops._thobby("https://www.ligpower.com/product/t5143s.html", prop)
+    assert p.specs == {"Diameter": "5.1 in", "Pitch": "4.3 in", "Blades": "3", "In a bag": "4"} and p.usd == 4.38
+
+
 def test_robots_txt_counts_except_for_what_a_site_offers_to_programs(monkeypatch):
     from bonkbuild.library.web import Refused, Web
 

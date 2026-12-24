@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .item import KINDS, Item, amounts
 from .more import CUBE, GENS, IFLIGHT, SAMESKY, SERVOCITY, boards, cubemars, gensace, iflight, samesky, servocity
-from .shops import GO, GOBILDA, TMOTOR, dynamixel, gobilda, plain, tmotor
+from .shops import GO, GOBILDA, THOBBY, TMOTOR, dynamixel, gobilda, plain, thobby, tmotor
 from .stock import BOLTS, FASTENERS, fasteners, profiles
 from .stores import DFROBOT, EASY, LEE, MAGNETS, MOTEDIS, NKON, VOLTAIC, carbon, cells, dfrobot, magnets, motedis, solar, springs
 from .web import Web
@@ -513,6 +513,7 @@ ALL: dict[str, Callable[..., tuple[str, list[Item]]]] = {
     "pololu": pololu,
     "gobilda": gobilda,
     "tmotor": tmotor,
+    "thobby": thobby,
     "dynamixel": dynamixel,
     "apc": apc,
     "boards": boards,
@@ -537,6 +538,7 @@ LINKS = {
     "pololu": POLOLU,
     "gobilda": GOBILDA,
     "tmotor": TMOTOR,
+    "thobby": THOBBY,
     "dynamixel": "https://emanual.robotis.com/docs/en/dxl/",
     "apc": "https://www.apcprop.com/technical-information/file-downloads/",
     "boards": "https://github.com/platformio",
