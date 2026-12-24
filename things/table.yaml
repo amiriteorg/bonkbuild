@@ -7,9 +7,9 @@ thing:
     - {id: l, label: Length, value: 1200, min: 300, max: 2400, say: 'long|length|wide'}
     - {id: w, label: Depth, value: 700, min: 250, max: 1200, say: 'deep|depth|width'}
     - {id: h, label: Height, value: 740, min: 250, max: 1100, say: 'high|tall|height', why: '740 mm to eat and write, 450 mm for a coffee table, about 1050 mm to stand at.'}
-    - {id: t, label: Top, value: 18, min: 12, max: 40, only: [12, 15, 18, 21, 24, 27, 30, 36, 40], say: 'thick|top'}
+    - {id: t, label: Top, value: 18, min: 12, max: 40, only: [12, 15, 18, 21, 24, 27, 30, 36, 40], say: 'thick|top', tune: true}
     - {id: leg, label: Leg, value: 60, min: 38, max: 120, say: 'legs?', why: 'Thicker legs wobble less.'}
-    - {id: rail, label: Frame height, value: 90, min: 40, max: 200, why: 'Twice as high is eight times as stiff. It costs room for your knees.'}
+    - {id: rail, label: Frame height, value: 90, min: 40, max: 200, why: 'Twice as high is eight times as stiff. It costs room for your knees.', tune: true}
     - {id: kg, label: Holds in the middle, value: 80, min: 10, max: 400, unit: kg, say: 'hold|carr|support', why: 'Someone will sit on it.'}
     - {id: screws, label: Screws in each end of a rail, value: 'max(2, ceil(kg / 2 * g / 230))', min: 1, max: 6, unit: '', whole: true, why: 'They go into the end of the rail, where a screw holds a third of what it does elsewhere.'}
   pieces:
@@ -19,6 +19,7 @@ thing:
     - {id: short, label: Short rail, make: cut, material: pine, shapes: [{kind: box, size: ['w - 80 - 2 * leg', rail, 20]}], at: [['l / 2 - 70', 0, 'h - t - rail / 2', 90, 0, 90], ['50 - l / 2', 0, 'h - t - rail / 2', 90, 0, 90]]}
   loads:
     - {kg: kg, label: Someone in the middle, how: span, piece: long, held: ['40 + leg - l / 2', 'w / 2 - 60', 'h - t - rail / 2'], pulls: ['l / 2 - 40 - leg', 'w / 2 - 60', 'h - t - rail / 2']}
+    - {kg: kg, label: Someone on the top between the rails, how: span, piece: top, strip: '100 + 0.6 * (w - 120)', held: [0, '60 - w / 2', 'h - t / 2'], pulls: [0, 'w / 2 - 60', 'h - t / 2']}
   joins:
     - {label: Long rail to leg, how: screws, kg: 'kg / 2', piece: long, wall: leg, n: screws, d: 6, deep: 50, end: true}
   buy:

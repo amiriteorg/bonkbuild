@@ -7,9 +7,9 @@ thing:
     - {id: l, label: Length, value: 1500, min: 600, max: 2400, say: 'long|length|wide'}
     - {id: w, label: Depth, value: 650, min: 350, max: 1200, say: 'deep|depth|width'}
     - {id: h, label: Height, value: 880, min: 600, max: 1100, say: 'high|tall|height', why: 'As high as your wrist when you stand with your arm down.'}
-    - {id: t, label: Top, value: 36, min: 18, max: 80, say: 'thick|top', why: 'Two sheets of 18 mm glued together. Thick tops don''t bounce when you hammer.'}
+    - {id: t, label: Top, value: 36, min: 18, max: 80, only: [18, 24, 30, 36, 42, 48, 54, 60, 72, 80], say: 'thick|top', why: 'Two sheets of 18 mm glued together. Thick tops don''t bounce when you hammer.', tune: true}
     - {id: leg, label: Leg, value: 90, min: 60, max: 140, say: 'legs?'}
-    - {id: rail, label: Frame height, value: 120, min: 60, max: 200}
+    - {id: rail, label: Frame height, value: 120, min: 60, max: 200, tune: true}
     - {id: kg, label: Holds in the middle, value: 200, min: 20, max: 1000, unit: kg, say: 'hold|carr|support'}
     - {id: screws, label: Screws in each end of an upper rail, value: 'max(2, ceil(kg / 2 * g / 370))', min: 1, max: 8, unit: '', whole: true, why: 'They go into the end of the rail, where a screw holds a third of what it does elsewhere.'}
   pieces:
@@ -20,6 +20,7 @@ thing:
     - {id: shelf, label: Lower shelf, make: cut, material: plywood, shapes: [{kind: box, size: ['l - 40 - 2 * leg', 'w - 50', 18]}], at: [[0, 0, '120 + rail', 0, 0, 0]]}
   loads:
     - {kg: kg, label: A load in the middle, how: span, piece: long, held: ['20 + leg - l / 2', 'w / 2 - 45', 'h - t - rail / 2'], pulls: ['l / 2 - 20 - leg', 'w / 2 - 45', 'h - t - rail / 2']}
+    - {kg: kg, label: A load on the top between the rails, how: span, piece: top, strip: '100 + 0.6 * (w - 90)', held: [0, '45 - w / 2', 'h - t / 2'], pulls: [0, 'w / 2 - 45', 'h - t / 2']}
   joins:
     - {label: Long rail to leg, how: screws, kg: 'kg / 2', piece: long, wall: leg, n: screws, d: 8, deep: 50, end: true}
   buy:

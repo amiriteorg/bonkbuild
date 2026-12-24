@@ -82,6 +82,10 @@ def get(id: str) -> Ready:
 
 def thing_of(wish: Wish) -> Thing:
     t = wish.drawn or get(wish.ready or "").make(tuple(sorted(wish.own.items())))
+    if wish.better and not wish.drawn:
+        new = {k: v for k, v in wish.better.sizes.items() if k not in wish.own}
+        t = t.model_copy(update={"sizes": [s.model_copy(update={"value": new[s.id]}) if s.id in new else s for s in t.sizes],
+                                 "aim": wish.better.aim, "tuned": wish.better.tuned})  # fmt: skip
     if not wish.plastic:
         return t
     return t.model_copy(update={"pieces": [p.model_copy(update={"material": wish.plastic}) if p.make == "print" else p for p in t.pieces]})

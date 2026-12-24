@@ -6,7 +6,7 @@ thing:
     - {id: l, label: Length, value: 420, min: 250, max: 1400, say: 'long|length|wide'}
     - {id: w, label: Depth, value: 300, min: 200, max: 500, say: 'deep|depth|width'}
     - {id: h, label: Height, value: 440, min: 150, max: 700, say: 'high|tall|height', why: 'A chair is 440 mm. Higher tips more easily, so make it deeper too.'}
-    - {id: t, label: Board, value: 18, min: 12, max: 40, only: [12, 15, 18, 21, 24, 27, 30, 36, 40], say: 'thick'}
+    - {id: t, label: Board, value: 18, min: 12, max: 40, only: [12, 15, 18, 21, 24, 27, 30, 36, 40], say: 'thick', tune: true}
     - {id: kg, label: Holds, value: 130, min: 30, max: 300, unit: kg, say: 'hold|carr|support|weigh', why: 'More than you weigh. Sitting down hard counts one and a half times.'}
     - {id: rail, label: Board below the seat, value: 110, min: 50, max: 300}
   pieces:

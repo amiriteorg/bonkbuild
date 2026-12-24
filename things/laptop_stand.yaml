@@ -7,7 +7,7 @@ thing:
     - {id: d, label: Deep, value: 230, min: 150, max: 400, say: 'deep|depth'}
     - {id: back, label: Back height, value: 150, min: 60, max: 350, say: 'high|tall|height', why: 'The upper edge of the screen should be level with your eyes. Then you need a separate keyboard.'}
     - {id: front, label: Front height, value: 60, min: 30, max: 300}
-    - {id: t, label: Board, value: 12, min: 6, max: 24, only: [6, 9, 12, 15, 18, 21, 24], say: 'thick'}
+    - {id: t, label: Board, value: 12, min: 6, max: 24, only: [6, 9, 12, 15, 18, 21, 24], say: 'thick', tune: true}
     - {id: kg, label: Holds, value: 5, min: 1, max: 40, unit: kg, say: 'hold|carr|support|weigh'}
   pieces:
     - {id: side, label: Side, make: cut, material: plywood, shapes: [{kind: outline, h: t, round: 5, points: [[0, 0], [d, 0], [d, back], ['14 + 6', 'front + (back - front) * 20 / d'], [20, 'front + 18'], [0, 'front + 18']]}, {do: cut, kind: outline, h: 't + 2', round: 12, at: [0, 0, -1], points: [[40, 30], ['d - 35', 30], ['d - 35', 'back - 55'], [40, 'max(45, front - 15)']]}], at: [['-w / 2', '-d / 2', 0, 90, 0, 90], ['w / 2 - t', '-d / 2', 0, 90, 0, 90]]}

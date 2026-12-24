@@ -415,9 +415,23 @@ def _lifter(t: str, c: dict, fleet: int) -> RequirementsSpec | None:
     )  # fmt: skip
 
 
+# Which sizes to pick where the user leaves them open. "As light as possible" is no lamp
+AS = r"(?: (?:as|that)(?: is)? possible| as (?:it|you) (?:can|goes))"
+AIMS = {
+    "cost": rf"(?:as )?(?:cheap(?:ly)?|inexpensive(?:ly)?){AS}|(?:the )?(?:cheapest|least expensive)(?: possible)?|"
+            rf"for as little money{AS}?|\b(?:low[- ]cost|inexpensive|cheap)\b",
+    "light": rf"(?:as )?light(?:weight)?{AS}|(?:the )?lightest(?: possible)?|\blight-?weight\b|"
+             rf"(?:(?:with|using|from) )?(?:as little|the least|minimal|a minimum of) (?:plastic|material|wood|filament|steel|weight){AS}?",
+}
+
+
 def _object(t: str) -> RequirementsSpec | None:
     """A thing to print or saw, if that is all it is: a plant pot that waters itself is a machine."""
-    t = ready.plain(t)
+    t, best = ready.plain(t), "balanced"
+    for aim, rx in AIMS.items():
+        if re.search(rx, t):
+            t, best = re.sub(rx, " ", t), aim
+    t = re.sub(r"\s+", " ", t)
     if not (hit := ready.pick(t)):
         return None
     r, at = hit
@@ -433,10 +447,12 @@ def _object(t: str) -> RequirementsSpec | None:
             said.append("Prices here are in dollars. We read your euro amount as dollars.")
     if "kg" not in wish.own and (m := _heaviest(t)):
         c["max_mass_g"] = m
+    if best != "balanced" and r.id != "lift_drone" and not any(s.tune for s in r.thing.sizes):
+        said.append("Nothing here can be left out without changing what it does. Smaller sizes make it cheaper and lighter.")
     _nothing(c, said)
     return RequirementsSpec(
         vehicle_type="object", environment="outdoor" if re.search(ready.WEATHER, t) else "indoor", constraints=Constraints(**c), fleet_size=many,
-        assumptions_made=said, object=wish, unread=leftover(ready.ASIDE.sub(lambda m: " ; " * bool(m), t), used, acts=False),
+        assumptions_made=said, object=wish, optimize=best, unread=leftover(ready.ASIDE.sub(lambda m: " ; " * bool(m), t), used, acts=False),
     )  # fmt: skip
 
 

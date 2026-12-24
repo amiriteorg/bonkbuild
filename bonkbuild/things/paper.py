@@ -107,7 +107,8 @@ def report(b: VerifiedBuild) -> str:
             out.append(f"| {_cell(o['name'])}{took} | {_cell(o['good'])} | {_cell(o['bad'])} |")
     if t.tuned and t.tuned["sizes"]:
         u = t.tuned
-        out += ["", "## Better sizes", "", f"Code tried {u['tries']} versions. {u['label']}: {u['before']:g} → {u['after']:g} {u['unit']}. {u['why']}", ""]
+        tried = f"Code tried {u['tries']} versions. " if u["tries"] else ""
+        out += ["", "## Better sizes", "", f"{tried}{u['label']}: {u['before']:g} → {u['after']:g} {u['unit']}. {u['why']}", ""]
         out += [f"- {s}" for s in u["sizes"]]
     if t.open:
         out += ["", "## Not proven yet", ""] + [f"- **{KIND[o['kind']]}.** {o['what']} How to find out: {o['test']}" for o in t.open]

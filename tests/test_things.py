@@ -176,7 +176,7 @@ def test_goals_are_sums():
 
 
 @pytest.mark.parametrize("kw", [
-    {"ready": "stool", "own": {"kg": 250}}, {"ready": "box", "own": {"l": 400}}, {"ready": "table", "own": {"l": 2400, "kg": 150}},
+    {"ready": "stool", "own": {"kg": 250, "t": 18}}, {"ready": "box", "own": {"l": 400}}, {"ready": "table", "own": {"l": 2400, "kg": 150, "rail": 90}},
     {"ready": "bracket", "limits": {"max_mass_g": 50}}, {"ready": "box", "limits": {"max_budget_usd": 0.5}},
 ])
 def test_every_suggestion_works(kw):

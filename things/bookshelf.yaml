@@ -7,7 +7,7 @@ thing:
     - {id: h, label: Height, value: 1800, min: 250, max: 2400, say: 'high|tall|height'}
     - {id: d, label: Depth, value: 280, min: 120, max: 600, say: 'deep|depth', why: 'Most books need 240 mm.'}
     - {id: n, label: Shelves, value: 4, min: 1, max: 12, unit: '', whole: true, say: 'shel(?:f|ves)|levels|boards', why: 'Between the top and the bottom.'}
-    - {id: t, label: Board, value: 18, min: 9, max: 40, only: [9, 12, 15, 18, 21, 24, 27, 30, 36, 40], say: 'thick|plywood|board', why: 'Twice as thick sags an eighth as much.'}
+    - {id: t, label: Board, value: 18, min: 9, max: 40, only: [9, 12, 15, 18, 21, 24, 27, 30, 36, 40], say: 'thick|plywood|board', why: 'Twice as thick sags an eighth as much.', tune: true}
     - {id: per, label: Load per meter of shelf, value: 30, min: 5, max: 100, unit: kg, why: 'A tight row of books weighs 25 to 40 kg per meter.'}
     - {id: space, label: Between shelves, value: '(h - 2 * t - n * t) / (n + 1)', result: true, why: 'What is left once the boards are taken off.'}
   pieces:

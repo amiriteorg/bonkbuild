@@ -511,6 +511,9 @@ def _beam(d: Draw, q: Load, made: list[Made]) -> Beam | None:
         _, _, inertia, half = _section([p for _, ps, _ in cut for p in ps])
         if inertia <= 0:
             continue
+        if q.strip is not None:
+            ys = [p[1] for _, ps, _ in cut for q_ in ps for p in q_]
+            inertia *= min(1.0, max(1.0, value(q.strip, d.known)) / (max(ys) - min(ys)))
         ei = inertia * min(s.stiff for _, _, s in cut)
         mpa = moment * half / inertia
         limit = min(s.across if ways[id(m)] > 0.7 else s.along for m, _, s in cut)
@@ -580,7 +583,8 @@ def _holds(out: list[Check], i: int, b: Beam, q: Load, known: dict[str, float]) 
     if ok:
         _check(out, f"bend_{i}", "physics", "Bends", "PASS" if b.bend <= most else "WARN",
                f"About {b.bend:.1f} mm {'at its end' if q.how == 'arm' else 'in the middle'}. "
-               + ("You won't see that." if b.bend <= most else "You will see that" + (". It springs back." if b.metal else ", and it grows over the years.")))
+               + ("You won't see that." if b.bend <= most else "You will see that" + (". It springs back." if b.metal else ", and it grows over the years.")),
+               value=round(b.bend, 2), limit=round(most, 2), unit="mm")
     if b.pull is not None:
         _check(out, f"wall_{i}", "physics", "Screws in the wall", "PASS" if b.pull < 200 else "WARN",
                f"The weight tries to tip it off the wall. That pulls each upper screw out with about {b.pull:.0f} N, the weight of {b.pull / 9.81:.0f} kg. "

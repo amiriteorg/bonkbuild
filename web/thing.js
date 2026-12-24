@@ -39,7 +39,7 @@ export function editor(h, s, b, change, ready) {
     if (z.whole && z.min === 0 && z.max === 1) return h("div", {}, h("label", { className: "tick" }, h("input", { type: "checkbox", id, checked: z.value > 0, onchange: (e) => set(z, e.target.checked ? 1 : 0) }), z.label), z.why && h("p", { className: "why" }, z.why));
     return h("div", {}, field(id, z.label, h("div", { className: "unit" }, h("input", { id, type: "number", step: z.whole ? 1 : "any", inputMode: "decimal", min: z.min, max: z.max, value: +z.value.toFixed(z.follows ? 1 : 2), className: z.follows ? "follows" : "",
       onchange: (e) => { if (e.target.validity.badInput) return; const v = e.target.valueAsNumber; set(z, Number.isNaN(v) ? null : Math.min(z.max ?? v, Math.max(z.min ?? v, v))); } }), h("span", {}, z.unit))),
-      (z.why || z.follows) && h("p", { className: "why" }, z.why, z.follows && " Follows the others until you set it."));
+      z.picked && h("p", { className: "why" }, z.picked), (z.why || z.follows) && h("p", { className: "why" }, z.why, z.follows && " Follows the others until you set it."));
   };
   const prints = t.pieces.some((p) => p.make === "print"), printer = (i, name) => h("input", { type: "number", min: 50, max: 2000, value: o.printer_mm[i], "aria-label": `Printer, ${name} in mm`, onchange: (e) => e.target.validity.valid && e.target.value && change((x) => { x.object.printer_mm[i] = e.target.valueAsNumber; }) });
   return [which, h("fieldset", { className: "dims" }, h("legend", {}, "Sizes"), t.sizes.map(one), Object.keys(o.own).length > 0 && h("button", { type: "button", className: "link", onclick: () => change((x) => { x.object.own = {}; }) }, "Back to the usual sizes")),
@@ -71,13 +71,14 @@ export const reasoned = (t) => !!t && !!(t.asks.length || t.concept || t.sources
 /** From the brief to the design: what was asked for and what answers it, why it is built like this, and what that rests on. */
 export function reasons(h, b) {
   const t = b.thing, ask = (a) => { const [c, s] = STATE[a.state]; return h("div", { className: `check ${a.expert && c === "FAIL" ? "WARN" : c}` }, h("span", { className: "mark" }, s), h("b", {}, a.words), h("span", {}, a.how)); };
-  const mine = t.asks.filter((a) => !a.expert), more = t.asks.filter((a) => a.expert), n = (v) => +v.toFixed(Math.abs(v) < 10 ? 2 : 0), c = t.concept, u = t.tuned;
+  const mine = t.asks.filter((a) => !a.expert), more = t.asks.filter((a) => a.expert), n = (v) => +v.toFixed(Math.abs(v) < 10 ? 2 : 0), c = t.concept, u = t.tuned, v = (x) => (u.unit === "$" ? usd(x) : u.unit === "g" ? g(x) : `${n(x)} ${u.unit}`);
   const when = (s) => (s.found ? `The quote was found on the page on ${s.found}.` : "Nobody has compared the quote with the page on this computer.");
   return [mine.length > 0 && h("h2", {}, "What you asked for"), ...mine.map(ask),
     more.length > 0 && h("h2", {}, "What else decides if it is any good"), ...more.map(ask),
     c && h("h2", {}, "Why it is built like this"), c && h("p", { className: "lead" }, c.why),
     c && h("table", { className: "ways" }, h("thead", {}, h("tr", {}, ["Way to build it", "For it", "Against it"].map((x) => h("th", {}, x)))), h("tbody", {}, c.options.map((o) => { const on = o.name.toLowerCase() === c.chosen.toLowerCase(); return h("tr", {}, h("td", {}, h("b", {}, o.name), on && h("p", { className: "quiet" }, "Chosen")), h("td", {}, o.good), h("td", {}, o.bad)); }))),
-    u && u.sizes.length > 0 && h("h2", {}, "Sizes the computer improved"), u && u.sizes.length > 0 && h("p", { className: "lead" }, `${u.label}: ${n(u.after)} ${u.unit} instead of ${n(u.before)} ${u.unit}, after ${u.tries} versions with every check on each. ${u.why}`), u && u.sizes.length > 0 && h("ul", { className: "needs" }, u.sizes.map((s) => h("li", {}, s))),
+    u && u.sizes.length > 0 && h("h2", {}, t.drawn ? "Sizes the computer improved" : "Sizes we picked"), u && u.sizes.length > 0 && h("p", { className: "lead" }, `${u.label}: ${v(u.after)} instead of ${v(u.before)}${u.tries ? `, after ${u.tries} versions with every check on each` : ""}. ${u.why}`),
+    u && !t.drawn && !u.sizes.length && h("h2", {}, "Sizes we picked"), u && !t.drawn && !u.sizes.length && h("p", { className: "lead" }, `The usual ones. We tried ${u.tries} versions, and none of the others was ${u.label === "Price" ? "cheaper" : "lighter"} and passed every check.`), u && u.sizes.length > 0 && h("ul", { className: "needs" }, u.sizes.map((s) => h("li", {}, s))),
     t.sources.length > 0 && h("h2", {}, "What was looked up"), ...t.sources.map((s) => h("div", { className: "fact" }, h("b", {}, s.says), h("p", {}, `“${s.quote}” `, /^https:\/\//.test(s.url) && h("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, new URL(s.url).hostname.replace(/^www\./, ""))), h("p", { className: "quiet" }, s.uses.length ? `Used for: ${s.uses.join(", ")}. ` : "", when(s))))].filter(Boolean);
 }
 

@@ -12,7 +12,7 @@ from ..looks.kit import Pen, circle, euler, on, rpy
 from ..schemas import Check, MadePart, Relaxation, RequirementsSpec, Shown, ShownPiece, ShownSize, VerifiedBuild
 from .circuit import look as look_at
 from .judge import FLOW, METAL, STUFF, Work, grams, usd, used, work
-from .model import Piece, Rotor, Size, Wish
+from .model import Aim, Better, Piece, Rotor, Size, Tuned, Wish
 from .moves import Place
 from .ready import thing_of
 
@@ -33,6 +33,8 @@ def key(wish: Wish) -> list[str]:
 
 
 def solve(spec: RequirementsSpec) -> VerifiedBuild:
+    if spec.object and spec.object.better:  # chosen for other sizes than these
+        spec = spec.model_copy(update={"object": spec.object.model_copy(update={"better": None})})
     if not spec.object or not (spec.object.drawn or spec.object.ready):
         return VerifiedBuild(status=NEVER, name="Nothing to make yet", vehicle_type="object", spec=spec, summary="Say what you want to make.")
     try:
@@ -40,9 +42,30 @@ def solve(spec: RequirementsSpec) -> VerifiedBuild:
     except ValueError as e:  # a size the user set can make a shape impossible
         return VerifiedBuild(status=NEVER, name=thing_of(spec.object).name, vehicle_type="object", spec=spec, summary=f"This can't be drawn: {e}.",
                              relaxations=_back(spec))
+    if b.status == NEVER and spec.object.ready:
+        b = _fits(spec, b) or b
     if b.status == NEVER:
         b.relaxations = _changes(spec, b)
+    elif spec.object.ready and spec.optimize in ("cost", "light"):
+        from .tune import tune
+
+        b = judge(tune(b.spec, 30))
     return b
+
+
+def _fits(spec: RequirementsSpec, b: VerifiedBuild) -> VerifiedBuild | None:
+    """The same ready thing with the nearest sizes that do what was asked. Only sizes change that decide nothing but strength, and that the user left open."""
+    assert spec.object
+    free = {s.id for s in thing_of(spec.object).sizes if s.tune and s.id not in spec.object.own}
+    if not free or any(c.id.startswith("range_") for c in b.checks) or not (found := _changes(spec, b, 1, free)):
+        return None
+    sizes = {k: v for k, v in found[0].changes["object"]["own"].items() if k in free}
+    before, after = b.physics["auw_g"], judge(_with(spec, sizes)).physics["auw_g"]
+    aim = Aim(value="all_grams", label="Weight", unit="g", why="The usual sizes don't do what you asked for. These are the nearest ones that do.")
+    tuned = Tuned(before=before, after=after, tries=0, sizes=[_say(b, s, sizes[s.id]) for s in thing_of(spec.object).sizes if s.id in sizes])
+    wish = spec.object.model_copy(update={"better": Better(sizes=sizes, aim=aim, tuned=tuned)})
+    then = judge(spec.model_copy(update={"object": wish}))
+    return then if then.status == "FEASIBLE" else None
 
 
 def judge(spec: RequirementsSpec) -> VerifiedBuild:
@@ -160,7 +183,8 @@ def _shown(w: Work, wish: Wish) -> Shown:
     return Shown(
         new=t.new, drawn=wish.drawn is not None, about=t.about,
         sizes=[ShownSize(id=s.id, label=s.label, value=round(known[s.id], 2), min=s.min, max=s.max, unit=s.unit, whole=s.whole, why=s.why,
-                         result=s.result, set=s.id in wish.own, follows=isinstance(s.value, str) and s.id not in wish.own) for s in t.sizes if not s.hide],
+                         result=s.result, set=s.id in wish.own, follows=isinstance(s.value, str) and s.id not in wish.own,
+                         picked=_picked(wish, s)) for s in t.sizes if not s.hide],
         pieces=[ShownPiece(id=m.piece.id, label=m.piece.label, make=m.piece.make, material=material(m.piece), n=len(m.placed),
                            size=tuple(round(v, 1) for v in m.size), grams=round(grams(m, known), 1), usd=round(usd(m, known), 2),
                            hours=round(used(m) / FLOW / 3600, 2) if m.piece.make == "print" else 0, note=m.piece.note, url=m.piece.url,
@@ -169,8 +193,19 @@ def _shown(w: Work, wish: Wish) -> Shown:
         open=[UNTRIED] * (wish.drawn is not None)
         + [o.model_dump(exclude={"when"}) for o in t.open if o.when is None or _num(o.when, known)], plan=[s.model_dump() for s in t.plan],
         concept=t.concept.model_dump(exclude={"sources"}) if t.concept else None, asks=_asks(w), sources=_sources(w), circuit=_circuit(w), program=_program(w),
+        saves=bool(wish.ready) and any(s.tune for s in t.sizes),
         tuned=t.tuned.model_dump() | {"label": t.aim.label, "unit": t.aim.unit, "why": t.aim.why, "most": t.aim.most} if t.tuned and t.aim else None,
     )  # fmt: skip
+
+
+def _picked(wish: Wish, s: Size) -> str:
+    """What the usual size was, when the program took another."""
+    if wish.drawn or not wish.better or s.id in wish.own or s.id not in wish.better.sizes:
+        return ""
+    usual = next(x.value for x in thing_of(wish.model_copy(update={"better": None})).sizes if x.id == s.id)
+    if usual == s.value:
+        return ""
+    return (f"Usually {usual:g}{' ' * bool(s.unit)}{s.unit}. " if isinstance(usual, (int, float)) else "") + wish.better.aim.why
 
 
 def _asks(w: Work) -> list[dict[str, Any]]:
@@ -269,8 +304,8 @@ def _steps(s: Size, now: float, up: bool) -> list[float]:
     return out
 
 
-def _changes(spec: RequirementsSpec, b: VerifiedBuild, limit: int = 4) -> list[Relaxation]:
-    """Sizes that make it work when only they change. If there is none, up to three that do it together."""
+def _changes(spec: RequirementsSpec, b: VerifiedBuild, limit: int = 4, among: set[str] | None = None) -> list[Relaxation]:
+    """Sizes that make it work when only they change. If there is none, up to three that do it together. With `among`, only these."""
     assert spec.object
     tries = TRIES if sum(len(m.mesh[1]) for m in work(spec.object).made) < 1500 else TRIES // 3
     own: dict[str, float] = {}
@@ -285,23 +320,23 @@ def _changes(spec: RequirementsSpec, b: VerifiedBuild, limit: int = 4) -> list[R
         if now.status == "FEASIBLE":
             return [Relaxation(changes={"object": now.spec.object.model_dump(mode="json")}, text=" and ".join(said.values()), build_name=b.name)]
     for _ in range(3):
-        if found := _single(now.spec, now, [tries]):
+        if found := _single(now.spec, now, [tries], among=among):
             if own:
                 found, limit = found[:1], 1
             break
-        if not (better := _single(now.spec, now, [tries], partly=True)):
-            return _allow(b)
+        if not (better := _single(now.spec, now, [tries], partly=True, among=among)):
+            return _allow(b) if among is None else []
         _, s, v, then = min(better, key=lambda x: (_far(x[3])[0], x[0]))
         own[s.id] = v
         said[s.id] = _say(now, s, v, asked.get(s.id))
         now = then
     else:
-        return _allow(b)
+        return _allow(b) if among is None else []
     out = []
     for _, s, v, then in found[:limit]:
         text = " and ".join((said | {s.id: _say(now, s, v, asked.get(s.id))}).values())
         out.append(Relaxation(changes={"object": _with(spec, own | {s.id: v}).object.model_dump(mode="json")}, text=text, build_name=then.name))
-    return out + _allow(b)
+    return out + _allow(b) if among is None else out
 
 
 def _back(spec: RequirementsSpec, limit: int = 4) -> list[Relaxation]:
@@ -374,11 +409,12 @@ def _with(spec: RequirementsSpec, sizes: dict[str, float]) -> RequirementsSpec:
     return spec.model_copy(update={"object": spec.object.model_copy(update={"own": spec.object.own | sizes})})
 
 
-def _single(spec: RequirementsSpec, b: VerifiedBuild, left: list[int], partly: bool = False) -> list[tuple[float, Size, float, VerifiedBuild]]:
+def _single(spec: RequirementsSpec, b: VerifiedBuild, left: list[int], partly: bool = False,
+            among: set[str] | None = None) -> list[tuple[float, Size, float, VerifiedBuild]]:  # fmt: skip
     assert spec.object and b.thing
     out, start = [], _far(b)
     now = {x.id: x.value for x in b.thing.sizes}
-    for s in [s for s in thing_of(spec.object).sizes if not s.result]:
+    for s in [s for s in thing_of(spec.object).sizes if not s.result and (among is None or s.id in among)]:
         for up in (True, False):
             best, last = start, now[s.id]
             for v in _steps(s, now[s.id], up):

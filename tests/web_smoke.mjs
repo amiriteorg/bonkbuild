@@ -121,6 +121,10 @@ try {
   await type("A boat that measures water temperature");
   await until("a boat isn't called buildable", `document.querySelector("h1").textContent === "Nobody has drawn a boat yet" && document.getElementById("fixes").textContent.includes("bonkbuild serve") && document.getElementById("machine").textContent.startsWith("Only this part of it")`);
   await until("the next goal can be built as soon as this one shows", `window.dead === false`);
+  await type("A table 2 m long");
+  await until("a long table gets a frame that holds it", `document.querySelector("h1").textContent === "This can be made" && document.getElementById("size-rail")?.value === "115" && document.getElementById("spec").textContent.includes("Usually 90 mm.")`);
+  await js(`{ const b = document.getElementById("best"); b.value = "cost"; b.dispatchEvent(new Event("change")); }`);
+  await until("and can be as cheap as the checks allow", `document.getElementById("best")?.value === "cost" && !document.getElementById("go").disabled && document.body.textContent.includes("You asked for it cheap")`);
   await type("A drone that carries 1 kg for 15 minutes");
   await until("a drone for a load is put together from the parts list", `document.querySelector("h1").textContent === "This can be made" && document.getElementById("machine").textContent.startsWith("Drone for a load")`);
   await type("a ball bearing");

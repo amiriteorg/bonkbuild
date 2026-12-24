@@ -692,6 +692,7 @@ class ShownSize(Strict):
     result: bool = Field(description="can't be set, it only tells something")
     set: bool = Field(description="the user gave it")
     follows: bool = Field(description="worked out from the others until the user sets it")
+    picked: str = Field("", description="why the program took another than the usual one")
 
 
 class ShownPiece(Strict):
@@ -726,6 +727,7 @@ class Shown(Strict):
     sources: list[dict[str, Any]] = Field([], description="what was looked up: says, quote, url, uses, and the day its quote was found on the page")
     circuit: dict[str, Any] | None = Field(None, description="devices and wires")
     program: dict[str, Any] | None = Field(None, description="board, libs, how to use it, and whether it was compiled")
+    saves: bool = Field(False, description="it has sizes that can be chosen for the lowest price or weight")
     tuned: dict[str, Any] | None = Field(None, description="what the search for better sizes changed")
 
 

@@ -124,6 +124,9 @@ class Load(Strict):
     pulls: Spot = Field(description="arm: where the weight hangs. span: the other support")
     spread: bool = Field(False, description="span: over the whole length instead of in the middle")
     aside: bool = Field(False, description="span: it pushes level against the piece instead of down on it, such as soil, wind or someone who leans on it")
+    strip: Num | None = Field(
+        None, description="span: a weight on one spot of a wide board, such as a table top: mm of its width that help. About 100 plus 0.6 times the way "
+                          "between its supports")  # fmt: skip
     screws: Num | None = Field(None, description="arm on a wall: how many screws take the pull")
     lever: Num | None = Field(None, description="arm on a wall: from those screws down to the lower edge")
 
@@ -482,6 +485,14 @@ class Thing(Strict):
 Bed = Annotated[float, Field(ge=50, le=2000)]
 
 
+class Better(Strict):
+    """Sizes of a ready thing that the user left open and the program chose."""
+
+    sizes: dict[Id, float]
+    aim: Aim
+    tuned: Tuned
+
+
 class Wish(Strict):
     """What the user wants made: a ready thing by its name, or one that was drawn for them, and the sizes they set."""
 
@@ -490,3 +501,4 @@ class Wish(Strict):
     own: Annotated[dict[Id, float], Field(max_length=24)] = {}
     plastic: Literal["pla", "petg"] | None = Field(None, description="for everything that is printed. petg: outdoors, in a car, in warm water")
     printer_mm: tuple[Bed, Bed, Bed] = (220, 220, 250)
+    better: Better | None = Field(None, description="leave this out, the program fills it in")

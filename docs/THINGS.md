@@ -42,6 +42,12 @@ With a thing in view and a language model chosen, the page asks "What should be 
 
 It works for everything on this page, the ready things too. For drones, rovers and modules in a box, change the goal instead.
 
+## Sizes you leave open
+
+"A table 2 m long" doesn't say how high the frame under the top has to be. The usual 90 mm would be too weak for that length, so code takes the nearest height that holds, 115 mm, and says so next to the number. It only does that with sizes that decide nothing but strength, and never with one you set.
+
+Say "the cheapest" or "as light as possible", or pick it under "What you leave open", and code tries those sizes one step at a time with every check on each. A version counts only when no warning is new and none gets worse. No size gets more than a fifth smaller than usual, because no check knows how much a table wobbles. Often the usual sizes are the least already, and then the page says that. This works for tables, benches, stools, shelves, laptop stands and garden beds. Brackets and hooks work out their thickness from the weight anyway.
+
 ## What is new says so
 
 If you can't buy it like this, or nobody knows whether it works, the headline is "New. The sums work out, but nobody has built it". It then lists every open question with the cheapest test that settles it, and a plan of prototypes, the riskiest first. It also says what only a factory can make, and what needs approval, such as anything with a radio in it.
@@ -90,6 +96,8 @@ Samples in open papers broke at much more:
 | Plywood | 64 MPa | 10 MPa | [polym12081796](https://doi.org/10.3390/polym12081796) |
 
 The room between is for bad prints, knots, sharp corners and time. Time matters most for plastic: it slowly stretches under a weight that stays. Papers don't agree how fast. In [one](https://doi.org/10.3390/polym12122962) printed PLA broke within about two hours at 15 MPa, though its numbers look odd to us. In [another](https://doi.org/10.5545/sv-jme.2022.191) it held 20 MPa for three hours at 40 °C and failed fast at 60 °C. So printed parts get a warning above two thirds of what we allow, and PLA isn't for a hot car. For PETG we found no good measurement of upright prints.
+
+A weight on one spot of a wide board, such as a table top, bends more of it than the strip right under the weight. We count 100 mm plus 0.6 times the way between the rails, a rule from concrete slabs. Nobody has tried it on plywood here.
 
 A beam is a simple picture. It doesn't see where stress gathers in a corner, how screws pull out, vibration, heat, wind that changes, or years of use. Don't trust it with a person's weight without a careful test.
 
