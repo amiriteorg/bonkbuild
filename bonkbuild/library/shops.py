@@ -233,7 +233,7 @@ def _tested(page: str, kv: str | None, most: int = 5) -> dict[str, str]:
     for (_, prop), rows in list(runs.items())[:most]:
         rows = sorted(rows, key=lambda b: b["throttle"])
         some = [rows[0], rows[len(rows) // 2], rows[-1]] if len(rows) > 2 else rows
-        out[f"Measured at {rows[0]['volts']:.3g} V with {prop}"] = ", ".join(f"{b['grams']:.0f} g for {b['watts']:.0f} W" for b in some)
+        out[f"Measured at {rows[0]['volts']:.3g} V with {prop}"] = ", ".join(f"{b['grams']:.0f} g for {b['watts']:.0f} W at {b['rpm']:.0f} rpm" for b in some)
     return out
 
 
