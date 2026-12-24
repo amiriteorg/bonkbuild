@@ -119,6 +119,7 @@ How far that can be trusted:
 | | Measured by | What we work out |
 |---|---|---|
 | Thrust and power of propellers, 4 to 21 in | [UIUC Propeller Database](https://m-selig.ae.illinois.edu/props/propDB.html), about 23 000 points in a wind tunnel. Our curves are fitted to them | nine of ten within about 25 % |
+| How fast a propeller turns for its thrust, 12 to 26 in | T-Motor's test bench, 282 points that nothing was fitted to | nine of ten between 5 % too slow and 8 % too fast |
 | Power for a given thrust, motor and propeller | [T-Motor](https://store.tmotor.com), 59 motors on their bench. Not used for the curves | nine of ten between 13 % too low and 19 % too high |
 | Thrust at full power | the same. One factor is fitted to 28 of the tests | nine of ten between 12 % too low and 21 % too high |
 | Power to fly level | [a flying wing of 60 cm in a wind tunnel](https://doi.org/10.3390/en19081892), at three weights | the real one needed 0.8 to 1.4 times our sum |
@@ -135,9 +136,10 @@ Not in it: how it steers, spins and lands, whether its tail and fin keep it stra
 - Flight time is hovering with the load until 15 % of the battery is left. Flying fast, wind and cold take more.
 - What the battery gives for longer than a moment also limits the thrust. Where a seller only prints a C rating, we count 60 % of it.
 - The arms may carry 60 MPa and give 1.2 % of their length at full thrust. The seller of the tubes says 650 MPa.
-- It stops near 5 kg for a few minutes, 3 kg for a quarter of an hour, or 2 kg for 40 minutes, because one board controls all four motors and takes 6 cells and 45 A each.
+- No propeller is perfectly balanced, so it pulls at its arm once a turn. An arm that swings by itself just as fast shakes itself loose. [A test at KU Leuven](https://past.isma-isaac.be/downloads/isma2016/papers/isma2016_0797.pdf) shows that pull with a 10 inch propeller at 86 turns a second: about 60 times stronger than the one at twice that speed, read off their chart. So we work out how fast each arm swings and how fast its propeller turns in hover, with the load and without, and pick tubes and clamps where the two are at least about a fifth apart. The turns are the maker's own measurements. That clamps and plates make an arm up to 15 % slower is our guess. Nobody has tapped one of these arms and measured it.
+- It stops near 5 kg for a few minutes, 3 kg for ten minutes, or 2 kg for 40 minutes, because one board controls all four motors and takes 6 cells and 45 A each.
 
-Nobody has built one of these yet. The holes for the motor's screws are missing in the plates, because T-Motor shows them only in pictures. How the arms swing, and what a hard landing does, isn't worked out.
+Nobody has built one of these yet. The holes for the motor's screws are missing in the plates, because T-Motor shows them only in pictures. What a hard landing does isn't worked out, and neither is how arms, legs and load swing together.
 
 ### Things that drive
 

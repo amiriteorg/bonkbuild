@@ -7,15 +7,16 @@ The choice is the cheapest set that lifts the load, lasts long enough and has tw
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
-from math import cos, pi, radians, sin, sqrt
+from math import cos, log, pi, radians, sin, sqrt
 from typing import Any
 
 from .. import physics as ph
 from ..db import default_db
 from ..library.find import folder, mine, read
 from ..library.item import Item
+from .air import Prop
 from .model import Air, Buy, Circuit, Device, Goal, Join, Piece, Pin, Rotor, Shape, Size, Thing, Wire
 
 BOARD, GPS, RADIO = "micoair743v2_aio_45a", "micoair_mg_a01", "radiomaster_ep1"
@@ -27,6 +28,9 @@ WASH = 1.04  # more power than on the bench, because the arms stand in the wind 
 AIR = 0.08  # between two propellers, as a share of their diameter
 ALLOW, SAG = 60.0, 0.012  # MPa in the arms and how far they give at full thrust, as a share of their length
 E_TUBE = 64000.0  # MPa, along the tube, from the maker
+SOFT = 0.85  # how much slower an arm may swing than a tube held in stone, because printed clamps and plywood give. Our guess
+SLIP = 0.05  # how far off the speed of a propeller may be. From one measured point to another of its maker it is less, from the wind tunnel 8 % at most
+SHAKE = 3.0  # how much larger than a slow push the shaking of an unbalanced propeller may get in an arm. At that the two are about a fifth apart
 FEW = {"3": 3, "4": 4, "6": 6}
 PLANES = re.compile(r"^(?!.*multi).*(?:fixed.wing|vtol)|\bA[TXM]\d", re.I)  # motors for planes, whose propellers aren't for hovering
 
@@ -43,6 +47,7 @@ class Drive:
     pitch: float  # mm
     points: tuple[tuple[float, float], ...]  # g and W
     kv: float
+    rpm: tuple[float, ...] = ()  # at those points
 
     def watts(self, grams: float) -> float:
         """W for this thrust. Between two measured points the share of the ideal rotor's power changes evenly."""
@@ -128,9 +133,11 @@ def drives() -> tuple[Drive, ...]:
         for k, v in i.specs.items():
             m = re.fullmatch(r"Measured at ([\d.]+) V with ([\d.]+)x([\d.]+) in", k)
             points = tuple(sorted((float(g), float(w)) for g, w in re.findall(r"(\d+) g for (\d+) W", v)))
+            rpm = tuple(sorted(float(n) for n in re.findall(r"at (\d+) rpm", v)))  # more thrust takes more turns
+            rpm = rpm if len(rpm) == 3 else ()  # an older list doesn't say
             cells = FEW.get(f"{float(m[1]) / 3.9:.0f}") if m else None
             if m and cells and len(points) == 3 and (prop := props.get((float(m[2]), float(m[3])))):
-                out.append(Drive(i, prop, cells, float(m[1]), float(m[2]) * 25.4, float(m[3]) * 25.4, points, _n(i.specs.get("KV"))))
+                out.append(Drive(i, prop, cells, float(m[1]), float(m[2]) * 25.4, float(m[3]) * 25.4, points, _n(i.specs.get("KV")), rpm))
     return tuple(out)
 
 
@@ -182,6 +189,7 @@ class Frame:
     ply: float
     metal: float  # how thick the plate under a motor is
     grams: float
+    hz: float  # how fast an arm swings by itself, times a second
 
     @property
     def corner(self) -> float:
@@ -210,6 +218,7 @@ class Plan:
     minutes: float
     spare: float
     hover: float  # W
+    shake: float  # what its arms make of an unbalanced propeller
 
     def good(self, minutes: float, room: float = 1.0) -> bool:
         return self.minutes >= room * minutes and self.spare >= room * SPARE
@@ -220,38 +229,58 @@ def reach(d: float) -> float:
     return round(d * (1 + AIR) / sqrt(2) / 5 + 0.5) * 5
 
 
-def arm(newton: float, long: float) -> Tube | None:
-    """The lightest tube that carries the full thrust of one motor."""
-    for t in tubes():
-        if newton * long * t.out / 2 / t.second <= ALLOW and newton * long**2 / (3 * E_TUBE * t.second) <= SAG:
-            return t
-    return None
+def holds(t: Tube, newton: float, long: float) -> bool:
+    """Whether it carries this at its end without bending much."""
+    return newton * long * t.out / 2 / t.second <= ALLOW and newton * long**2 / (3 * E_TUBE * t.second) <= SAG
+
+
+def swings(t: Tube, long: float, tip: float) -> float:
+    """Hz at which an arm swings by itself, held at one end with `tip` g on the other. Of its own weight 24 % counts."""
+    return sqrt(3e6 * E_TUBE * t.second / long**3 / max(1.0, tip + 0.24 * t.meter * long / 1000)) / (2 * pi)
+
+
+def shakes(hz: float, slow: float, fast: float) -> float:
+    """How much an arm that swings `hz` times a second makes of a push that comes slow to fast times a second. Little damping, so it is left out."""
+    a, b = (1 - SLIP) * slow / hz, (1 + SLIP) * fast / (SOFT * hz)
+    return 99.0 if a <= 1 <= b else min(99.0, max(1 / abs(1 - r * r) for r in (a, b)))
+
+
+def turns(d: Drive, grams: float) -> float:
+    """How often a second its propeller turns for this thrust: from the nearest point its maker measured, or else from the wind tunnel."""
+    if not d.rpm:
+        return Prop(d.d / 1000, d.pitch / 1000).turns(grams / 1000 * 9.81)
+    g, n = min(zip((g for g, _ in d.points), d.rpm, strict=True), key=lambda p: abs(log(p[0] / grams)))
+    return n / 60 * sqrt(grams / g)
 
 
 @cache
-def _frame(d: Drive, box: tuple[float, float, float], wide: float, high: float) -> tuple[Frame, Tube, Tube] | None:
-    """The frame for this motor, with room for the box and for a battery that is `wide` and `high`."""
+def _frames(d: Drive, box: tuple[float, float, float], wide: float, high: float) -> tuple[tuple[Frame, Tube, Tube], ...]:
+    """The frames for this motor, with room for the box and for a battery that is `wide` and `high`, the one with the lightest arms first."""
+    return tuple(f for more in (0.0, 50.0, 100.0) for t in tubes() if (f := _with(t, d, box, wide, high, more)))
+
+
+def _with(tube: Tube, d: Drive, box: tuple[float, float, float], wide: float, high: float, more: float) -> tuple[Frame, Tube, Tube] | None:
+    """The same with this tube, held `more` mm further out than it has to be, which makes it swing faster."""
     md, far, push = d.motor.size_mm[0], reach(d.d), d.full()[0] / 1000 * 9.81  # type: ignore[index]
-    tube = arm(push, far - 80)
-    if not tube:
-        return None
     across = tube.out + 22
     first = across / 2 + 13
-    second = max(first + 45, (wide / 2 + 12) * sqrt(2) - (across / 2 - 5.5), (wide / 2 + 12 + across / 2 - 5.5))
+    second = max(first + 45, (wide / 2 + 12) * sqrt(2) - (across / 2 - 5.5), (wide / 2 + 12 + across / 2 - 5.5)) + more
     end = far - max(0.35 * md + 5, md / 2 - 5)
     stand = max(second + 40, (min(box[0], box[1]) / 2 + 25) * sqrt(2))
     tall = 68 + box[2] + high + tube.out
-    leg = arm(0.25 * 4 * push / SPARE, tall)
-    if not leg or stand > end - 45 or second > far - 90:
+    leg = next((t for t in tubes() if holds(t, 0.25 * 4 * push / SPARE, tall)), None)
+    if not leg or stand > end - 45 or second > far - 90 or not holds(tube, push, far - second):
         return None
     ply = 4.0 if push * (far - second) < 6000 else 6.0
     metal = next((t for t in (2.0, 3.0, 4.0) if push * (far - end + 5) * 6 / (max(across, 0.8 * md) * t * t) <= 60), 5.0)
-    f = Frame(far, first, second, end, stand, across, ply, metal, 0.0)
+    plate = max(across, 0.8 * md) * (far - end + 20 + 0.45 * md)
+    hz = swings(tube, far - second, (d.motor.grams or 0) + (d.prop.grams or 0) + 2.7e-3 * metal * plate + 20)  # 20 g of screws and wires, as we guess
+    f = Frame(far, first, second, end, stand, across, ply, metal, 0.0, hz)
     prints = 12 * 0.6e-3 * (tube.out + 6) * across * 20 + 4 * 0.7e-3 * (leg.out + 12) * (tube.out + 12) * (tube.out + 36) + 15
     wood = 0.65e-3 * ply * (2 * 3.6 * f.half**2 + 4 * f.half**2)
-    ends = 4 * 2.7e-3 * metal * max(across, 0.8 * md) * (far - end + 20 + 0.45 * md)
+    ends = 4 * 2.7e-3 * metal * plate
     grams = prints + wood + ends + 4 * tube.meter * (end - first + 10) / 1000 + 4 * leg.meter * tall / 1000 + 4 * 0.1 * (high + 40) + small(d)
-    return Frame(far, first, second, end, stand, across, ply, metal, grams), tube, leg
+    return replace(f, grams=grams), tube, leg
 
 
 def small(d: Drive) -> float:
@@ -280,7 +309,10 @@ def _plan(kg: float, minutes: float, box: tuple[float, float, float], room: floa
             assert p.item.grams and p.item.usd and d.motor.grams and d.motor.usd and d.prop.grams and d.prop.usd
             usd = 4 * (d.motor.usd + d.prop.usd) + p.item.usd + cash
             least = 1000 * kg + p.item.grams + 4 * (d.motor.grams + d.prop.grams)
-            if fit and usd >= fit.usd or 4 * full < 1.2 * least or not (f := _frame(d, box, p.size[1], p.size[2])):
+            if fit and usd >= fit.usd or 4 * full < 1.2 * least or not (all_ := _frames(d, box, p.size[1], p.size[2])):
+                continue
+            f = min(all_, key=lambda f: (_worst(d, f[0], least + fixed + f[0].grams, 1000 * kg) > SHAKE, f[0].grams))
+            if (shake := _worst(d, f[0], least + fixed + f[0].grams, 1000 * kg)) > SHAKE:
                 continue
             usd += (4 * f[0].end * f[1].item.usd / f[1].item.size_mm[0] + 4 * 300 * f[2].item.usd / f[2].item.size_mm[0])  # type: ignore[index, operator]
             g = least + fixed + f[0].grams
@@ -288,7 +320,7 @@ def _plan(kg: float, minutes: float, box: tuple[float, float, float], room: floa
             most = d.gives((p.amps - 0.5) * volts / 4) if 4 * amps > p.amps - 0.5 else full  # the battery may be what gives up first
             watts = 4 * d.watts(g / 4) * WASH + BOARD_W
             hours = p.wh * ph.USABLE / watts
-            got = Plan(d, p, f[1], f[2], f[0], g, usd, 60 * (hours**ph.PEUKERT if hours < 1 else hours), 4 * min(full, most) / g, watts)
+            got = Plan(d, p, f[1], f[2], f[0], g, usd, 60 * (hours**ph.PEUKERT if hours < 1 else hours), 4 * min(full, most) / g, watts, shake)
             if got.good(minutes, room):
                 fit = got if not fit or got.usd < fit.usd else fit
             how = (min(got.spare, room * SPARE), min(got.minutes, room * minutes) - usd / 1e5)
@@ -297,6 +329,11 @@ def _plan(kg: float, minutes: float, box: tuple[float, float, float], room: floa
     if not (out := fit or near and near[1]):
         raise ValueError(f"no motor in the parts list lifts {kg:g} kg with a box of {box[0]:g} × {box[1]:g} × {box[2]:g} mm")
     return out
+
+
+def _worst(d: Drive, f: Frame, grams: float, load: float) -> float:
+    """How much its arms shake when it hovers, with the load and without."""
+    return shakes(f.hz, turns(d, (grams - load) / 4), turns(d, grams / 4))
 
 
 ASKED = (("kg", 1.0), ("minutes", 15.0), ("long", 160.0), ("wide", 120.0), ("high", 100.0))
@@ -442,6 +479,10 @@ def thing(own: dict[str, float]) -> Thing:
                  why=f"Its motors lift {lifts / 1000:.1f} kg at full power, on a battery that is half empty{only}. ArduPilot asks for twice the weight."),
             Goal(label="Arms at full power", value=N(stress), at_most=ALLOW, unit="MPa",
                  why="The seller says that the tube breaks at about ten times this limit."),
+            Goal(label="Shaking of the arms", value=N(p.shake), at_most=SHAKE, unit="times",
+                 why=f"No propeller is perfectly balanced. In hover it pulls at its arm {turns(d, (p.grams - 1000 * q['kg']) / 4):.0f} times a second "
+                     f"without the load and {turns(d, p.grams / 4):.0f} with it. An arm swings by itself about {f.hz:.0f} times a second. "
+                     "The closer the two, the more it makes of that pull."),
         ],
         joins=[
             Join(label="arm between the plates", kg=N(push), arm=N(f.far - f.second), piece="lower", wall=f.ply, n=4, d=4, top=2, lever=N(f.second - f.first)),

@@ -9,6 +9,7 @@ from bonkbuild.intake import parse_goal
 from bonkbuild.schemas import Constraints, RequirementsSpec
 from bonkbuild.solver import solve
 from bonkbuild.things import lift, ready
+from bonkbuild.things.air import Prop
 from bonkbuild.things.build import scene
 from bonkbuild.things.judge import work
 from bonkbuild.things.model import Wish
@@ -28,6 +29,34 @@ def test_power_goes_through_the_points_that_were_measured() -> None:
         assert d.watts(grams) == pytest.approx(watts)
         assert d.gives(watts) == pytest.approx(grams, rel=0.001)
     assert d.full()[0] == pytest.approx(4215 * (21.6 / 23.4) ** 2)  # less on a battery that is half empty
+
+
+def test_the_wind_tunnel_knows_how_fast_the_propellers_of_the_maker_turn() -> None:
+    off = []
+    for d in lift.drives():
+        assert len(d.rpm) == 3 and list(d.rpm) == sorted(d.rpm), d.motor.name
+        off += [Prop(d.d / 1000, d.pitch / 1000).turns(g / 1000 * 9.81) / (n / 60) for (g, _), n in zip(d.points, d.rpm, strict=True)]
+    off.sort()
+    assert len(off) > 250 and off[len(off) // 20] > 0.95 and off[-len(off) // 20] < 1.09
+
+
+def test_how_fast_an_arm_swings() -> None:
+    t = next(t for t in lift.tubes() if (t.out, t.inner) == (16, 14))
+    stiff = 3 * lift.E_TUBE * t.second / 273**3 * 1000  # N/m of a beam that is held at one end
+    assert lift.swings(t, 273, 206) == pytest.approx((stiff / (0.206 + 0.24 * t.meter * 0.273 / 1000)) ** 0.5 / 6.2832, rel=1e-3)
+    assert lift.shakes(100, 40, 50) < 2 and lift.shakes(30, 60, 80) < 1  # far apart
+    assert lift.shakes(39.1, 44.1, 56.3) > 6 and lift.shakes(50, 40, 60) == 99  # the first drones for 2 kg had the first pair
+
+
+@pytest.mark.parametrize(("kg", "minutes"), [(0.2, 10), (0.5, 15), (1, 15), (1, 30), (2, 20), (2, 40), (3, 10), (5, 5)])
+def test_no_arm_swings_as_fast_as_its_propeller_turns(kg: float, minutes: float) -> None:
+    p = lift.plan(kg, minutes, BOX)
+    held = p.frame.far - p.frame.second
+    end = p.drive.motor.grams + p.drive.prop.grams
+    assert lift.swings(p.arm, held, end + 150) < p.frame.hz < lift.swings(p.arm, held, end)
+    for grams in (p.grams, p.grams - 1000 * kg):
+        assert not 0.85 < lift.turns(p.drive, grams / 4) / p.frame.hz < 1.15
+    assert p.shake <= lift.SHAKE
 
 
 def test_no_motor_is_used_that_was_made_for_planes() -> None:
@@ -70,7 +99,7 @@ def test_it_can_be_built_and_weighs_what_the_choice_counted_on(own: dict) -> Non
 def test_too_much_says_what_would_work() -> None:
     b = solve(spec(kg=9))[0]
     assert b.status == "INFEASIBLE"
-    assert b.relaxations[0].text == "Carries: 3.3 kg instead of 9 kg"  # not "5 instead of 9, and 3.3 instead of 5"
+    assert b.relaxations[0].text == "Carries: 2.9 kg instead of 9 kg"  # not "5 instead of 9, and 3.3 instead of 5"
     assert solve(RequirementsSpec.model_validate(b.spec.model_dump() | b.relaxations[0].changes))[0].status == "FEASIBLE"
 
 
