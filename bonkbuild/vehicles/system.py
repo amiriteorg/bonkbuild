@@ -660,6 +660,8 @@ def _check_circuit(d: Draft, pl: Plan) -> None:
     danger |= dict.fromkeys(("co", "gas"), "This is no alarm to trust your life to. Buy a certified one as well")
     danger |= {"card": "The number of a card can be copied, so don't guard anything valuable with it alone", "camera": "Tell people that a camera is running",
                "word": "Tell people that a microphone is listening"}  # fmt: skip
+    if any(r.when == "dust" and r.then in ("buzzer", "speaker") for r in pl.spec.rules):
+        danger["dust"] = "This is no smoke alarm to trust your life to. Buy a certified one as well"
     say = dict.fromkeys(t for u in pl.units for k, t in danger.items() if k in u.does)
     if say:
         d.check("safety", "mission", "Safety", "WARN", ". ".join(say) + ".")

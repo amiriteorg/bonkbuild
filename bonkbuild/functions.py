@@ -56,7 +56,7 @@ DOES: dict[str, Does] = {
     "pressure": Does("Air pressure", "sense", r"air pressure|barometer|barometric|weather", "hPa", 1000),
     "co2": Does("CO2", "sense", r"\bco2\b|co₂|carbon dioxide|stuffy", "ppm", 1000),
     "voc": Does("Smells and fumes", "sense", r"\bvocs?\b|air quality|fumes?\b|smell", "", 200),
-    "dust": Does("Fine dust", "sense", r"\bdust\b|\bpm ?2|air quality|particulate|\bsmoke\b|pollution", "µg/m³", 25),
+    "dust": Does("Fine dust", "sense", r"\bdust\b|\bpm ?2|air quality|particulate|\bsmoke\b|\bfire (?:alarm|detector|warning)|pollution", "µg/m³", 25),
     "light": Does("Brightness", "sense", r"light (?:level|sensor)|brightness|\blux\b|ambient light|gets? dark|it's dark|is dark|daylight|sunset|sunrise|"
         r"dusk|(?:gets?|is|becomes) light\b", "lx", 50),
     "uv": Does("UV", "sense", r"\buv\b|ultraviolet|sunburn", "", 3),
@@ -71,7 +71,7 @@ DOES: dict[str, Does] = {
         5),
     "soil": Does("Soil moisture", "sense", r"soil|moisture|\bwaters? (?:itself|themselves)\b|"
         r"(?:water|irrigat)\w*[^.]{0,30}\b(?:plants?|garden|flowers?|herbs?|tomato\w*|pots?|bed)\b|"
-        r"plant (?:water|monitor|sitter)|irrigation", "%", 35),
+        r"plant (?:water|monitor|sitter)|irrigation|\bwatering (?:system|robot|machine|timer)", "%", 35),
     "weight": Does("Weight", "sense", r"weigh|weight|\bscale\b|load cell|how heavy", "kg", 1, {"kg": Need("Heaviest", "kg", 2)}),
     "hot": Does("Very high temperature", "sense", r"thermocouple|\bkiln\b|\boven\b|\bsmoker\b|\bbbq\b|barbecue|furnace|\bgrill\b", "°C", 200),
     "probe": Does("Temperature of a liquid or a thing", "sense",
@@ -79,7 +79,7 @@ DOES: dict[str, Does] = {
     "power": Does("Voltage and current", "sense", r"power (?:meter|monitor|use|consumption)|\bcurrent (?:meter|sensor)|voltage|battery monitor|"
         r"\bwatts?\b meter", "W", 10,
                   {"volts": Need("Highest voltage", "V DC", 24)}),
-    "door": Does("Door or window open", "sense", r"door (?:is )?(?:open|sensor|switch|contact|alarm)|window (?:is )?(?:open|sensor|contact)|reed|(?:door|"
+    "door": Does("Door or window open", "sense", r"door (?:is )?(?:open\b|sensor|switch|contact|alarm)|window (?:is )?(?:open\b|sensor|contact)|reed|(?:door|"
         r"window|gate|lid|mailbox|letterbox|drawer) (?:is )?(?:opens|opened|left open)|mailbox"),
     "loud": Does("Loudness", "sense", r"\bloud|(?<!make )(?<!makes )(?<!make a )(?<!makes a )(?<!making )\bnoise|noisy|"
         r"sound (?:level|meter)|decibel|\bdb\b|\bclap", "dB", 70),
@@ -108,7 +108,7 @@ DOES: dict[str, Does] = {
     "music": Does("Music from the network", "sound", r"\bmusic\b|\b(?:internet|web) ?radio|radio station|podcast|spotify|audio ?book|\bsongs?\b|\bmp3"),
     "pump": Does("Pump", "act", r"\bpump|(?:water|irrigat)(?:s|ing|er|e|es)? (?:my |the |a |some |\d+ )?(?:\w+ )?(?:plants?|garden|flowers?|herbs?|"
         r"tomato\w*|pots?|bed)\b|\bwaters (?:it |them |everything )?(?:when|if|every|at|once|twice|daily)\b|"
-        r"\bwaters? (?:itself|themselves)\b|plant (?:waterer|sitter)|"
+        r"\bwaters? (?:itself|themselves)\b|plant (?:waterer|watering|sitter)|\bwatering (?:system|robot|machine|timer)|"
             r"self[- ]watering|dosing|dispens\w+ (?:liquid|water|drinks?)|cocktail", "", None,
                  {"ml_min": Need("Flow", "mL/min", 80)}),
     "valve": Does("Water valve", "act", r"\bvalve|sprinkler|irrigation|\bfaucet|garden hose"),
@@ -128,7 +128,7 @@ DOES: dict[str, Does] = {
     "step": Does("Turn exact steps", "act", r"stepper|\bcnc\b|plotter|\bslider\b|x[- ]?y (?:table|stage)|precise(?:ly)? (?:turn|mov|position)|telescope|"
         r"star tracker|3d scanner|\baxis\b|\baxes\b", "", None, TURNS),
     "push": Does("Push and pull", "act", r"linear actuator|\bactuator|\bpush(?:es|ing)? (?!but|not|a but)|standing desk|\blifts?\b|raises?|coop door|"
-        r"chicken|greenhouse (?:window|vent)|open(?:s|ing)? (?:the|a) (?:window|hatch|skylight)", "", None,
+        r"chicken|greenhouse (?:window|vent)|open(?:s|ing)? (?:the|a) (?:window|hatch|skylight)|(?:window|hatch|skylight|vent) opener", "", None,
                  {"kg": Need("Force", "kg", 10), "mm": Need("Travel", "mm", 100), "mm_s": Need("Speed", "mm/s", 10)}),
     "lora": Does("Long range radio", "link", r"\blora\b|\blorawan|long[- ]range|kilometers? away|no wi-?fi|off[- ]grid"),
 }  # fmt: skip

@@ -500,6 +500,7 @@ NOT_YET = {"A memory card": r"\bsd card|memory card",
         r"(?:texts?|e-?mails?) me|\bsms\b|\btelegram\b|\bwhats ?app\b"}  # fmt: skip
 LIDS, LEVERS = r"lid|flap|hatch|cover|door|window", r"arm|lever|boom|crank"
 PAIRS = [("soil", "pump"), ("soil", "valve"), ("keypad", "lock"), ("card", "lock"), ("finger", "lock"), ("co", "speaker"), ("co", "buzzer"), ("gas", "speaker"),
+    ("dust", "buzzer"), ("dust", "speaker"),
     ("gas", "buzzer"), ("gas", "fan"), ("gas", "push"), ("co", "fan"), ("co", "push"), ("button", "music"), ("remote", "music"), ("remote", "lights"),
     ("remote", "fan"), ("word", "music"), ("word", "lights"),
     ("presence", "lights"), ("presence", "fan"), ("loud", "buzzer"), ("loud", "lights"), ("motion", "lights"), ("motion", "buzzer"),

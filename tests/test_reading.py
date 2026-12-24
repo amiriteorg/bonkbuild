@@ -289,3 +289,16 @@ def test_one_machine_is_one():
 def test_no_guards_is_said_in_words():
     b = solve(parse_goal("an indoor drone that lifts 300 g"))[0]
     assert not any(c.detail == "None." for c in b.checks)
+
+
+@pytest.mark.parametrize(("goal", "when", "then"), [
+    ("a smoke alarm", "dust", "buzzer"), ("a fire alarm", "dust", "buzzer"), ("a plant watering system for my balcony", "soil", "pump"),
+    ("a watering system", "soil", "pump"), ("a window opener when it's too hot", "temperature", "push"),
+])  # fmt: skip
+def test_what_a_name_means_it_has_to_do(goal, when, then):
+    assert [(r.when, r.then) for r in parse_goal(goal).rules] == [(when, then)]
+
+
+def test_a_smoke_alarm_says_that_it_is_none_to_rely_on():
+    b = solve(parse_goal("a fire alarm"))[0]
+    assert any("certified" in c.detail for c in b.checks if c.id == "safety")
