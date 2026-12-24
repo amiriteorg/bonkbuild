@@ -208,7 +208,9 @@ def _made(text: str, name: str) -> Board | None:
 
 
 def made(c: Circuit, name: str) -> Board | None:
-    """Placed and routed. `failed` names what couldn't be joined."""
+    """Placed and routed. `failed` names what couldn't be joined. None when nothing in it runs a program that signals go to."""
+    if not c.controller:
+        return None
     return _made(c.model_dump_json(), name)
 
 

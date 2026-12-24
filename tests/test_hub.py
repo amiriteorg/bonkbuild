@@ -105,3 +105,13 @@ def test_nothing_to_join():
         {"id": "led", "label": "Lamp", "pins": [pin("+", "power_in", 2, 4, 20), pin("-", "ground")]}],
         "wires": [{"id": "V", "pins": ["bat.+", "led.+"]}, {"id": "GND", "pins": ["bat.-", "led.-"]}]})  # fmt: skip
     assert hub.files(c, "Lamp") == {}
+
+
+def test_without_a_controller_there_is_nothing_to_plug_into() -> None:
+    lamp = Circuit.model_validate({
+        "devices": [{"id": "bat", "label": "Battery", "pins": [pin("+", "power_out", 4.5, 5.5, 2000), pin("-", "ground")]},
+                    {"id": "lamp", "label": "Lamp", "pins": [pin("V", "power_in", 4, 6, 300), pin("G", "ground")]},
+                    {"id": "fan", "label": "Fan", "pins": [pin("V", "power_in", 4, 6, 200), pin("G", "ground")]}],
+        "wires": [{"id": "BAT", "pins": ["bat.+", "lamp.V", "fan.V"]}, {"id": "ZERO", "pins": ["bat.-", "lamp.G", "fan.G"]}],
+    })  # fmt: skip
+    assert hub.files(lamp, "Lamp") == {} and hub.size(lamp) == ""
