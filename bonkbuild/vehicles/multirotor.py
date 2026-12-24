@@ -420,7 +420,7 @@ def _platform(d: Draft, db: PartsDB) -> Draft:
     guards = pf.s.guards
     if c.prop_guards_required:
         d.check("guards", "mechanical", "Prop guards", "PASS" if guards else "FAIL" if guards is False else "UNKNOWN",
-                "Included." if guards else "None." if guards is False else "The maker doesn't say.",
+                "Included." if guards else "It is sold without them." if guards is False else "The maker doesn't say.",
                 requirement="prop_guards_required")  # fmt: skip
     d.check_footprint(pf.s.footprint_mm)
 

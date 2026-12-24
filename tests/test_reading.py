@@ -207,3 +207,45 @@ def test_the_thing_that_was_asked_for_is_picked(goal, id):
 
 def test_a_plane_that_should_take_off_straight_up_says_it_cant():
     assert parse_goal("a VTOL plane").missing == ["Taking off straight up"]
+
+
+def test_a_headphone_is_no_phone_and_a_thing_with_knobs_is_no_knob():
+    assert parse_goal("a headphone stand").object is None and parse_goal("a phone stand").object.ready == "phone_stand"
+    assert parse_goal("a midi controller with 8 knobs").object is None and parse_goal("8 knobs for my oven").object.ready == "knob"
+    assert parse_goal("a box with a lid").object.ready == "box"
+
+
+@pytest.mark.parametrize(("goal", "z", "m"), [("a gear with 40 teeth module 2", 40, 2), ("a gear, module 0.8, 30 teeth", 30, 0.8), ("a 2 mod gear with 25 teeth", 25, 2)])
+def test_the_module_of_a_gear_is_read_on_either_side(goal, z, m):
+    s = parse_goal(goal)
+    assert (s.object.own["z"], s.object.own["m"]) == (z, m) and not s.unread
+
+
+@pytest.mark.parametrize("goal", ["une étagère de 80 cm", "ein Bücherregal 80 cm breit", "jeg vil gerne have en bogreol"])
+def test_another_language_is_called_that(goal):
+    s = parse_goal(goal)
+    assert s.beyond is None and s.assumptions_made[0].startswith("This reads like another language")
+
+
+@pytest.mark.parametrize("goal", ["a bookshelf 80 cm wide", "die grinder stand", "bookshelf", "a drone that carries 1 kg", "an el wire lamp for my desk"])
+def test_english_is_not_called_another_language(goal):
+    assert not any("another language" in x for x in parse_goal(goal).assumptions_made)
+
+
+@pytest.mark.parametrize(("goal", "says"), [
+    ("a drone and a robot arm", "This is only a robot arm. Ask for a drone"),
+    ("a rover with a robot arm", "This is only a robot arm. Ask for a rover"),
+    ("a drone that carries 1 kg and a rover", "This is only a"),
+])  # fmt: skip
+def test_two_machines_at_once_says_which_one_this_is(goal, says):
+    assert says in parse_goal(goal).assumptions_made[0]
+
+
+def test_one_machine_is_one():
+    for goal in ("a robot arm", "a drone for indoor flight and mapping", "a small rover with a lidar"):
+        assert not any("This is only" in x for x in parse_goal(goal).assumptions_made)
+
+
+def test_no_guards_is_said_in_words():
+    b = solve(parse_goal("an indoor drone that lifts 300 g"))[0]
+    assert not any(c.detail == "None." for c in b.checks)

@@ -115,6 +115,8 @@ def pick(t: str) -> tuple[Ready, re.Match[str]] | None:
         for m in re.finditer(r.words, t):
             if re.search(r"\b(?:for|on|in|under|above|at|to|into|onto|from) (?:my |the |a |an |our |your )?(?:[a-z]+ )?$", t[: m.start()]):
                 continue  # it goes there, or is for it
+            if re.search(r"\bwith (?:(?:\d+|a|an|the|some|two|three) )?(?:[a-z]+ )?$", t[: m.start()]):
+                continue  # it is on something else
             found.append((m.start(), -len(m[0]), r.id, r, m))
             break
     return min(found, key=lambda x: x[:3])[3:] if found else None
@@ -177,7 +179,7 @@ def read(r: Ready, t: str, at: int = 0) -> tuple[Wish, int, list[str], list[str]
         if s.unit:
             bare = "?" if s.unit == "mm" else ""  # "720 high", but not "5 holds"
             rx = [rf"{NUM} ?-?{u}{bare}(?: (?:in|of))? ?-?(?:{s.say})",
-                  rf"(?:{s.say})\w*(?: (?:is|of|up|to|at|least|about|with|from|a|the)\b)*:? ?{NUM}(?: ?{u}{'|(?=[,.;]| and| with|$)' if bare else ''})"]
+                  rf"(?:{s.say})\w*(?: (?:is|of|up|to|at|least|about|with|from|a|the)\b)*:? ?{NUM}(?: ?{u}{'|(?=[,.;]| and| with| ?$)' if bare else ''})"]
         else:
             rx = [rf"{NUM}() ?-?(?:[a-z]+ )?(?:{s.say})"]
         for one in rx:

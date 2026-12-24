@@ -63,7 +63,43 @@ def _heaviest(t: str) -> float | None:
     return None
 
 
+# Words that no English sentence has, and words that nearly every one has
+FOREIGN = (r"\b(?:ein|eine|einen|einem|der|das|für|mit|ich|möchte|und|une|des|pour|avec|qui|je|veux|el|los|una|para|quiero|uma|quero|il|gli|"
+           r"een|voor|het|ik|jeg|vil|gerne|til|og|som|med|att|och|jag)\b")
+ENGLISH = r"\b(?:the|that|for|with|my|i|and|of|to|which|from|under|it|is)\b"
+
+
 def parse_goal(text: str) -> RequirementsSpec:
+    """What a goal in English asks for, by rules. No language model has a part in it."""
+    s, t = _parse(text), text.lower()
+    if re.search(FOREIGN, t) and not re.search(ENGLISH, t):
+        s.assumptions_made.insert(0, "This reads like another language. Without a language model only English is understood here, so write it in English, "
+                                     "or let your Claude or ChatGPT plan read it.")
+        if s.beyond and s.vehicle_type == "system" and not s.functions:
+            s.beyond = None  # that would call an étagère "an une"
+    if s.vehicle_type != "system" and (two := _two(t, s.object.ready if s.object else s.vehicle_type)):
+        s.assumptions_made.insert(0, two)
+    return s
+
+
+KINDS = {"a robot arm": ("manipulator", r"\brobot(?:ic)? arm\b"), "a drone": ("multirotor", r"\b(?:drone|quadcopter|multicopter)\b"),
+         "a rover": ("rover", r"\brover\b|\brobot car\b"), "a plane": ("fixed_wing", r"\b(?:air)?plane\b")}
+
+
+def _two(t: str, got: str) -> str:
+    """A drone and a rover are two machines. Only one is worked out, so say which."""
+    got = "multirotor" if got == "lift_drone" else got
+    here = {name: m.start() for name, (_, rx) in KINDS.items() if (m := re.search(rx, t))}
+    mine = next((name for name in here if KINDS[name][0] == got), None)
+    for name, at in here.items():
+        if mine and name != mine:
+            between = t[min(at, here[mine]) : max(at, here[mine])]
+            if re.search(r"(?:,| and| with| plus) (?:(?:a|an|the|my|one) )?(?:[a-z]+ ){0,2}$", between) and not re.search(r"[.;]", between):
+                return f"You named {mine} and {name}. This is only {mine}. Ask for {name} by itself to get that too."
+    return ""
+
+
+def _parse(text: str) -> RequirementsSpec:
     t = " " + re.sub(r"\s+", " ", text.lower().replace("’", "'")) + " "
     said: list[str] = []  # assumptions
     ask: list[str] = []

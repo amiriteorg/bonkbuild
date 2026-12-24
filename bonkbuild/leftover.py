@@ -51,7 +51,7 @@ def leftover(text: str, used: Iterable[str], acts: bool) -> list[str]:
         for m in re.finditer(rx, text):
             seen[m.start() : m.end()] = b"\1" * (m.end() - m.start())
     out: list[str] = []
-    for m in re.finditer(rf"{WITH_UNIT}|[a-z][a-z'’-]*[a-z]", text):
+    for m in re.finditer(rf"{WITH_UNIT}|[a-zß-ÿ][a-zß-ÿ'’-]*[a-zß-ÿ]", text):
         w = m[0].replace("’", "'").strip()
         if any(seen[m.start() : m.end()]) or w in SMALL or _stem(w) in SMALL or (w in ACTS and acts) or w in out:
             continue
