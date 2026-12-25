@@ -224,12 +224,22 @@ def _judge(d: Draw, wish: Wish) -> Work:
 
 def yours(thing: Thing, g: Any) -> bool:
     """Whether the user named this limit, or whoever drew it did. What is ready-made has no requests, and its limits are the user's own."""
-    return not thing.asks or any(re.search(r"\d", a.words) and (a.by.lower() == g.label.lower() or _named(a.words, g)) for a in thing.asks if not a.expert)
+    if not thing.asks:
+        return True
+    sums = any(isinstance(x, str) for x in (g.at_least, g.at_most))  # which nobody can compare with what was said
+    return any(re.search(r"\d", a.words) and (sums and a.by.lower() == g.label.lower() or _named(a.words, g)) for a in thing.asks if not a.expert)
+
+
+TIMES = (1, 10, 100, 1000, 0.1, 0.01, 0.001, 60, 1 / 60, 25.4, 2.54, 304.8, 30.48, 0.4536, 453.6)  # from the units people use to those of the drawing
+
+
+def heard(words: str, v: float) -> bool:
+    """Whether somebody named this number, in whatever unit."""
+    return any(abs(v - float(n.replace(",", ".")) * k) <= 0.01 * abs(v) for n in re.findall(r"\d+(?:[.,]\d+)?", words) for k in TIMES)
 
 
 def _named(words: str, g: Any) -> bool:
-    said = [float(n.replace(",", ".")) for n in re.findall(r"\d+(?:[.,]\d+)?", words)]
-    return any(isinstance(x, (int, float)) and x in said for x in (g.at_least, g.at_most))
+    return any(isinstance(x, (int, float)) and heard(words, x) for x in (g.at_least, g.at_most))
 
 
 def _goal(out: list[Check], i: int, g: Any, known: dict[str, float], asked: bool = True, given: bool = False) -> None:

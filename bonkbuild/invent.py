@@ -24,7 +24,7 @@ from .study import numbers, pins, study, together
 from .things import kernel, ready
 from .things.build import _limits
 from .things.circuit import BOARDS, look, pins_h
-from .things.judge import METAL, STUFF, Work, work, yours
+from .things.judge import METAL, STUFF, Work, heard, work, yours
 from .things.model import (
     Aim,
     Air,
@@ -275,6 +275,23 @@ def wrong(thing: Thing, wish: Wish, first: bool = True, spec: RequirementsSpec |
     return out
 
 
+SAID = re.compile(r"\bthe user(?:'s)?\b|\byou (?:asked|gave|want|wanted|named|said)\b|\byour(?= \d)", re.I)
+
+
+def _never_said(thing: Thing) -> list[str]:
+    """Numbers that a text puts in the user's mouth. In three drawings out of three they came from what an expert had added."""
+    if not (mine := " ".join(a.words for a in thing.asks if not a.expert)):
+        return []
+    texts = [(f"Size `{s.id}`", s.why) for s in thing.sizes] + [(f"Goal `{g.label}`", g.why) for g in thing.goals]
+    texts += [(f"Request `{a.id}`", a.how) for a in thing.asks] + [(f"`{p.id}`", p.note) for p in thing.pieces] + [("`about`", thing.about)]
+    names = [name for name, text in texts for s in re.split(r"(?<=[.;!?])\s", text)
+             if SAID.search(s) and (n := re.findall(r"\d+(?:\.\d+)?", re.sub(r"\bf\d+\b", "", s))) and not any(heard(mine, float(x)) for x in n)]  # fmt: skip
+    if not names:
+        return []
+    return [f"{', '.join(dict.fromkeys(names))}: says that the user gave a number, but the user only said: {mine}. The rest is what an expert added or "
+            "what you chose. Say it is our own figure, and where it comes from."]
+
+
 SHEER = 40  # times as long as it is thick
 
 
@@ -314,6 +331,7 @@ def untrue(thing: Thing, w: Work) -> list[str]:
             said = [float(n) for n in re.findall(r"(\d+(?:\.\d+)?) ?W\b(?! ?/)", text)] if re.search(r"\b(?:heat|warm)", about, re.I) else []
             if said and not any(abs(n - watts) <= 0.06 * watts for n in said):
                 out.append(f"{name} counts with {said[0]:g} W of heat, but `heat` has {watts:g} W. Use the number that is right in both places.")
+    out += _never_said(thing)
     known = [*w.numbers.values(), *(x for m in w.made for x in m.size)]
     for name, _, text in [("`about`", "", thing.about), *((f"Request `{a.id}`", "", a.how) for a in thing.asks)]:
         for n, what in re.findall(r"\b(\d+(?:\.\d+)?) mm ([a-z]{4,})", text):  # "six 180 mm wheels", drawn with 200 mm

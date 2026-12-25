@@ -364,3 +364,19 @@ def test_texts_follow_the_sizes():
     assert t.about.startswith("Fins of 3 mm plate") and t.pieces[1].note == "Laser-cut, 3 mm." and t.pieces[0].note == "Plate of 8 mm."
     same = _reworded(spec.model_copy(update={"object": Wish(drawn=thin)}), {"t": (8, 3)}).object.drawn
     assert same.pieces[0].note == "Plate of 8 mm."  # the rail still has that
+
+
+def test_what_an_expert_added_is_not_what_the_user_said():
+    """A cart for 15 kg of firewood had "a bed of about 40 cm" that "the user asked for". Nobody had."""
+    asks = [{"id": "a1", "words": "carries 15 kg up a 15 degree ramp", "by": "Carries"}, {"id": "e1", "words": "Bed of 40 by 30 cm", "expert": True, "by": "long"}]
+
+    def says(why, limit=30):
+        goal = {"label": "Carries", "value": 40, "at_least": limit, "unit": "kg", "why": why}
+        t = Thing.model_validate(RACK | {"asks": asks, "goals": [goal]})
+        return invent.untrue(t, w := invent.work(Wish(drawn=t))), next(c.detail for c in w.checks if c.id == "goal_0")
+
+    assert says("The user asked for a bed of about 40 cm.")[0][0].startswith("Goal `Carries`: says that the user gave a number")
+    assert says("It is above your 300-400 mm.")[0] and not says("A bed of about 40 cm is our own figure.")[0]
+    assert not says("The user asked for 15 kg, and gave no speed (f2).")[0] and not says("The user gave no speed.")[0]
+    assert "it should be at least 30 kg" in says("")[1] and "you want at least 15 kg" in says("", 15)[1]
+    assert "you want at least 15,000 kg" in says("", 15000)[1]  # the same in another unit
