@@ -36,7 +36,7 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 
 - None of them has been made. The sums are simple ones, with strengths we chose ([THINGS.md](THINGS.md)).
 - For what a model draws new, only what can be calculated is checked: shapes, weight, printing, simple strength, standing, and the sums the model wrote for your numbers. Whether those are the right sums isn't. Read the "why" under each.
-- Metal is checked as a beam like wood. Thin upright legs are checked for folding, as one long bar without braces. Bolts, welds and wood screws are checked by the sums of the building standards, where the drawing names them. Rivets, glue, screws in plastic, legs that lean, walls thin enough to dent, and metal that tires from shaking are not. Its prices are rough figures of ours.
+- Metal is checked as a beam like wood. Thin upright legs are checked for folding, as one long bar without braces. Bolts, welds and wood screws are checked by the sums of the building standards, where the drawing names them. What leans against a plate counts only when the drawing says so. Code asks the model about thin upright plates once. Rivets, legs that lean, walls thin enough to dent, and metal that tires from shaking are not. Its prices are rough figures of ours.
 - "Touch nothing" is a warning, not a mistake, so look at what holds each piece.
 - The circuit of something new is checked wire by wire, but only against what the model wrote about each pin. Where code didn't find the pin names on the maker's page, the page says so. Noise, inrush current and antennas aren't checked.
 - Its firmware was compiled at most, never run. The board that joins its parts takes ready modules by cable. It isn't one small board with bare chips on it, as a product from a shop has.
@@ -47,11 +47,11 @@ What Bonkbuild doesn't know, doesn't check or can't do yet. Remove a line when i
 - Things that fly: thrust, power, balance, slowest speed and climb are worked out and compared with what others measured ([THINGS.md](THINGS.md#things-that-fly)). Steering, spins, flutter, gusts and landing aren't. A tricopter is the only one a language model has drawn so far.
 - Drones for a load have four motors and one board. More than about 5 kg needs 12 cells and separate motor controllers, and loads that must not fall need eight motors. Neither can be drawn yet. Distance is counted at 10 m/s in still air.
 - FPV drones come with 5, 7 or 8 inch propellers, one board and no GPS. Speed, crashes and the pattern of the motor holes aren't worked out ([THINGS.md](THINGS.md#a-drone-to-fly-through-goggles)).
-- Things that drive: speed, slope, power and turning are worked out from the drawn wheels ([THINGS.md](THINGS.md#things-that-drive)). No whole robot was measured against it, only motors and wheels one by one, and no language model has drawn one with it yet.
+- Things that drive: speed, slope, power and turning are worked out from the drawn wheels ([THINGS.md](THINGS.md#things-that-drive)). No whole robot was measured against it, only motors and wheels one by one. How well a tread grips on wet grass isn't known, and we found no paper that measured it. A six-wheeled cart is the only one a language model has drawn so far.
 - Warmth in a closed housing is worked out as one average for its air and its walls ([THINGS.md](THINGS.md#warmth-in-a-housing)). Hot spots, fans and openings aren't, and it rests on the watts the drawing names.
 - Nothing is checked for vibration, wear or loose screws, except the arms of the two drones that code draws, against the turning of their own propellers. Moving parts are only checked for the moves the drawing names, one at a time.
-- Drawn live with Claude Sonnet: a ramp, a game console, a walking robot, a watch, a wind turbine, a receipt printer and a metronome for the wrist. A lake boat, a diving robot and a tricopter came out of whole runs with nothing failed, but with warnings. No other model has drawn one here.
-- Changing a drawing in your own words has been done once with a real model, for a small change ([THINGS.md](THINGS.md)). The first try ended in a mistake of our own code, which is fixed.
+- Drawn live with Claude Sonnet: a ramp, a game console, a walking robot, a watch, a wind turbine, a receipt printer and a metronome for the wrist. A lake boat, a diving robot, a tricopter, a six-wheeled cart and a steel bicycle rack came out of whole runs with nothing failed, but with warnings. No other model has drawn one here.
+- Changing a drawing in your own words has been done twice with a real model, both times for a small change ([THINGS.md](THINGS.md)).
 - It turns down some goals. Which ones is the model's decision, by a rule in its prompt.
 
 ## The parts list
